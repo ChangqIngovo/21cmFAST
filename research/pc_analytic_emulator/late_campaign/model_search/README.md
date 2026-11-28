@@ -29,6 +29,20 @@ The dense development set contains four training and two validation seeds, each 
 
 The first dense finalist was frozen before generating the teacher labels for seeds 77251 and 77252. Across their 86 snapshots it passed all 496 active low-k shells and all 16 additional shells in the transition regime. The worst active error was 0.556%. The mean late voxel MAE decreased from 0.0008725 to 0.0005076, neutral-mask disagreement from 0.0009623 to 0.0006902, and complex low-k RMS from 0.001852 to 0.000720. Both missed and false saturation counts were zero on these independent histories. On one known *training* snapshot the finalist retained a small false neutral residual. The code also supports a stricter cutoff fitted against every training endpoint. These measurements pertain to the 32³ grid. [Dense results and weights](full-results/dense-tail/RESULTS.md) · [Training and inference](../../tail_model/README.md)
 
+## Comparing late-stage candidates on the 128³ cosmological fields
+
+The two full training fields at z = 6.5 were generated from seeds 77011 and 77012. The table gives the independent validation measurement on seed 77021, using the same native source field, atom capacities, finite teacher, and Fourier modes. Phase disagreement is the fraction of cells with a different classification at xHI = 0.5. The shell column is the largest absolute fractional power error in the eight nonzero bins below π/16 cMpc⁻¹.
+
+| Model | Voxel MAE | Phase disagreement | Low-k complex RMS | Worst shell |
+| --- | ---: | ---: | ---: | ---: |
+| Frozen v2 | 0.0094740 | 0.0080867 | 0.0102302 | 8.7240% |
+| Two-seed wavelet MLP with a learned neutral inventory | 0.0042493 | 0.0044527 | 0.0043354 | 1.4827% |
+| Two-seed scattering MLP with a learned neutral inventory | 0.0045880 | 0.0049362 | 0.0045676 | 1.1374% |
+
+Each two-seed candidate exceeded 1% in shell 2 only. The wavelet model produced the lowest voxel error in this comparison. The prototype with a separate shell-response calibration reached 1.0084% on the same validation field. Its upstream spatial fit used 77011 and its spectral calibration used 77012. Repeated candidate selection on 77021 makes these validation measurements. A final frozen 128³ candidate still needs an all-redshift test including the z = 6 saturation check on 95417 and independent realizations.
+
+For the middle of reionization, a stage-dependent adjustment was fitted to the eight brightness shell amplitudes on 77011 and 77012 at z = 7.5, 8, 8.5, and 9. It preserves the inferred neutral mass and neutral-phase classification while redistributing neutral hydrogen within the local capacity bounds. On 77021 and 77022 the largest error over the 64 shells decreased from 1.021% to 0.203%. This measures the four tested epochs. The redshift-dependent calibration and the high-resolution experimental weights in this section are development results. The checked-in campaign provides the training and blind-evaluation entry points.
+
 ## Spatial stress test at the 128³ cell spacing
 
 A 32³ nonseparable random motif repeated across each axis gives a 128³ field at 2 cMpc spacing with the 256 cMpc transport boundary. On 12 held-out seed/load pairs a separately fitted exposure-wavelet model reduced mean MAE on the six partially neutral fields from 0.001655 to 0.000989. On the three populated low-k shells per partial field, the worst error fell from 7.11% to 3.66%. Seven of 18 populated shells exceeded 1%. Five additional shells per partial field had no power because of the periodic repetition. Both models correctly classified all six saturated fields. [Periodic-motif results](N128_periodic_motif.json)
