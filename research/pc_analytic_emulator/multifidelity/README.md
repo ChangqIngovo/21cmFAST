@@ -22,6 +22,8 @@ The output directory contains one `z*/fields.npz` and a signed-input and photon-
 
 The driver uses archived frozen V2 for z>6.5. At lower redshift it uses the reduced-dose network. Source-rich states with native mass-weighted neutral fraction at or below 0.02536870445869864, and every otherwise predicted all-zero field, are verified with the full 96-direction/32-dose calculation. This explicitly charged terminal fallback preserves rare surviving cells; the full-solver count and wall time are written separately. The stored 32-dose labels are used only by calibration and after-the-fact assessment. The finite reference itself has no certified spatial or angular convergence.
 
+[中文技术结果、误差分解与文献对照](TECHNICAL_SUMMARY_ZH.md)
+
 ## Development measurements
 
 At z=6.5, two independent 128³ validation boxes gave voxel MAEs of 0.001556 and 0.001572 for the 8/16-dose network, versus 0.009474 and 0.014047 for frozen V2. All 132 measured power-spectrum shells fell within 1% of the finite references; the maximum error per box was 0.873% and 0.738%. A separate B16 learned optical-clock model reduced the two MAEs to 0.001494 and 0.001491 but reached 1.175% and 1.099% at high k.

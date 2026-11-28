@@ -16,6 +16,14 @@ def native_record(index, z):
 
 
 def native_and_v2(row):
+    from research.pc_analytic.compare import validate_physics
+    from research.pc_matched.workflow import opacity_parameters
+    native_settings = ref.read(row['native'].with_name('native.json'))['identity']['inputs']
+    validate_physics(native_settings)
+    opts = native_settings['simulation_options']
+    n_h = opacity_parameters({'inputs':native_settings},energy_ev=13.6)['hydrogen_density_z0_cm3']
+    if int(opts['DIM']) != 384 or not np.isclose(n_h,2.06445302513783e-7,rtol=1.e-10,atol=0.):
+        raise ValueError('The native density resolution or physical opacity differs from the calibrated transport')
     return ref.snapshot(row['native'], row['emulator'], z=float(row['redshift']),
                         n=128, box=256., expected_seed=int(row['seed']))
 
