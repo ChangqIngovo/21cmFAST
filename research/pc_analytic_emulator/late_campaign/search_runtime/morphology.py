@@ -142,9 +142,20 @@ def evaluate(manifest, model_path, score_path, output):
             or scored["expected_coverage_verified"] is not True or scored["manifest_sha256"]!=ref.sha(manifest)
             or scored["model_sha256"]!=ref.sha(model_path)):
         raise ValueError("Provide the completed independent score report from these frozen weights and fields")
-    model=inference.load(model_path)
+    shell_model=None
+    if ref.read(model_path)["schema"]=="late-tail-v1":
+        from research.pc_analytic_emulator.tail_model import survival, runtime
+        shell_model=runtime.load(model_path)
+        model=shell_model["spatial"]
+    else:
+        model=inference.load(model_path)
     _, records, design=ref.manifest_rows(manifest)
-    if model["design_sha256"]!=design or scored["design_sha256"]!=design:
+    matching=model["design_sha256"]==design
+    if shell_model is not None:
+        independent=shell_model.get("independent_scores",{}).get(split,{})
+        matching = matching or (independent.get("design_sha256")==design and
+                                independent.get("manifest_sha256")==ref.sha(manifest))
+    if not matching or scored["design_sha256"]!=design:
         raise ValueError("Score report and model use different seed membership")
     records=[r for r in records if r["split"]==split]
     by_epoch={(r["seed"],r["redshift"]):r for r in scored["snapshots"]}
@@ -161,6 +172,8 @@ def evaluate(manifest, model_path, score_path, output):
         inp,base,truth=search.checked(record,model["incumbent"])
         ctx=inference.Context(model["incumbent"],inp,base,z,model["box_len"])
         pred=inference.predict(model,inp,base,redshift=z,box_len=ctx.box,context=ctx)
+        if shell_model is not None:
+            pred=survival.predict(shell_model,inp,base,z,ctx.box,original=pred)
         dx=ctx.box/model["dimension"]
         reference=Islands(truth,dx)
         row=dict(seed=seed,redshift=z,teacher_xHI_mass=teacher_mass,teacher=reference.summary())

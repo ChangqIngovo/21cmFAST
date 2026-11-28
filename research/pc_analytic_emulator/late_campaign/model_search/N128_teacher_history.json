@@ -1,0 +1,795 @@
+{
+  "seed": 95417,
+  "n": 128,
+  "box_cMpc": 256.0,
+  "matched_labels": 29,
+  "maximum_relative_power": 3.47139246622934e-07,
+  "maximum_global_mass_error": 1.4726723042424172e-08,
+  "maximum_global_volume_error": 1.9061431572042764e-08,
+  "maximum_ledger": 1.705151940349815e-16,
+  "epochs": [
+    {
+      "z": 20.0,
+      "reference_method": "opaque local first-chord limit verified in this coeval",
+      "pc_ledger": 3.7699069109351006e-17,
+      "volume": 0.9998871028469433,
+      "mass": 0.999865892500183,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 8.855689091454503e-08,
+          "median_relative": 5.739199337937436e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 9.371595058427844e-08,
+          "median_relative": 8.311105762216182e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 1.2555944816260727e-07,
+          "median_relative": 8.73519590407953e-08
+        }
+      },
+      "volume_abs_error": 1.6574519534628962e-12,
+      "mass_abs_error": 9.916512055951898e-13,
+      "max_relative_power": 1.2555944816260727e-07
+    },
+    {
+      "z": 19.5,
+      "reference_method": "opaque local first-chord limit verified in this coeval",
+      "pc_ledger": 5.747657888336855e-17,
+      "volume": 0.9998408839385059,
+      "mass": 0.9998104912554308,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 8.985457051053776e-08,
+          "median_relative": 5.4184487224443955e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 1.0834416850089772e-07,
+          "median_relative": 8.717850862635473e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 1.2482489216007428e-07,
+          "median_relative": 8.940791036894772e-08
+        }
+      },
+      "volume_abs_error": 2.4293900224847675e-12,
+      "mass_abs_error": 4.0962788716569776e-12,
+      "max_relative_power": 1.2482489216007428e-07
+    },
+    {
+      "z": 19.0,
+      "reference_method": "opaque local first-chord limit verified in this coeval",
+      "pc_ledger": 3.0717522143406497e-18,
+      "volume": 0.999776337883435,
+      "mass": 0.9997328680471375,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 8.672437232889384e-08,
+          "median_relative": 5.484851649375284e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 1.0667444008186397e-07,
+          "median_relative": 8.550897668773445e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 1.248244456191989e-07,
+          "median_relative": 8.91701386750699e-08
+        }
+      },
+      "volume_abs_error": 1.821431894200032e-12,
+      "mass_abs_error": 3.6731728769723304e-12,
+      "max_relative_power": 1.248244456191989e-07
+    },
+    {
+      "z": 18.5,
+      "reference_method": "opaque local first-chord limit verified in this coeval",
+      "pc_ledger": 7.723042094377537e-17,
+      "volume": 0.9996864256181056,
+      "mass": 0.9996243594416606,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 8.442133807397039e-08,
+          "median_relative": 5.636663237452554e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 1.0761367284296654e-07,
+          "median_relative": 8.196098625732769e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 1.27624091562297e-07,
+          "median_relative": 8.845448810764328e-08
+        }
+      },
+      "volume_abs_error": 1.797340054565666e-12,
+      "mass_abs_error": 4.79061235125755e-13,
+      "max_relative_power": 1.27624091562297e-07
+    },
+    {
+      "z": 18.0,
+      "reference_method": "opaque local first-chord limit verified in this coeval",
+      "pc_ledger": 5.525109847070581e-17,
+      "volume": 0.9995614859592188,
+      "mass": 0.9994730103406065,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 8.066781970016176e-08,
+          "median_relative": 5.8098693637480676e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 1.0388053876972456e-07,
+          "median_relative": 8.704390213895643e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 1.4433561354431793e-07,
+          "median_relative": 9.000580661626158e-08
+        }
+      },
+      "volume_abs_error": 1.2281509143008407e-11,
+      "mass_abs_error": 1.780664504735796e-11,
+      "max_relative_power": 1.4433561354431793e-07
+    },
+    {
+      "z": 17.5,
+      "reference_method": "opaque local first-chord limit verified in this coeval",
+      "pc_ledger": 3.6242692406609266e-17,
+      "volume": 0.9993882856743788,
+      "mass": 0.9992623484729702,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 8.043378442017558e-08,
+          "median_relative": 5.87354840951479e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 1.0798974650420544e-07,
+          "median_relative": 8.384395440587305e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 1.4084873068255764e-07,
+          "median_relative": 8.734429832786847e-08
+        }
+      },
+      "volume_abs_error": 1.665922955140786e-11,
+      "mass_abs_error": 2.476674421103553e-11,
+      "max_relative_power": 1.4084873068255764e-07
+    },
+    {
+      "z": 17.0,
+      "reference_method": "opaque local first-chord limit verified in this coeval",
+      "pc_ledger": 1.93200214037065e-17,
+      "volume": 0.9991487333801865,
+      "mass": 0.998969707442546,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 7.228787728162855e-08,
+          "median_relative": 6.011170597157561e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 1.0232700113183535e-07,
+          "median_relative": 8.948840699266768e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 1.4593243640870674e-07,
+          "median_relative": 8.420444129009605e-08
+        }
+      },
+      "volume_abs_error": 9.627632024944432e-12,
+      "mass_abs_error": 1.7217671732794315e-11,
+      "max_relative_power": 1.4593243640870674e-07
+    },
+    {
+      "z": 16.5,
+      "reference_method": "opaque local first-chord limit verified in this coeval",
+      "pc_ledger": 4.93980554845359e-18,
+      "volume": 0.9988181332405957,
+      "mass": 0.9985639311377698,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 8.521596250190343e-08,
+          "median_relative": 7.145955908513307e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 1.0419543422055978e-07,
+          "median_relative": 8.102692820397312e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 1.2628397678139235e-07,
+          "median_relative": 8.632076850244972e-08
+        }
+      },
+      "volume_abs_error": 2.5175528328702512e-11,
+      "mass_abs_error": 4.269196107742346e-11,
+      "max_relative_power": 1.2628397678139235e-07
+    },
+    {
+      "z": 16.0,
+      "reference_method": "opaque local first-chord limit verified in this coeval",
+      "pc_ledger": 1.5899590467028243e-18,
+      "volume": 0.9983628306672017,
+      "mass": 0.9980022293288932,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 1.0403689857979578e-07,
+          "median_relative": 7.61950419513521e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 9.917442836367524e-08,
+          "median_relative": 8.512479182679021e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 1.2732957054926925e-07,
+          "median_relative": 8.833855409733875e-08
+        }
+      },
+      "volume_abs_error": 8.884448732260353e-12,
+      "mass_abs_error": 3.3315572522951697e-12,
+      "max_relative_power": 1.2732957054926925e-07
+    },
+    {
+      "z": 15.5,
+      "reference_method": "opaque local first-chord limit verified in this coeval",
+      "pc_ledger": 5.266980393350701e-18,
+      "volume": 0.9977370222624596,
+      "mass": 0.9972258643000403,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 9.671862557089704e-08,
+          "median_relative": 5.911952302037802e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 1.0189322981927342e-07,
+          "median_relative": 8.581211647435712e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 1.2409661223389129e-07,
+          "median_relative": 8.917593131905183e-08
+        }
+      },
+      "volume_abs_error": 6.157419019103827e-11,
+      "mass_abs_error": 9.418232860269882e-11,
+      "max_relative_power": 1.2409661223389129e-07
+    },
+    {
+      "z": 15.0,
+      "reference_method": "opaque local first-chord limit verified in this coeval",
+      "pc_ledger": 6.607507100268683e-18,
+      "volume": 0.9968784296899851,
+      "mass": 0.9961542245761561,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 9.84232918529683e-08,
+          "median_relative": 6.342362377902356e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 1.0704866226165479e-07,
+          "median_relative": 8.69672579001069e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 1.1626757568134312e-07,
+          "median_relative": 8.560172528420262e-08
+        }
+      },
+      "volume_abs_error": 6.737410629398255e-11,
+      "mass_abs_error": 1.120712411761815e-10,
+      "max_relative_power": 1.1626757568134312e-07
+    },
+    {
+      "z": 14.5,
+      "reference_method": "96 directions 32 doses; local finite first events then sparse exact chord solver",
+      "pc_ledger": 1.944455682065559e-17,
+      "volume": 0.9957024449336828,
+      "mass": 0.9946766623465009,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 8.273218937959447e-08,
+          "median_relative": 6.065728785959558e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 1.0090837548931202e-07,
+          "median_relative": 8.315042257826821e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 1.1257764930540178e-07,
+          "median_relative": 8.259892134654016e-08
+        }
+      },
+      "volume_abs_error": 1.1364809093805661e-10,
+      "mass_abs_error": 1.7487433723317736e-10,
+      "max_relative_power": 1.1257764930540178e-07
+    },
+    {
+      "z": 14.0,
+      "reference_method": "96 directions 32 doses; local finite first events then sparse exact chord solver",
+      "pc_ledger": 3.109512266778824e-17,
+      "volume": 0.9940940576183168,
+      "mass": 0.9926412211550575,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 8.71863104352669e-08,
+          "median_relative": 5.993223724025315e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 1.0476479823417648e-07,
+          "median_relative": 8.505762534213638e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 1.4031346353861415e-07,
+          "median_relative": 9.101632495169042e-08
+        }
+      },
+      "volume_abs_error": 9.810141587962562e-11,
+      "mass_abs_error": 1.6913703770882194e-10,
+      "max_relative_power": 1.4031346353861415e-07
+    },
+    {
+      "z": 13.5,
+      "reference_method": "96 directions 32 doses; local finite first events then sparse exact chord solver",
+      "pc_ledger": 1.4936865383532126e-17,
+      "volume": 0.9918971275452146,
+      "mass": 0.9898390106609221,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 8.112819860047332e-08,
+          "median_relative": 6.947779791611376e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 1.0339447419318409e-07,
+          "median_relative": 8.774799828533502e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 1.287003295994124e-07,
+          "median_relative": 8.851771404853284e-08
+        }
+      },
+      "volume_abs_error": 8.130829343144796e-11,
+      "mass_abs_error": 1.865911869458614e-10,
+      "max_relative_power": 1.287003295994124e-07
+    },
+    {
+      "z": 13.0,
+      "reference_method": "96 directions 32 doses; local finite first events then sparse exact chord solver",
+      "pc_ledger": 2.5447933225383193e-17,
+      "volume": 0.9888994837346563,
+      "mass": 0.9859824135765667,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 9.902206366946656e-08,
+          "median_relative": 7.097261010386573e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 1.0062855721223947e-07,
+          "median_relative": 8.602833673086772e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 1.4254524750195144e-07,
+          "median_relative": 8.348506100949331e-08
+        }
+      },
+      "volume_abs_error": 1.0094081126510446e-10,
+      "mass_abs_error": 2.443788504891131e-10,
+      "max_relative_power": 1.4254524750195144e-07
+    },
+    {
+      "z": 12.5,
+      "reference_method": "96 directions 32 doses; local finite first events then sparse exact chord solver",
+      "pc_ledger": 3.171724872389339e-17,
+      "volume": 0.984811128078414,
+      "mass": 0.9806747624811698,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 8.809511219968193e-08,
+          "median_relative": 6.765879024316181e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 1.0234275653881543e-07,
+          "median_relative": 8.522929963707295e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 1.208160653687493e-07,
+          "median_relative": 9.07505487573291e-08
+        }
+      },
+      "volume_abs_error": 4.548517118507789e-11,
+      "mass_abs_error": 2.756714856388953e-10,
+      "max_relative_power": 1.208160653687493e-07
+    },
+    {
+      "z": 12.0,
+      "reference_method": "96 directions 32 doses; local finite first events then sparse exact chord solver",
+      "pc_ledger": 4.625836810045784e-17,
+      "volume": 0.9792359752852065,
+      "mass": 0.9733672305741876,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 8.577549601768002e-08,
+          "median_relative": 4.685840551151022e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 1.156365435280829e-07,
+          "median_relative": 9.430500441760769e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 1.1543293828215198e-07,
+          "median_relative": 9.1762476689468e-08
+        }
+      },
+      "volume_abs_error": 7.485412290009208e-11,
+      "mass_abs_error": 2.075218885622121e-10,
+      "max_relative_power": 1.156365435280829e-07
+    },
+    {
+      "z": 11.5,
+      "reference_method": "96 directions 32 doses; local finite first events then sparse exact chord solver",
+      "pc_ledger": 5.95050421695699e-17,
+      "volume": 0.971628537565404,
+      "mass": 0.9632985479009774,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 9.742223801469127e-08,
+          "median_relative": 6.998016639729416e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 1.0906582308040488e-07,
+          "median_relative": 8.725695383527295e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 1.0935715819110182e-07,
+          "median_relative": 7.895731771722189e-08
+        }
+      },
+      "volume_abs_error": 1.8423296221925511e-10,
+      "mass_abs_error": 6.397830043525232e-10,
+      "max_relative_power": 1.0935715819110182e-07
+    },
+    {
+      "z": 11.0,
+      "reference_method": "96 directions 32 doses; local finite first events then sparse exact chord solver",
+      "pc_ledger": 2.5280622458367074e-17,
+      "volume": 0.9612255357027882,
+      "mass": 0.9494079174524426,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 7.178623987922524e-08,
+          "median_relative": 5.7661005580808316e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 1.1007107780410073e-07,
+          "median_relative": 7.96757717441614e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 1.0700035244332816e-07,
+          "median_relative": 7.500094607718348e-08
+        }
+      },
+      "volume_abs_error": 3.9525438477738817e-10,
+      "mass_abs_error": 1.0456044918782936e-09,
+      "max_relative_power": 1.1007107780410073e-07
+    },
+    {
+      "z": 10.5,
+      "reference_method": "96 directions 32 doses; local finite first events then sparse exact chord solver",
+      "pc_ledger": 1.4027072763296357e-17,
+      "volume": 0.9469481501693928,
+      "mass": 0.9302164719594306,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 1.4378567445012162e-07,
+          "median_relative": 7.033894014937545e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 9.999811708648428e-08,
+          "median_relative": 8.791324070143958e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 1.010499684039737e-07,
+          "median_relative": 6.609133247154264e-08
+        }
+      },
+      "volume_abs_error": 4.023449351464592e-10,
+      "mass_abs_error": 1.2635680279871053e-09,
+      "max_relative_power": 1.4378567445012162e-07
+    },
+    {
+      "z": 10.0,
+      "reference_method": "96 directions 32 doses; local finite first events then sparse exact chord solver",
+      "pc_ledger": 3.1707891493478565e-17,
+      "volume": 0.9272219005462796,
+      "mass": 0.9036500144715527,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 1.4067822949239036e-07,
+          "median_relative": 6.294684905331283e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 1.1165931231271263e-07,
+          "median_relative": 8.394649139607108e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 9.691459083102634e-08,
+          "median_relative": 6.548687628376915e-08
+        }
+      },
+      "volume_abs_error": 1.798432514021897e-10,
+      "mass_abs_error": 1.3974914558900764e-09,
+      "max_relative_power": 1.4067822949239036e-07
+    },
+    {
+      "z": 9.5,
+      "reference_method": "96 directions 32 doses; local finite first events then sparse exact chord solver",
+      "pc_ledger": 3.4306182112363433e-17,
+      "volume": 0.8996515757595335,
+      "mass": 0.866766406006601,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 2.3851565814483207e-07,
+          "median_relative": 6.881389194857352e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 1.106103257027265e-07,
+          "median_relative": 6.923268752820272e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 7.21246627033332e-08,
+          "median_relative": 5.02845324783642e-08
+        }
+      },
+      "volume_abs_error": 1.1637948382769991e-09,
+      "mass_abs_error": 2.8575495303329035e-09,
+      "max_relative_power": 2.3851565814483207e-07
+    },
+    {
+      "z": 9.0,
+      "reference_method": "96 directions 32 doses; local finite first events then sparse exact chord solver",
+      "pc_ledger": 6.79106851393989e-18,
+      "volume": 0.8605211161114921,
+      "mass": 0.8154680534573873,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 1.0109784809373637e-07,
+          "median_relative": 5.7672891364128245e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 7.988570266261317e-08,
+          "median_relative": 5.023217133548239e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 5.474600917549016e-08,
+          "median_relative": 3.721639064064147e-08
+        }
+      },
+      "volume_abs_error": 1.6537249347692295e-09,
+      "mass_abs_error": 3.868168008125394e-09,
+      "max_relative_power": 1.0109784809373637e-07
+    },
+    {
+      "z": 8.5,
+      "reference_method": "96 directions 32 doses; local finite first events then sparse exact chord solver",
+      "pc_ledger": 5.287974693344728e-17,
+      "volume": 0.8036528561800491,
+      "mass": 0.7438139836970568,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 3.0698027457308375e-07,
+          "median_relative": 7.764820134654489e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 5.78972475181461e-08,
+          "median_relative": 3.3038578643696905e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 3.8133561632998195e-08,
+          "median_relative": 1.845682250283449e-08
+        }
+      },
+      "volume_abs_error": 4.257003638485912e-09,
+      "mass_abs_error": 7.117661127153951e-09,
+      "max_relative_power": 3.0698027457308375e-07
+    },
+    {
+      "z": 8.0,
+      "reference_method": "96 directions 32 doses; local finite first events then exact chord solver with masked donor ranks",
+      "pc_ledger": 8.794443665330433e-19,
+      "volume": 0.7188187249566327,
+      "mass": 0.6435270457754118,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 6.99510653498996e-08,
+          "median_relative": 3.624537437836664e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 3.25601157322925e-08,
+          "median_relative": 1.481413577292465e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 3.4966417788481286e-08,
+          "median_relative": 1.9800601094451478e-08
+        }
+      },
+      "volume_abs_error": 2.8965219112109253e-09,
+      "mass_abs_error": 5.9288661757861405e-09,
+      "max_relative_power": 6.99510653498996e-08
+    },
+    {
+      "z": 7.5,
+      "reference_method": "96 directions 32 doses; local finite first events then exact chord solver with masked donor ranks",
+      "pc_ledger": 1.580575123066353e-17,
+      "volume": 0.587973191992138,
+      "mass": 0.5026868064092145,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 8.726490882375515e-08,
+          "median_relative": 4.085038274771339e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 3.532828273891207e-08,
+          "median_relative": 1.3826781164548497e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 2.4693144547588107e-08,
+          "median_relative": 7.511441289697009e-09
+        }
+      },
+      "volume_abs_error": 1.1877104633128965e-08,
+      "mass_abs_error": 1.4158496042249169e-08,
+      "max_relative_power": 8.726490882375515e-08
+    },
+    {
+      "z": 7.0,
+      "reference_method": "96 directions 32 doses; local finite first events then exact chord solver with masked donor ranks",
+      "pc_ledger": 1.079156134460779e-16,
+      "volume": 0.37976847105872713,
+      "mass": 0.30458997932174736,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 4.256484260324069e-08,
+          "median_relative": 2.54585834133478e-08
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 4.0400957631796113e-08,
+          "median_relative": 2.6164421360195937e-08
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 4.734274819182018e-08,
+          "median_relative": 2.220173841112224e-08
+        }
+      },
+      "volume_abs_error": 1.0632614400041263e-08,
+      "mass_abs_error": 1.1119578757767812e-08,
+      "max_relative_power": 4.734274819182018e-08
+    },
+    {
+      "z": 6.5,
+      "reference_method": "source-periodic-cube 96 directions 32 doses, compact donor-space evaluation",
+      "pc_ledger": 1.705151940349815e-16,
+      "volume": 0.06981546020133028,
+      "mass": 0.051134131568405856,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 3.47139246622934e-07,
+          "median_relative": 2.809801778921311e-07
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 3.192990011628211e-07,
+          "median_relative": 2.753213679811909e-07
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 3.0266350941799425e-07,
+          "median_relative": 2.5567839903751264e-07
+        }
+      },
+      "volume_abs_error": 1.9061431572042764e-08,
+      "mass_abs_error": 1.4726723042424172e-08,
+      "max_relative_power": 3.47139246622934e-07
+    },
+    {
+      "z": 6.0,
+      "reference_method": "source-periodic-cube 96 directions 32 doses, compact donor-space evaluation",
+      "pc_ledger": 1.13118014729699e-16,
+      "volume": 0.0,
+      "mass": 0.0,
+      "archived_66_shells": {
+        "previous_physical_band": {
+          "shells": 8,
+          "max_relative": 0,
+          "median_relative": 0.0
+        },
+        "extended_half_nyquist": {
+          "shells": 25,
+          "max_relative": 0,
+          "median_relative": 0.0
+        },
+        "upper_half_to_nyquist": {
+          "shells": 33,
+          "max_relative": 0,
+          "median_relative": 0.0
+        }
+      },
+      "volume_abs_error": 0.0,
+      "mass_abs_error": 0.0,
+      "max_relative_power": 0
+    }
+  ]
+}
