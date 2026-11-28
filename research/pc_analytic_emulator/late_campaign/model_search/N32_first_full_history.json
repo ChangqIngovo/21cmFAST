@@ -1,0 +1,405 @@
+{
+  "source_report_sha256": "e83a5839b72d5d3212bd4c406e814ddfff6cc89682501f6b8cc3a34358a42a45",
+  "model_sha256": "0ad94b5e35d096e2ee4757a7dc5acb9edb3b358bb887c1283eae590dd536ff97",
+  "winner": "exposure_wavelet_mlp+mask_wavelet_mlp",
+  "n_snapshots": 86,
+  "seeds": [
+    77151,
+    77152
+  ],
+  "redshifts": [
+    20.0,
+    19.5,
+    19.0,
+    18.5,
+    18.0,
+    17.5,
+    17.0,
+    16.5,
+    16.0,
+    15.5,
+    15.0,
+    14.5,
+    14.0,
+    13.5,
+    13.0,
+    12.5,
+    12.0,
+    11.5,
+    11.0,
+    10.5,
+    10.0,
+    9.5,
+    9.0,
+    8.5,
+    8.0,
+    7.5,
+    7.0,
+    6.9,
+    6.8,
+    6.7,
+    6.6,
+    6.5,
+    6.4,
+    6.3,
+    6.2,
+    6.1,
+    6.0,
+    5.5,
+    5.0,
+    4.5,
+    4.0,
+    3.5,
+    3.0
+  ],
+  "max_teacher_ledger": 3.362528072724415e-16,
+  "science": {
+    "baseline": {
+      "passed": true,
+      "active_scientific_contract_passed": true,
+      "failed": [],
+      "partial_by_seed": {
+        "77151": 7,
+        "77152": 5
+      },
+      "late_science": {
+        "MAE": 0.0009016457030852816,
+        "low_k_residual_rms": 0.0018052837867729996,
+        "phase_disagreement": 0.0009783063616071429
+      },
+      "active_shells": {
+        "above_one_percent": 0,
+        "defined": 496,
+        "undefined": 0,
+        "worst": 0.007769816238687666
+      },
+      "worst_active_pair": {
+        "seed": 77152,
+        "z": 6.7,
+        "max_abs_relative_power": 0.007769816238687666
+      },
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 16,
+        "passed": true,
+        "undefined": 0
+      },
+      "worst_transition": {
+        "seed": 77152,
+        "z": 6.5,
+        "max_abs_relative_power": 0.004626863569604511
+      },
+      "missed_saturation": 0,
+      "false_saturation": 0,
+      "max_MAE": 0.0013651895986600189,
+      "max_relative_ledger": 5.583701570231192e-17,
+      "each_seed_late": {
+        "77151": {
+          "hard_snapshots": 7,
+          "means": {
+            "MAE": {
+              "baseline": 0.0009077333491986211,
+              "candidate": 0.0009077333491986211,
+              "no_regression": true
+            },
+            "low_k_residual_rms": {
+              "baseline": 0.0019783106587052944,
+              "candidate": 0.0019783106587052944,
+              "no_regression": true
+            },
+            "phase_disagreement": {
+              "baseline": 0.0010288783482142857,
+              "candidate": 0.0010288783482142857,
+              "no_regression": true
+            }
+          },
+          "passed": true,
+          "saturated_measured": true
+        },
+        "77152": {
+          "hard_snapshots": 5,
+          "means": {
+            "MAE": {
+              "baseline": 0.000895558056971942,
+              "candidate": 0.000895558056971942,
+              "no_regression": true
+            },
+            "low_k_residual_rms": {
+              "baseline": 0.0016322569148407046,
+              "candidate": 0.0016322569148407046,
+              "no_regression": true
+            },
+            "phase_disagreement": {
+              "baseline": 0.000927734375,
+              "candidate": 0.000927734375,
+              "no_regression": true
+            }
+          },
+          "passed": true,
+          "saturated_measured": true
+        }
+      },
+      "complete": true
+    },
+    "incumbent": {
+      "passed": true,
+      "active_scientific_contract_passed": true,
+      "failed": [],
+      "partial_by_seed": {
+        "77151": 7,
+        "77152": 5
+      },
+      "late_science": {
+        "MAE": 0.0008597123128673338,
+        "low_k_residual_rms": 0.0017355355772161775,
+        "phase_disagreement": 0.0009517124720982142
+      },
+      "active_shells": {
+        "above_one_percent": 0,
+        "defined": 496,
+        "undefined": 0,
+        "worst": 0.008655453022188953
+      },
+      "worst_active_pair": {
+        "seed": 77152,
+        "z": 6.7,
+        "max_abs_relative_power": 0.008655453022188953
+      },
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 16,
+        "passed": true,
+        "undefined": 0
+      },
+      "worst_transition": {
+        "seed": 77152,
+        "z": 6.5,
+        "max_abs_relative_power": 0.004846910376459679
+      },
+      "missed_saturation": 0,
+      "false_saturation": 0,
+      "max_MAE": 0.0012910501653392316,
+      "max_relative_ledger": 5.583701570231192e-17,
+      "each_seed_late": {
+        "77151": {
+          "hard_snapshots": 7,
+          "means": {
+            "MAE": {
+              "baseline": 0.0009077333491986211,
+              "candidate": 0.000861547745524425,
+              "no_regression": true
+            },
+            "low_k_residual_rms": {
+              "baseline": 0.0019783106587052944,
+              "candidate": 0.0019018996498351853,
+              "no_regression": true
+            },
+            "phase_disagreement": {
+              "baseline": 0.0010288783482142857,
+              "candidate": 0.0009940011160714285,
+              "no_regression": true
+            }
+          },
+          "passed": true,
+          "saturated_measured": true
+        },
+        "77152": {
+          "hard_snapshots": 5,
+          "means": {
+            "MAE": {
+              "baseline": 0.000895558056971942,
+              "candidate": 0.0008578768802102426,
+              "no_regression": true
+            },
+            "low_k_residual_rms": {
+              "baseline": 0.0016322569148407046,
+              "candidate": 0.0015691715045971697,
+              "no_regression": true
+            },
+            "phase_disagreement": {
+              "baseline": 0.000927734375,
+              "candidate": 0.000909423828125,
+              "no_regression": true
+            }
+          },
+          "passed": true,
+          "saturated_measured": true
+        }
+      },
+      "complete": true
+    },
+    "candidate": {
+      "passed": false,
+      "active_scientific_contract_passed": false,
+      "failed": [
+        {
+          "checks": [
+            "every_active_low_k_shell"
+          ],
+          "redshift": 6.7,
+          "seed": 77152
+        }
+      ],
+      "partial_by_seed": {
+        "77151": 7,
+        "77152": 5
+      },
+      "late_science": {
+        "MAE": 0.0008119148800690124,
+        "low_k_residual_rms": 0.0016556451198909592,
+        "phase_disagreement": 0.0009538922991071429
+      },
+      "active_shells": {
+        "above_one_percent": 1,
+        "defined": 496,
+        "undefined": 0,
+        "worst": 0.012281278817818153
+      },
+      "worst_active_pair": {
+        "seed": 77152,
+        "z": 6.7,
+        "max_abs_relative_power": 0.012281278817818153
+      },
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 16,
+        "passed": true,
+        "undefined": 0
+      },
+      "worst_transition": {
+        "seed": 77152,
+        "z": 6.5,
+        "max_abs_relative_power": 0.0047905453316513524
+      },
+      "missed_saturation": 0,
+      "false_saturation": 0,
+      "max_MAE": 0.001294140999524596,
+      "max_relative_ledger": 5.761580727316187e-17,
+      "each_seed_late": {
+        "77151": {
+          "hard_snapshots": 7,
+          "means": {
+            "MAE": {
+              "baseline": 0.0009077333491986211,
+              "candidate": 0.0008046991741049836,
+              "no_regression": true
+            },
+            "low_k_residual_rms": {
+              "baseline": 0.0019783106587052944,
+              "candidate": 0.0018099201725372508,
+              "no_regression": true
+            },
+            "phase_disagreement": {
+              "baseline": 0.0010288783482142857,
+              "candidate": 0.0010288783482142857,
+              "no_regression": true
+            }
+          },
+          "passed": true,
+          "saturated_measured": true
+        },
+        "77152": {
+          "hard_snapshots": 5,
+          "means": {
+            "MAE": {
+              "baseline": 0.000895558056971942,
+              "candidate": 0.0008191305860330413,
+              "no_regression": true
+            },
+            "low_k_residual_rms": {
+              "baseline": 0.0016322569148407046,
+              "candidate": 0.0015013700672446677,
+              "no_regression": true
+            },
+            "phase_disagreement": {
+              "baseline": 0.000927734375,
+              "candidate": 0.00087890625,
+              "no_regression": true
+            }
+          },
+          "passed": true,
+          "saturated_measured": true
+        }
+      },
+      "complete": true
+    }
+  },
+  "backend_native_controls": {
+    "archived_abi": "516152409b12d93515a8096c2fb38d93d6a2aaae976dc6e3db9ad00baeac1f8f",
+    "bitwise_native_controls": [
+      {
+        "aligned_arrays": {
+          "capacity": "36b71ba81adc5c18fa0405a5de540bcfcd6a06f503883388c29d3f73a2bf4369",
+          "native_brightness": "a189f69286d1a9b9cd44e390b2a0b38b6717ad600386ffd0b8a3b07208334231",
+          "native_es_xhi": "9565a42d3feaf9ea596b98ecbf40d022b1334420a14be2a337e41ce004c4846c",
+          "source": "b4a054fba25e6bb5e54b4f2b7b61d9ad1ce99ad079367eb6b31a4297ee85431d"
+        },
+        "initial_conditions": "4543353765dfaf15a66060f419f506f37d79f8910769a8a5d8737840726ff70d",
+        "redshift": 6.0,
+        "seed": 2321
+      },
+      {
+        "aligned_arrays": {
+          "capacity": "a58b81bc2bc29f8d1bff0dc62c1d538442955e67a2fee82f249a4102177a5a85",
+          "native_brightness": "a067ed83d2b536292502fa23106a6ab6d67b40cdfca6c6b7419ebcfa5237e421",
+          "native_es_xhi": "cdef52bd1de4983268353b9ffd2313a4e63be81710ab2244c5c079418f97f796",
+          "source": "8aebe88709f0677f76b4545e43816ed1f1bab0d61099caefd9109df4d572135c"
+        },
+        "initial_conditions": "4543353765dfaf15a66060f419f506f37d79f8910769a8a5d8737840726ff70d",
+        "redshift": 6.5,
+        "seed": 2321
+      },
+      {
+        "aligned_arrays": {
+          "capacity": "d1b41e7f41619fb186bbdc34d8eb4c2fadff5d5740948df7098c0ef445445e9f",
+          "native_brightness": "ea97b892e1e14ce70069655392f486880b294e4c3b8b5c2e989842379163de9a",
+          "native_es_xhi": "1063ce3837fc6cae365790ca14da9684b3536ab0ed82d357f8d4b014141b2671",
+          "source": "856e2bd585de378a6eacd8cb3080ffc72a21de336fbbfd9fc519b3bcad384c5f"
+        },
+        "initial_conditions": "8a2e2ec35d714b7bcb9df2bb54edd808116e57b4fb03856719a187b334f558a7",
+        "redshift": 6.0,
+        "seed": 2521
+      },
+      {
+        "aligned_arrays": {
+          "capacity": "21038f4a4eea282265e33b48424cd89cc616fe98ef2bd391febd562f7b0115a8",
+          "native_brightness": "b13a2b10e74c7a488e74833d972944f16002e29cb8f95076e1f4b83956098bbd",
+          "native_es_xhi": "aef345e91db2f0f5fa64e4eed42a93326f8f3039decfd6fd22674da7e5bb976d",
+          "source": "1e9afa8bacb6354a106adbf15d66de0825898ca60bf2964b3503457da170cb0e"
+        },
+        "initial_conditions": "8a2e2ec35d714b7bcb9df2bb54edd808116e57b4fb03856719a187b334f558a7",
+        "redshift": 6.5,
+        "seed": 2521
+      },
+      {
+        "aligned_arrays": {
+          "capacity": "5d7414e24456e38d013cfcbd04b7b26b9e29985bc381c144ffa7a27cb678b1d5",
+          "native_brightness": "ed56eddda7cacc09256684367a684476a4f810e67ce0c762fdf2d3e03302541b",
+          "native_es_xhi": "ea71c201dbc62fc10b7cb820206aac2f3c172cb7ecbeffa4361f6a94e922b652",
+          "source": "8de0876ce19dcf3d1faa4df81464d5f19d98b7cf7fc0f380873c241a1046db8a"
+        },
+        "initial_conditions": "8a2e2ec35d714b7bcb9df2bb54edd808116e57b4fb03856719a187b334f558a7",
+        "redshift": 7.5,
+        "seed": 2521
+      }
+    ],
+    "driver": "217b80f256a17cb60222617c68dffeb1a7e62ce7b5005d85b18683b7e9ddfda8",
+    "implementation": {
+      "compact_library": "2006a0ade624191307a6ddc26819facc373d952c8e0682b907b23f2d29d504ae",
+      "compact_wrapper": "cbf06ca82d181dcc5b84d3242b495e99e4feb9db9b6260228f675eeebbae0bb4",
+      "old_training_manifest": "82b68a72a32adfa61fdfd995ea77043ba07f8d7e28e15b497f996862ca712a5a",
+      "solver_identity": "c83073b05330b627daa6e110b0d7220dcc9ce8342df034b051fdee53475cc1e3"
+    },
+    "new_abi": "d12610d577993ed1cddca69eba8a2c7987fa95fee4763692f607fbf11e444429",
+    "original_native_commit": "5d29a9c2220da47a17769b59ff619d6e5ca52bfe",
+    "paired_teacher_control": {
+      "max_abs_xHI_difference": 0.0,
+      "relative_ledger_residual": 4.3893491770195185e-17,
+      "seed": 2521,
+      "z": 6.5
+    },
+    "source_template_sha256": "a0418a1a154f715c1819b6f3e843ace2b8b00f22359f092e4df92608506cf5cf"
+  },
+  "scope": "Independent 21cmFAST native full histories. Production serving identity remains pinned; this external study compares builds after bitwise controls.",
+  "history_csv_sha256": "3c69f51c89a098c13b91c95b8233bd9898cc9907a6308ad1f58be41ccfa957e3"
+}

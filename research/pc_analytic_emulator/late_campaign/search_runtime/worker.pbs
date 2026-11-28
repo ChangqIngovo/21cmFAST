@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+#PBS -N pc_search_N128
+#PBS -P qp00
+#PBS -q normal
+#PBS -l ncpus=32
+#PBS -l mem=128GB
+#PBS -l jobfs=8GB
+#PBS -l walltime=24:00:00
+#PBS -l storage=gdata/qp00+scratch/qp00
+set -euo pipefail
+: "${PBS_JOBID:?Submit using late_campaign/submit_search.sh}"
+[[ ${PBS_NNODES:-1} == 1 && ${PBS_NCPUS:-0} == 32 ]]
+parent=${PC_LATE_PARENT:?}
+(cd "$PC_LATE_SERIES" && sha256sum --check --quiet SHA256SUMS)
+(cd "$PC_LATE_V2" && sha256sum --check --quiet SHA256SUMS)
+(cd "$parent" && sha256sum --check --quiet prepared.sha256 source.sha256 bundle.sha256 \
+    native_source.sha256 native_binary.sha256 python.sha256 compiler.sha256)
+PC_MODULES=()
+source "$parent/runtime.env"
+if ! type module >/dev/null 2>&1 && [[ -f /etc/profile.d/modules.sh ]]; then
+    source /etc/profile.d/modules.sh
+fi
+module --force purge
+module load "${PC_MODULES[@]}"
+pc_python=$(<"$parent/python_path.txt")
+export CXX
+CXX=$(<"$parent/compiler_path.txt")
+unset PYTHONHOME GOMP_CPU_AFFINITY
+export PYTHONPATH="$PC_LATE_SERIES:$PC_LATE_V2:$parent/bundle:$parent/source:$(<"$parent/native_source_path.txt")"
+export PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+export OMP_NUM_THREADS=32 OMP_THREAD_LIMIT=32 OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE
+export PC_L256_SCHED_CPUS
+PC_L256_SCHED_CPUS=$("$pc_python" -S -c 'import os; print(",".join(map(str,sorted(os.sched_getaffinity(0)))))')
+export OMP_PLACES=cores OMP_PROC_BIND=spread
+case "$PC_LATE_STAGE" in
+    fit|select|blind|regression)
+        # These stages process snapshots sequentially. The dense regression
+        # and batched matrix products can share four cores without nesting
+        # inside the 32-thread teacher.
+        export OPENBLAS_NUM_THREADS=4 MKL_NUM_THREADS=4 BLIS_NUM_THREADS=4
+        ;;
+esac
+if [[ -n ${PBS_JOBFS:-} ]]; then export TMPDIR="$PBS_JOBFS" MPLCONFIGDIR="$PBS_JOBFS/matplotlib"; fi
+cd "$PC_LATE_ROOT"
+exec "$pc_python" "$PC_LATE_CODE/search_runtime/workflow.py" "$PC_LATE_STAGE" --seed "$PC_LATE_SEED"

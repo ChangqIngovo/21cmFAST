@@ -1,5 +1,81 @@
 # High-resolution neutral-field calibration on Gadi
 
+The [model comparison and validation results](model_search/README.md) include the frozen weights, paired tests and unresolved cases.
+
+## Compare model families and test a frozen winner
+
+Run the search from this checkout in the existing L256 Gadi installation.
+
+```bash
+bash research/pc_analytic_emulator/late_campaign/submit_search.sh
+```
+
+The 256 cMpc runs use a 128³ ionization mesh, a 384³ initial density mesh and
+one 32-core node per job. Four seeds (341101–341104) supply training labels.
+Two validation seeds (341201, 341202) determine eligibility. Among eligible
+models the ranking minimizes mean voxel MAE for partially neutral snapshots
+with mass-weighted xHI at most 0.2, giving both seeds equal weight. Mask
+disagreement, complex brightness RMS and worst active low-k shell error break
+ties in that order. The 1% per-shell gate also covers partially neutral
+snapshots down to mass-weighted xHI = 0.02. All eight training, validation and blind
+realizations cover 43 snapshots from z=20 to 3, with Δz=0.1 from z=7 to 6.
+
+Only the selected, frozen weights are evaluated on the previously diagnosed
+seed 95417 and two fresh blind seeds, 341401 and 341402. When no candidate
+passes validation, the campaign writes a failed decision and leaves the
+blind and regression scoring unopened. The search reuses matching completed
+training and validation seed archives from the earlier campaign; it generates
+any missing fields. The two blind seeds are separate from the earlier
+341301/341302 split.
+
+The default output is `/g/data/qp00/sz4640/21cmfast_runs/emulator_search_L256_N128_v1`.
+
+| Output | Meaning |
+| --- | --- |
+| `search/selection.json` | Validation comparison and eligibility decision |
+| `candidate.json` | Frozen winner, present after a successful selection |
+| `reports/validation.json` | Full validation measurements for the winner |
+| `reports/regression.json`, `reports/blind.json` | Finalist on the diagnosed realization and fresh seeds |
+| `reports/decision.json` | Overall outcome, split coverage and checks on the original z=6.5 and z=6 errors |
+
+The model and reports carry the same source, manifest and selection hashes
+throughout scoring. Re-running the command reuses active jobs, verified
+seed archives and frozen stages. `PC_LATE_ROOT` sets the new output directory.
+`PC_LATE_FIELD_CACHE` sets the location of an earlier N128 field campaign.
+`PC_LATE_PARENT`, `PC_LATE_SERIES`, `PC_LATE_V2` and `PC_LATE_REGRESSION`
+have the same meaning as in the single-model workflow below.
+
+In the prepared compute environment, inference on a new native realization uses
+the frozen search winner and the original v2 release.
+
+```bash
+campaign=research/pc_analytic_emulator/late_campaign
+root=/g/data/qp00/sz4640/21cmfast_runs/emulator_search_L256_N128_v1
+python3 "$campaign/search_runtime/entry.py" predict \
+    --model "$root/candidate.json" --redshift 6.5 \
+    --native /path/to/native/seed/z6p5/source.npz \
+    --v2-release /g/data/qp00/sz4640/Gadi_PC_L256_Emulator_v2 \
+    --output /path/to/new_prediction
+```
+
+### Check island connectivity and chord lengths after scoring
+
+The optional topology diagnostic uses the winner, its v3 incumbent and frozen
+v2 on the same partially neutral snapshots. It counts face-connected islands
+across periodic box boundaries and compares the distributions of contiguous
+neutral segments along all three coordinate axes. Each chord has equal
+weight. A fully neutral periodic line contributes one chord censored at the
+box length. Connected-component counts, overlap of the teacher’s largest
+island, and chord-CDF errors are recorded outside the ranking.
+
+```bash
+python3 "$campaign/search_runtime/morphology.py" \
+    --manifest "$root/manifest.json" --model "$root/candidate.json" \
+    --score "$root/reports/blind.json" --output "$root/reports/blind_morphology.json"
+```
+
+## Reproduce the single-model calibration
+
 Run from a checkout containing the candidate and the previously installed
 `Gadi_PC_L256_z20_to_3`, `Gadi_PC_L256_Emulator_v2` and portable L256 runtime.
 
