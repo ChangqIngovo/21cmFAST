@@ -95,6 +95,7 @@ def write_csv(path, cases):
 
 def evaluate(root, seed):
     import prepare
+    prepare.use_checkout()
     from research.pc_analytic_emulator import late_candidate as ref
     from research.pc_analytic_emulator.sweep_models import inference, search
 
@@ -148,10 +149,6 @@ def evaluate(root, seed):
 
 
 if __name__ == "__main__":
-    # Keep the installed native implementation in its original import context and
-    # add the checkout for the fitted heads, as in the published campaign entry point.
-    import research.pc_analytic_emulator as package
-    package.__path__.insert(0, str(Path(__file__).resolve().parents[2]))
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--seed", type=int, choices=(95417, 77021), required=True)

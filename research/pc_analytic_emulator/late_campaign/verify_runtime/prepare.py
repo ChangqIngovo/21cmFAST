@@ -79,11 +79,12 @@ def generate(root, seed):
             rows = sorted(generated, key=lambda row: -row["redshift"])
             # Persist canonical paths if an installed release returns pathlib objects.
             rows = json.loads(json.dumps(rows, default=os.fspath))
-            archive.freeze(checkpoint, rows)
         initials = {row["initial_conditions_sha256"] for row in rows}
         if ([row["redshift"] for row in rows] != list(EPOCHS) or len(initials) != 1
-                or any(row["seed"] != seed or row["dimension"] != 128 for row in rows)):
+                or any((row["seed"], row["dimension"], row["highres_dimension"], row["box_len"])
+                       != (seed, 128, 384, 256.) for row in rows)):
             raise ValueError(f"Incomplete or unpaired native/teacher snapshots for {seed}")
+        archive.freeze(checkpoint, rows)
         index = []
         for row in rows:
             z = row["redshift"]
@@ -96,9 +97,9 @@ def generate(root, seed):
                 # run_epoch reuses atomically published v2 fields after an interruption.
                 item = run_epoch(row, epoch, Path(os.environ["PC_LATE_V2"]).resolve(), seed, z, 128)
                 item = json.loads(json.dumps(item, default=os.fspath))
-                archive.freeze(checkpoint, item)
             if (item["seed"], item["redshift"]) != (seed, z):
                 raise ValueError(f"Wrong existing record for seed {seed} at z={z}")
+            archive.freeze(checkpoint, item)
             index.append(item)
             print(f"Paired native, teacher and v2 fields ready for seed {seed} z={z:g}", flush=True)
         archive.freeze(out / "epoch_index.json", index)
