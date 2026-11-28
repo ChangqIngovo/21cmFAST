@@ -1,7 +1,9 @@
 {
-  "manifest_sha256": "82b68a72a32adfa61fdfd995ea77043ba07f8d7e28e15b497f996862ca712a5a",
-  "code_sha256": "52301690ed38165833c8fc654dfcc8dbd838dce444e1830f5b08c08358c9843f",
-  "train_seeds": [
+  "schema": 1,
+  "dimension": 32,
+  "ic_grid": 96,
+  "box_cMpc": 256,
+  "training_seeds": [
     2321,
     2322,
     2421,
@@ -11,13 +13,13 @@
     2521,
     2522
   ],
-  "v2_inputs": false,
-  "finite_teacher_inference_calls": 0,
-  "blind_cases_scored": 0,
-  "methods": {
+  "training_snapshots": 28,
+  "validation_snapshots": 14,
+  "late_positive_snapshots": 2,
+  "blind_snapshots_examined": 0,
+  "protocol": "Native-only alternatives ingest source photons per cell, gas capacity, ES neutral field, redshift and geometry. They do not load v2 fields, weights or teacher labels in inference. Late averages use two validation points with 0 < mass-weighted neutral fraction <= 0.2. Frozen v2 and selected residual metrics use exactly these validation rows.",
+  "benchmarks": {
     "ES": {
-      "snapshots": 14,
-      "late_snapshots": 2,
       "mean_MAE": 0.04557948272313432,
       "late_MAE": 0.14141545360539703,
       "late_mask_disagreement": 0.1829376220703125,
@@ -32,8 +34,6 @@
       "false_saturation": 0
     },
     "projected_ES": {
-      "snapshots": 14,
-      "late_snapshots": 2,
       "mean_MAE": 0.030205589164499457,
       "late_MAE": 0.06609277390128697,
       "late_mask_disagreement": 0.0638580322265625,
@@ -48,8 +48,6 @@
       "false_saturation": 0
     },
     "diffusion": {
-      "snapshots": 14,
-      "late_snapshots": 2,
       "mean_MAE": 0.011596540799033819,
       "late_MAE": 0.026994506189085016,
       "late_mask_disagreement": 0.0282745361328125,
@@ -64,8 +62,6 @@
       "false_saturation": 0
     },
     "histogram_boost": {
-      "snapshots": 14,
-      "late_snapshots": 2,
       "mean_MAE": 0.006291411836240887,
       "late_MAE": 0.014464926233349839,
       "late_mask_disagreement": 0.014556884765625,
@@ -80,8 +76,6 @@
       "false_saturation": 0
     },
     "neural_net": {
-      "snapshots": 14,
-      "late_snapshots": 2,
       "mean_MAE": 0.005025469355678556,
       "late_MAE": 0.012390799939083333,
       "late_mask_disagreement": 0.0124053955078125,
@@ -94,6 +88,81 @@
       "failed_snapshots": 10,
       "missed_saturation": 0,
       "false_saturation": 0
+    },
+    "exposure_formula": {
+      "late_MAE": 0.0012130390110986218,
+      "mean_MAE": 0.0003398356512653129,
+      "late_mask_disagreement": 0.0012969970703125,
+      "late_complex_residual_rms": 0.0018084183109804868,
+      "median_seconds": 0.06667097550052858,
+      "worst_active_low_k_error": 0.014263391301693407,
+      "max_mass_bias": 0.0001652540721069906,
+      "max_relative_ledger": 4.272710763694585e-16,
+      "missed_saturation": 0,
+      "false_saturation": 0,
+      "failed_snapshots": 1,
+      "late_seconds": 5.068771066999034
+    },
+    "exposure_histogram": {
+      "late_MAE": 0.0006847760573500002,
+      "mean_MAE": 0.0002542911258862194,
+      "late_mask_disagreement": 0.00079345703125,
+      "late_complex_residual_rms": 0.0008539857913649437,
+      "median_seconds": 0.19435309100026643,
+      "worst_active_low_k_error": 0.007763391482055959,
+      "max_mass_bias": 0.0001652540721069906,
+      "max_relative_ledger": 6.262839756510114e-16,
+      "missed_saturation": 0,
+      "false_saturation": 0,
+      "failed_snapshots": 0,
+      "late_seconds": 5.1346252109997295
+    },
+    "exposure_MLP": {
+      "late_MAE": 0.0006609817134430888,
+      "mean_MAE": 0.000261798239763098,
+      "late_mask_disagreement": 0.000732421875,
+      "late_complex_residual_rms": 0.0008046258932781314,
+      "median_seconds": 0.08360451199951058,
+      "worst_active_low_k_error": 0.005247063102032823,
+      "max_mass_bias": 0.00016525407210698367,
+      "max_relative_ledger": 4.786124598673475e-16,
+      "missed_saturation": 0,
+      "false_saturation": 0,
+      "failed_snapshots": 0,
+      "late_seconds": 5.073375415499868
+    },
+    "paired_frozen_v2": {
+      "mean_MAE": 0.0003279368652900435,
+      "late_MAE": 0.0007474316074488588,
+      "late_mask_disagreement": 0.0008697509765625,
+      "late_complex_residual_rms": 0.0010410245250931827,
+      "worst_active_low_k_error": 0.005340540819640194,
+      "max_mass_bias": 5.909178087761674e-05,
+      "max_relative_ledger": 2.1012896596775794e-17,
+      "failed_snapshots": 0,
+      "missed_saturation": 0,
+      "false_saturation": 0,
+      "median_seconds": 0.8399532454999417,
+      "late_seconds": 5.417167554000002
+    },
+    "selected_v2_residual": {
+      "mean_MAE": 0.0003039186007931243,
+      "late_MAE": 0.0005791221571478181,
+      "late_mask_disagreement": 0.00067138671875,
+      "late_complex_residual_rms": 0.0006916803708580563,
+      "worst_active_low_k_error": 0.005336670659897735,
+      "max_mass_bias": 3.1780774456306726e-05,
+      "max_relative_ledger": 2.4878909561040644e-17,
+      "failed_snapshots": 0,
+      "missed_saturation": 0,
+      "false_saturation": 0
     }
+  },
+  "timing_note": "Wall clock serving time on a shared CPU host; measurements were made in distinct sessions. Arithmetic and stage-wise latency are both reported as defined in each source receipt.",
+  "source_sha256": {
+    "direct.py": "52301690ed38165833c8fc654dfcc8dbd838dce444e1830f5b08c08358c9843f",
+    "rays.py": "b8c53b3b24fb9eda3f11e8617cc9bd9b38b65c7fea076729d358f2878e43ecf1",
+    "validation.json": "520463a14b8aecf18ac625ad0e7a5e5e61b89784c85291c01b07d46332e6d80d",
+    "rays_validation.json": "754cb3f8037789f0afa536ea0d57efedf4a9604d029a8d7574e8df3299b6387e"
   }
 }
