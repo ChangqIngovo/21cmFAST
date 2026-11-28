@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+#PBS -N pc_late_N128
+#PBS -P qp00
+#PBS -q normal
+#PBS -l ncpus=32
+#PBS -l mem=128GB
+#PBS -l jobfs=8GB
+#PBS -l walltime=24:00:00
+#PBS -l storage=gdata/qp00+scratch/qp00
+set -euo pipefail
+: "${PBS_JOBID:?Submit through late_campaign/submit.sh}"
+code=${PC_LATE_CODE:?}
+root=${PC_LATE_ROOT:?}
+parent=${PC_LATE_PARENT:?}
+series=${PC_LATE_SERIES:?}
+v2=${PC_LATE_V2:?}
+regression=${PC_LATE_REGRESSION:?}
+stage=${PC_LATE_STAGE:?}
+seed=${PC_LATE_SEED:?}
+[[ ${PBS_NNODES:-1} == 1 && ${PBS_NCPUS:-0} == 32 ]]
+exec 8>"$root/${stage}_${seed}.lock"
+flock -n 8 || { echo 'A worker already owns this stage' >&2; exit 2; }
+(cd "$series" && sha256sum --check --quiet SHA256SUMS)
+(cd "$v2" && sha256sum --check --quiet SHA256SUMS)
+(cd "$parent" && sha256sum --check --quiet prepared.sha256 source.sha256 bundle.sha256 \
+    native_source.sha256 native_binary.sha256 python.sha256 compiler.sha256)
+PC_MODULES=()
+source "$parent/runtime.env"
+if ! type module >/dev/null 2>&1 && [[ -f /etc/profile.d/modules.sh ]]; then
+    source /etc/profile.d/modules.sh
+fi
+module --force purge
+module load "${PC_MODULES[@]}"
+pc_python=$(<"$parent/python_path.txt")
+export CXX
+CXX=$(<"$parent/compiler_path.txt")
+unset PYTHONHOME GOMP_CPU_AFFINITY
+export PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg
+export PYTHONPATH="$series:$v2:$parent/bundle:$parent/source:$(<"$parent/native_source_path.txt")"
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+export OMP_NUM_THREADS=32 OMP_THREAD_LIMIT=32 OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE
+export PC_L256_SCHED_CPUS
+PC_L256_SCHED_CPUS=$("$pc_python" -S -c 'import os; print(",".join(map(str,sorted(os.sched_getaffinity(0)))))')
+export OMP_PLACES=cores OMP_PROC_BIND=spread
+if [[ -n ${PBS_JOBFS:-} ]]; then export TMPDIR="$PBS_JOBFS" MPLCONFIGDIR="$PBS_JOBFS/matplotlib"; fi
+cd "$root"
+args=(--output "$root" --parent "$parent" --v2 "$v2" --series "$series" --regression "$regression")
+case "$stage" in
+generate)
+    "$pc_python" "$code/campaign.py" generate "${args[@]}" --seed "$seed"
+    ;;
+fit)
+    "$pc_python" "$code/campaign.py" index "${args[@]}"
+    if [[ -f model.sha256 ]]; then
+        sha256sum --check --quiet model.sha256
+    else
+        tmp=$(mktemp -d "$root/.fit.XXXXXXXX")
+        trap 'rm -rf -- "$tmp"' EXIT
+        "$pc_python" "$code/candidate_entry.py" fit --manifest "$root/manifest.json" --model "$tmp/candidate.json"
+        mv -- "$tmp/candidate.json" "$root/candidate.json"
+        sha256sum candidate.json manifest.json protocol.json > "$tmp/model.sha256"
+        mv -- "$tmp/model.sha256" "$root/model.sha256"
+    fi
+    ;;
+validation|blind|regression)
+    "$pc_python" "$code/campaign.py" plan "${args[@]}"
+    sha256sum --check --quiet model.sha256
+    "$pc_python" "$code/candidate_entry.py" evaluate --manifest "$root/manifest.json" \
+        --model "$root/candidate.json" --split "$stage" --output "$root/reports/$stage.json"
+    ;;
+report)
+    "$pc_python" "$code/campaign.py" plan "${args[@]}"
+    sha256sum --check --quiet model.sha256
+    "$pc_python" "$code/report.py" --root "$root"
+    ;;
+*) echo "Unrecognized job stage: $stage" >&2; exit 2 ;;
+esac
