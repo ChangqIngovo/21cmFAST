@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+#PBS -P qp00
+#PBS -q normal
+#PBS -l ncpus=32
+#PBS -l mem=128GB
+#PBS -l jobfs=8GB
+#PBS -l walltime=24:00:00
+#PBS -l storage=gdata/qp00+scratch/qp00
+set -euo pipefail
+: "${PBS_JOBID:?Submit using submit_neural.sh}"
+[[ ${PBS_NNODES:-1} == 1 && ${PBS_NCPUS:-0} == 32 ]]
+root=${PC_NEURAL_ROOT:?}
+parent=${PC_LATE_PARENT:?}
+stage=${PC_NEURAL_STAGE:?}
+seed=${PC_NEURAL_SEED:?}
+key=${stage}_${seed}
+cd "$root"
+exec 8>"jobs/$key.lock"
+flock -n 8 || { echo "$key already running" >&2; exit 1; }
+(cd code && sha256sum -c --quiet sources.sha256 teacher_protocol.sha256)
+(cd "$PC_LATE_SERIES" && sha256sum -c --quiet SHA256SUMS)
+(cd "$parent" && sha256sum -c --quiet prepared.sha256 source.sha256 bundle.sha256 native_source.sha256 native_binary.sha256 python.sha256 compiler.sha256)
+PC_MODULES=()
+source "$parent/runtime.env"
+if ! type module >/dev/null 2>&1 && [[ -f /etc/profile.d/modules.sh ]]; then source /etc/profile.d/modules.sh; fi
+module --force purge
+module load "${PC_MODULES[@]}"
+pc_python=$(<"$parent/python_path.txt")
+export CXX
+CXX=$(<"$parent/compiler_path.txt")
+unset PYTHONHOME GOMP_CPU_AFFINITY
+export PYTHONPATH="$PC_LATE_SERIES:$parent/bundle:$parent/source:$(<"$parent/native_source_path.txt")"
+export PC_NEURAL_EXPOSURE_CACHE="$root/native_exposures"
+export PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg
+export OMP_NUM_THREADS=32 OMP_THREAD_LIMIT=32 OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE OMP_PROC_BIND=FALSE
+unset OMP_PLACES
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+export PC_L256_SCHED_CPUS
+PC_L256_SCHED_CPUS=$("$pc_python" -S -c 'import os; print(",".join(map(str,sorted(os.sched_getaffinity(0)))))')
+if [[ -n ${PBS_JOBFS:-} ]]; then export TMPDIR="$PBS_JOBFS" MPLCONFIGDIR="$PBS_JOBFS/matplotlib"; fi
+program="$root/code/research/pc_analytic_emulator/late_campaign/neural_runtime/gadi.py"
+case "$stage" in
+    prepare)
+        "$pc_python" "$program" --root "$root" --seed "$seed"
+        outputs=("inputs/seed$seed/records.json" "inputs/seed$seed/plan.json")
+        ;;
+    evaluate)
+        [[ $seed == 0 ]]
+        for s in 77011 77012 77013 77021 88231 88241; do sha256sum -c --quiet "jobs/prepare_$s.sha256"; done
+        export OPENBLAS_NUM_THREADS=4 MKL_NUM_THREADS=4 BLIS_NUM_THREADS=4
+        "$pc_python" "$program" --root "$root"
+        outputs=(reports/model.json reports/rows.csv reports/shells.csv reports/summary.json reports/inputs.json reports/outputs.json)
+        ;;
+    *) exit 2 ;;
+esac
+sha256sum "${outputs[@]}" > "jobs/$key.sha256.tmp"
+mv -- "jobs/$key.sha256.tmp" "jobs/$key.sha256"

@@ -56,7 +56,7 @@ def core_ranking(truth, predicted):
     return float((np.count_nonzero(above & core) + take_fraction*np.count_nonzero(tied & core)) / k), ties
 
 
-def score(native, src, cap, truth, pred, upper, budget, box, *, charged):
+def score(native, src, cap, truth, pred, upper, budget, box, *, charged, include_shells=False):
     shape = cap.shape
     if (len(shape) != 3 or len(set(shape)) != 1 or shape[0] < 8
             or any(a.shape != shape or not np.isfinite(a).all() for a in (native, src, cap, truth, pred, upper))
@@ -87,6 +87,8 @@ def score(native, src, cap, truth, pred, upper, budget, box, *, charged):
     bands = late_validation._spectra(pred, truth, cap, box)
     spectral = dict(teacher_xHI_mass=result["teacher_mass"], prediction_xHI_mass=result["predicted_mass"], bands=bands)
     audit_spectra(spectral)
+    if include_shells:
+        result["spectral_shells"] = [dict(band=name, **s) for name, b in bands.items() for s in b["shells"]]
     band = bands[late_validation.BANDS[0]]
     result.update(low_k_defined=band["defined"], low_k_undefined=band["undefined"],
                   low_k_above_one_percent=band["above_one_percent"],

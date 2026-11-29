@@ -1,5 +1,7 @@
 # High-resolution neutral-field calibration on Gadi
 
+The [native-to-PC neural network](neural_runtime/NEURAL.md) trains from paired full histories and evaluates the signed correction, late neutral structure and low-k power on separate seeds. Submit it with `bash research/pc_analytic_emulator/late_campaign/submit_neural.sh`.
+
 The [model comparison and validation results](model_search/README.md) include the frozen weights, paired tests and unresolved cases.
 
 ## Learn the photon-conserving correction
