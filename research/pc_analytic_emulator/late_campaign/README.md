@@ -2,6 +2,10 @@
 
 The [model comparison and validation results](model_search/README.md) include the frozen weights, paired tests and unresolved cases.
 
+## Learn the photon-conserving correction
+
+The [paired correction experiment](island_runtime/CORRECTION.md) learns the signed change from the native ES field across the reionization history. It measures how much error comes from the global photon budget, the spatial allocation, and the amplitude of the remaining neutral islands. Submit the 256 cMpc comparison with `bash research/pc_analytic_emulator/late_campaign/submit_correction.sh`.
+
 ## Compare compact inputs and cell weights across redshift
 
 The [full-history ablation](island_runtime/CORE_WEIGHT_ABLATION.md) compares eight reweighted fits and a no-new-network control. Run `bash research/pc_analytic_emulator/late_campaign/submit_core_weights.sh` from the checkout.
