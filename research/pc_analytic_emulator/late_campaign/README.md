@@ -2,6 +2,10 @@
 
 The [model comparison and validation results](model_search/README.md) include the frozen weights, paired tests and unresolved cases.
 
+## Resolve the last neutral islands
+
+The [late island experiment](island_runtime/README.md) fits the z = 6.25 regime, compares five reconstructions and tests two new z = 20 to 3 histories on the 128³ grid. Submit with `bash research/pc_analytic_emulator/late_campaign/submit_islands.sh`.
+
 ## Verify the late neutral cores on the original realization
 
 Run `bash research/pc_analytic_emulator/late_campaign/submit_verify_late.sh` to refit the fixed wavelet and scattering MLPs and compare both with the frozen v2 model. The job replays the original seed 95417 at all 35 redshifts and checks the number and overlap of xHI > 0.9 cells at z = 6.5 and the number of surviving neutral cells at z = 6. The reports include the separate validation seed 77021. [Setup and output columns](verify_runtime/README.md)
