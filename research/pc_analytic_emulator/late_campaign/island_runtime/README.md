@@ -51,7 +51,7 @@ The compact control fits the wavelet and new heads on seed 2821 and evaluates th
 | 6.25 | 0 | 0 / 0 | 0 / 0 | 98.75% | 98.75% |
 | 6 | 0 | 0 / 0 | 0 / 0 | undefined | undefined |
 
-Across nine cases the wavelet mean voxel MAE is 0.000716 and the ordinal mean is 0.000861. Both reproduce exact endpoint saturation. At z = 6.25 this coarse control has residual neutral material and zero core cells. The high-resolution seed 77021 has 5,494 cores at the same redshift. Its recovery requires measurement on the high-resolution field. In a teacher refinement check at z = 6.375 in the coarse seed 2822, all three core locations persisted after increasing the number of directions from 96 to 384 and the exposure steps from 32 to 64.
+Across nine cases the mean voxel MAE is 0.000670 for frozen v2, 0.000716 for wavelet, 0.000761 for the wavelet-rank control and 0.000861 for ordinal. At z = 6.4, correcting the total neutral mass out of the comparison gives a worst shell error of 7.83% for wavelet and 15.97% for ordinal. [Full per-epoch measurements](development_n32.json). Both reproduce exact endpoint saturation. At z = 6.25 this coarse control has residual neutral material and zero core cells. The high-resolution seed 77021 has 5,494 cores at the same redshift. Its recovery requires measurement on the high-resolution field. In a teacher refinement check at z = 6.375 in the coarse seed 2822, all three core locations persisted after increasing the number of directions from 96 to 384 and the exposure steps from 32 to 64.
 
 To reproduce the coarse check in the prepared physics environment, expose the series adapter on PYTHONPATH and run from the checkout.
 
