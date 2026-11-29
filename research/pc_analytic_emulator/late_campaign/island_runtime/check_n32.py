@@ -74,11 +74,11 @@ def paired_cases(controls, seed, release, threads):
     return early_ic, paired, max(ledgers)
 
 
-def original_wavelet(training):
+def original_wavelet(training, *, training_seed=TRAIN):
     inp, base, truth = training[6.5]
     spatial = [(inp["source"], inp["capacity"], inp["native_es_xHI"], base["xHI"], truth, 6.5, BOX)]
     params = inference.registry()["wavelet_mlp"].fit(iter(spatial), "wavelet_mlp")
-    heads = ref.fit_heads(((*training[z], TRAIN, z) for z in (6.5, 6.25, 6.)), BOX)
+    heads = ref.fit_heads(((*training[z], training_seed, z) for z in (6.5, 6.25, 6.)), BOX)
     heads["first_shell_gains"] = [0.] * len(heads["first_shell_gains"])
     return dict(incumbent=dict(schema=ref.SCHEMA, dimension=32, box_len=BOX, **heads),
                 components=[dict(name="wavelet_mlp", parameters=params)],
