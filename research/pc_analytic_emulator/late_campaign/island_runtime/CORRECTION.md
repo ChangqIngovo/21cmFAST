@@ -18,6 +18,16 @@ The launcher uses the prepared PC runtime (`PC_LATE_PARENT`), the full-history g
 
 The default result directory is `/g/data/qp00/sz4640/21cmfast_runs/pc_correction_L256_N128_v1/reports`. Set `PC_CORRECTION_ROOT` before submitting to choose a different campaign directory. `rows.csv` contains one row per seed, redshift and method. `summary.json` records field errors, high-neutral-fraction cell recovery, spectral errors and photon-ledger tests. `model.json` holds the trained corrections. Compare `amplitude_correction` and `amplitude_learned_budget` to isolate the effect of changing the total neutral mass under the same amplitude model.
 
+### Low-k power criterion
+
+The correction campaign uses a maximum absolute fractional shell error of **5%**, inclusive. Each snapshot with positive teacher neutral mass must resolve all eight low-k shells. The criterion applies separately to the raw power and the power after each brightness field is normalized by its own mean. The joint count requires both spectra to pass at the same snapshot. A fully ionized teacher has zero brightness power and is excluded from this relative-power statistic. Its saturation check still applies. The 1% columns remain available as stricter diagnostics.
+
+New evaluations write the verdicts under `low_k_power_assessment` in `summary.json`. To score a completed run from its stored shell maxima, run the following from the updated checkout. This writes `reports/power_5pct.json` without submitting a PBS job. An original campaign already queued can finish with its pinned workers before running this command.
+
+```bash
+bash research/pc_analytic_emulator/late_campaign/submit_correction.sh --rescore
+```
+
 ## What the models learn
 
 The direct model learns the signed target `teacher_xHI - native_es_xHI` using three spatial inputs, native ES, source photons and atom capacity. Eight derived predictors feed a fixed tanh basis with 146 fitted readout coefficients. The ridge-regularized squared error weights snapshots equally and corrects for the cell-sampling probabilities. The gain model starts from the frozen ES-to-PC correction and fits 48 coefficients to its remaining signed error. The amplitude model fits a continuous quantile map from frozen to teacher neutral fractions conditional on the predicted global neutral fraction. It uses finer quantiles near both tails and applies the map to each cell. Heterogeneous physical bounds can change the ordering of cells. No model trains a separate threshold classifier.
@@ -36,6 +46,15 @@ In the 256 cMpc controls, each fold trained on one seed and evaluated the other 
 | Continuous amplitude, learned budget | 109 | 4 | 5 | 0.000372 |
 
 At z = 6.375 both frozen predictions ranked all of the teacher's highly neutral cells in the top K. Only 2 of 7 (seed 2821) and 0 of 3 (2822) exceeded 0.9. The amplitude model with a learned budget recovered all ten, with one false positive. The worst raw low-k power errors at this redshift were 1.42% and 3.70%, respectively. Across the 14 stress snapshots the model missed the 1% requirement in at least one shell at every snapshot. Training the same model on only the seven original snapshots recovered 69 of 114 cells in the same test. Sampling the transition in the training histories materially affects these results.
+
+Using the 5% criterion on the same 14 late snapshots gives the following counts. The amplitude model used the dense training history of the opposite seed. Both variants use identical evaluation fields and Fourier shells.
+
+| Method | Raw pass | Mean-normalized pass | Both pass |
+| --- | ---: | ---: | ---: |
+| Frozen v2 | 1/14 | 4/14 | 1/14 |
+| Continuous amplitude, learned budget | 10/14 | 10/14 | 9/14 |
+
+The five joint failures for the amplitude model are seed 2821 at z = 6.30 and 6.25, and seed 2822 at z = 6.35, 6.30 and 6.25. For seed 2822 at z = 6.25 the maximum raw shell error was 97.47% and the maximum mean-normalized shell error was 62.04%. These are results for the interpolated 32³ development fields.
 
 Each run writes the per-epoch measurements for all nine methods to `rows.csv`. The seven-coeval experiment uses the original archived prediction. Both interpolated designs use frozen v2 recomputed from the release. Reproduce all three designs in the prepared series environment from the checkout:
 

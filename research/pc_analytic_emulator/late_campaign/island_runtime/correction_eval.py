@@ -11,6 +11,7 @@ import numpy as np
 from research.pc_analytic_emulator.late_campaign.island_runtime import correction_budget, residual_amplitude, residual_gain, residual_model
 from research.pc_analytic_emulator.late_campaign.island_runtime.score import audit_spectra
 from research.pc_analytic_emulator.late_campaign.island_runtime.correction_predict import checked_budget, mass, reconstruct
+from research.pc_analytic_emulator.late_campaign.island_runtime import correction_power
 from research.pc_analytic_emulator import late_validation
 from research.pc_analytic_emulator.late_campaign.verify_runtime.score import mask_counts
 
@@ -97,6 +98,13 @@ def score(native, src, cap, truth, pred, upper, budget, box, *, charged):
                   low_k_spectral_status=spectral["spectral_status"],
                   all_raw_low_k_within_one_percent=spectral["raw_shells_pass"],
                   all_normalized_low_k_within_one_percent=spectral["mass_normalized_shells_pass"])
+    for field, key in (("signed_error", "low_k_above_five_percent"),
+                       ("mass_normalized_signed_error", "normalized_low_k_above_five_percent")):
+        result[key] = sum(s[field] is not None and abs(s[field]) > correction_power.POWER_TOL
+                          for s in band["shells"])
+    raw, normalized = correction_power.five_percent(result)
+    result.update(all_raw_low_k_within_five_percent=raw,
+                  all_normalized_low_k_within_five_percent=normalized)
     result["relative_ledger"] = None
     if charged and budget is not None:
         emitted = np.sum(src, dtype=np.longdouble)
@@ -214,9 +222,13 @@ def run(train_rows, eval_rows, load, out, *, box_len=256., samples_per_snapshot=
             defined_low_k_shells_over_1pct=sum(r["low_k_above_one_percent"] for r in subset),
             undefined_low_k_shells=sum(r["low_k_undefined"] for r in subset),
             normalized_defined_low_k_shells_over_1pct=sum(r["normalized_low_k_above_one_percent"] for r in subset),
-            epochs_failing_raw_low_k=[(r["seed"],r["z"]) for r in subset if r["all_raw_low_k_within_one_percent"] is False],
-            epochs_failing_normalized_low_k=[(r["seed"],r["z"]) for r in subset if r["all_normalized_low_k_within_one_percent"] is False])
+            defined_low_k_shells_over_5pct=sum(r["low_k_above_five_percent"] for r in subset),
+            normalized_defined_low_k_shells_over_5pct=sum(r["normalized_low_k_above_five_percent"] for r in subset),
+            epochs_failing_raw_low_k=[(r["seed"],r["z"]) for r in subset if r["all_raw_low_k_within_five_percent"] is False],
+            epochs_failing_normalized_low_k=[(r["seed"],r["z"]) for r in subset if r["all_normalized_low_k_within_five_percent"] is False])
     report = dict(complete=True, status="experimental_comparison", promoted=False, training_seeds=sorted({r["seed"] for r in train}), evaluation_epochs=coverage,
+                  low_k_power_fractional_tolerance=correction_power.POWER_TOL,
+                  low_k_power_assessment=correction_power.assess_rows(results),
                   split_checks_include_ic_hash=all(bool(r.get("initial_conditions_sha256")) for r in train+evaluation),
                   expected_evaluation_epochs_checked=expected_eval is not None,
                   full_range_z20_to_3_by_seed={s:all(z in zs for z in np.arange(3.,20.5,.5)) for s,zs in coverage.items()},

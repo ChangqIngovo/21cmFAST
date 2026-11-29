@@ -23,6 +23,18 @@ class CorrectionEvaluationTest(unittest.TestCase):
         self.assertEqual(ev.core_ranking(truth, np.ones(4)), (.5, 4))
         self.assertEqual(ev.core_ranking(np.zeros(4), pred), (None, None))
 
+    def test_five_percent_gate_applies_to_shell_power(self):
+        teacher = np.random.default_rng(2821).uniform(.1, .8, (32,)*3)
+        cap = np.ones_like(teacher)
+        for scale, passed in ((1.01, True), (1.03, False)):
+            m = ev.score(teacher, cap, cap, teacher, scale*teacher, cap, None, 256., charged=False)
+            self.assertEqual(m["low_k_defined"], 8)
+            self.assertAlmostEqual(m["worst_low_k_fractional_error"], scale**2 - 1.)
+            self.assertFalse(m["all_raw_low_k_within_one_percent"])
+            self.assertEqual(m["all_raw_low_k_within_five_percent"], passed)
+            self.assertEqual(m["low_k_above_five_percent"], 0 if passed else 8)
+            self.assertTrue(m["all_normalized_low_k_within_five_percent"])
+
     def test_signed_correction_and_missing_neutral_core(self):
         cap = np.ones((8,)*3)
         native = np.full_like(cap, .5)
@@ -46,3 +58,5 @@ class CorrectionEvaluationTest(unittest.TestCase):
         self.assertGreater(empty["low_k_undefined"], 0)
         self.assertIsNone(empty["core_recall"])
         self.assertIsNone(empty["core_iou"])
+        self.assertIsNone(empty["all_raw_low_k_within_five_percent"])
+        self.assertIsNone(empty["all_normalized_low_k_within_five_percent"])
