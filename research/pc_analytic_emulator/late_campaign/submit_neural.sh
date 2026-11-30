@@ -38,18 +38,51 @@ printf '%s\n' "${inputs[@]}" > "$temp/inputs.txt"
 sha256sum "$PC_LATE_PARENT/evaluation/protocol.json" > "$temp/teacher_protocol.sha256"
 sha256sum "$PC_LATE_PARENT/evaluation/protocol.json" "$PC_LATE_SERIES/SHA256SUMS" "$PC_LATE_PARENT"/{prepared,source,bundle,native_source,native_binary,python,compiler}.sha256 >> "$temp/inputs.txt"
 printf '%s\n' "$commit" > "$temp/commit.txt"
-if [[ -d $root/code ]]; then
-    cmp -s "$temp/inputs.txt" "$root/code/inputs.txt" && cmp -s "$temp/sources.sha256" "$root/code/sources.sha256" || \
-        die "Code or physics inputs differ. Choose a new PC_NEURAL_ROOT."
-else
-    mv -- "$temp" "$root/code"
+# Keep the failed campaign's immutable checkout and its native/PC checkpoints.
+# Pending jobs launched by the old script continue to use the original code.
+PC_NEURAL_CODE="$root/code"
+if [[ -d $PC_NEURAL_CODE ]]; then
+    cmp -s "$temp/inputs.txt" "$PC_NEURAL_CODE/inputs.txt" || die "Frozen physics inputs differ from this run."
+    if ! cmp -s "$temp/sources.sha256" "$PC_NEURAL_CODE/sources.sha256"; then
+        legacy=74f53e3c6f2017d2ddeb80d6959fbd474659e820
+        [[ $(<"$PC_NEURAL_CODE/commit.txt") == "$legacy" ]] || die "Incompatible frozen code. Choose a new PC_NEURAL_ROOT."
+        (cd "$PC_NEURAL_CODE" && sha256sum -c --quiet sources.sha256 teacher_protocol.sha256)
+        # This repair only changes teacher auditing and job orchestration. Require
+        # byte-identical sources for the emulator, solver and remaining pipeline.
+        unchanged() {
+            awk -v pkg="$package/" -v campaign="$campaign/" '
+                $2 == pkg "data.py" || $2 == campaign "submit_neural.sh" {next}
+                index($2, campaign "neural_runtime/") == 1 {
+                    name=substr($2,length(campaign "neural_runtime/")+1)
+                    if (name ~ /^(gadi[.]py|teacher_audit[.]py|worker[.]pbs|test_[^/]+[.]py)$/) next
+                }
+                {print}
+            ' "$1"
+        }
+        cmp -s <(unchanged "$temp/sources.sha256") <(unchanged "$PC_NEURAL_CODE/sources.sha256") ||
+            die "Model or solver code differs from the repair baseline. Choose a new PC_NEURAL_ROOT."
+        PC_NEURAL_CODE="$root/code-audit-repair"
+    fi
 fi
-export PC_NEURAL_STAGE PC_NEURAL_SEED
-vars=PC_NEURAL_ROOT,PC_CORRECTION_ROOT,PC_CORE_ROOT,PC_ISLAND_CACHE,PC_ISLAND_ROOT,PC_LATE_PARENT,PC_LATE_SERIES,PC_NEURAL_STAGE,PC_NEURAL_SEED
-worker="$root/code/$campaign/neural_runtime/worker.pbs"
+if [[ -d $PC_NEURAL_CODE ]]; then
+    cmp -s "$temp/sources.sha256" "$PC_NEURAL_CODE/sources.sha256" &&
+        cmp -s "$temp/inputs.txt" "$PC_NEURAL_CODE/inputs.txt" ||
+        die "Frozen repair code or inputs differ. Choose a new PC_NEURAL_ROOT."
+else
+    mv -- "$temp" "$PC_NEURAL_CODE"
+fi
+export PC_NEURAL_CODE PC_NEURAL_STAGE PC_NEURAL_SEED
+vars=PC_NEURAL_ROOT,PC_NEURAL_CODE,PC_CORRECTION_ROOT,PC_CORE_ROOT,PC_ISLAND_CACHE,PC_ISLAND_ROOT,PC_LATE_PARENT,PC_LATE_SERIES,PC_NEURAL_STAGE,PC_NEURAL_SEED
+worker="$PC_NEURAL_CODE/$campaign/neural_runtime/worker.pbs"
 stamp=$(date -u +%Y%m%dT%H%M%S)_$$
 seeds=(77011 77012 77013 77021 88231 88241)
+complete() {
+    [[ -s $root/jobs/$1.sha256 ]] && (cd "$root" && sha256sum -c --status "jobs/$1.sha256")
+}
+
 declare -A active=()
+prior_eval=
+# An old submission stores no code marker and uses root/code.
 barrier=()
 # A previous submission can stop before its analysis job, or one seed can fail
 # while later jobs are running. Place new work after every outstanding old job.
@@ -58,26 +91,43 @@ for key in "${seeds[@]/#/prepare_}" evaluate_0; do
     id=$(<"$root/jobs/$key.id")
     if status=$(qstat -f "$id" 2>&1); then
         if [[ $status =~ job_state[[:space:]]*=[[:space:]]*[QHRWSTBE] ]]; then
-            active[$key]=$id
+            release=code
+            [[ ! -f $root/jobs/$id.release ]] || release=$(<"$root/jobs/$id.release")
+            if [[ $key == evaluate_0 ]]; then
+                # PBS can retain a held afterok job whose preparation has failed.
+                # It can never release a repair queued behind it.
+                if [[ -f $root/jobs/$id.release && $status =~ job_state[[:space:]]*=[[:space:]]*[QHW] ]]; then
+                    stale=false
+                    for seed in "${seeds[@]}"; do
+                        prep=prepare_$seed
+                        if [[ -z ${active[$prep]:-} && -s $root/jobs/$prep.id && -f $root/jobs/evaluate_$id.dependencies ]] &&
+                            grep -Fxq -- "$(<"$root/jobs/$prep.id")" "$root/jobs/evaluate_$id.dependencies" &&
+                            ! complete "$prep"; then stale=true; break; fi
+                    done
+                    if [[ $stale == true ]]; then continue; fi
+                fi
+                prior_eval=$id
+            fi
+            if [[ $release == "${PC_NEURAL_CODE##*/}" ]]; then active[$key]=$id; fi
             barrier+=("$id")
         fi
     elif [[ ${status,,} != *"unknown job id"* ]]; then die "qstat for $id failed: $status"; fi
 done
 
-complete() {
-    [[ -s $root/jobs/$1.sha256 ]] && (cd "$root" && sha256sum -c --status "jobs/$1.sha256")
-}
-
 queue() {
     local stage=$1 seed=$2 key="$1_$2" id
     shift 2
-    local deps=()
-    if (( $# )); then deps=(-W "depend=afterany:$(IFS=:; echo "$*")"); fi
+    local deps=() conditions=() condition=afterany
+    if [[ $stage == evaluate ]]; then condition=afterok; fi
+    if (( $# )); then conditions+=("$condition:$(IFS=:; echo "$*")"); fi
+    if [[ $stage == evaluate && -n $prior_eval ]]; then conditions+=("afterany:$prior_eval"); fi
+    if (( ${#conditions[@]} )); then deps=(-W "depend=$(IFS=,; echo "${conditions[*]}")"); fi
     PC_NEURAL_STAGE=$stage PC_NEURAL_SEED=$seed
     id=$(qsub -N "nn_${stage:0:1}$seed" -v "$vars" -o "$root/logs/${key}_$stamp.out" \
         -e "$root/logs/${key}_$stamp.err" "${deps[@]}" "$worker")
     [[ $id =~ ^[0-9]+([.][[:alnum:]._-]+)?$ ]] || die "Unexpected qsub response: $id"
     if [[ $stage == evaluate ]]; then printf '%s\n' "$@" > "$root/jobs/evaluate_$id.dependencies"; fi
+    printf '%s\n' "${PC_NEURAL_CODE##*/}" > "$root/jobs/$id.release"
     printf '%s\n' "$id" > "$root/jobs/$key.id.tmp"
     mv -- "$root/jobs/$key.id.tmp" "$root/jobs/$key.id"
     echo "$key $id" >&2; echo "$id"
@@ -114,7 +164,6 @@ else
     if [[ $covered == true ]]; then
         echo "Reuse active analysis ($old_analysis)" >&2
     else
-        if [[ -n $old_analysis ]]; then histories+=("$old_analysis"); fi
         queue evaluate 0 "${histories[@]}" >/dev/null
     fi
 fi

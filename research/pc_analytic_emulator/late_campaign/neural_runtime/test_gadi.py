@@ -1,13 +1,11 @@
 """Verify the Gadi release can extend archived histories without changing training."""
 import os
 from pathlib import Path
-import sys
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from . import gadi
+from . import gadi, teacher_audit
 
 
 class TestGadiHistories(unittest.TestCase):
@@ -36,7 +34,7 @@ class TestGadiHistories(unittest.TestCase):
                              initial_conditions_sha256=initial) for z in redshifts]
             env = {k: str(root / k) for k in ("PC_LATE_PARENT", "PC_CORE_ROOT", "PC_ISLAND_CACHE", "PC_ISLAND_ROOT")}
             env.update(PC_CORRECTION_ROOT=str(old), PC_NEURAL_EXPOSURE_CACHE="")
-            with (patch.dict(os.environ, env), patch.dict(sys.modules, series_teacher=SimpleNamespace(generate=generate)),
+            with (patch.dict(os.environ, env), patch.object(teacher_audit, "generate", generate),
                   patch.object(gadi, "teacher_design", return_value="parent"),
                   patch.object(gadi, "inspect", return_value={"native_physics":"id"}),
                   patch.object(gadi, "attest_teacher", return_value={"sha256":"proof"})):

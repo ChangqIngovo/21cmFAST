@@ -105,7 +105,7 @@ def assemble(plan, seed, folder, protocol_hash):
         rows = [row for name, epochs in plan["sources"]
                 for row in archive.indexed_records(Path(name), "train" if seed in TRAIN else "evaluation", seed, epochs)]
     if plan["missing"]:
-        from series_teacher import generate
+        from research.pc_analytic_emulator.late_campaign.neural_runtime.teacher_audit import generate
         generated = generate(Path(os.environ["PC_LATE_PARENT"]), folder / "simulation", seeds=[seed],
                              redshifts=plan["missing"], dimension=DIM, highres_dimension=384, threads=32)
         for row in generated:
@@ -241,6 +241,7 @@ def prepare(root, seed):
 
 def run(root):
     from research.pc_analytic_emulator.late_campaign.neural_runtime import experiment
+    source_hash = archive.digest(Path(__file__).resolve().parents[4] / "sources.sha256")
     def records(seeds):
         return [r for s in seeds for r in archive.read(root / "inputs" / f"seed{s}" / "records.json")]
     training, evaluation = records(TRAIN), records(EVAL)
@@ -253,7 +254,7 @@ def run(root):
         raise ValueError("Campaign mixes different native physics")
     inputs = {str(s):archive.digest(root / "inputs" / f"seed{s}" / "records.json") for s in (*TRAIN, *EVAL)}
     def receipt(folder):
-        return dict(records=inputs, code=archive.digest(root / "code" / "sources.sha256"),
+        return dict(records=inputs, code=source_hash,
                     outputs={name:archive.digest(folder / name) for name in ("model.json","rows.csv","shells.csv","summary.json","inputs.json")})
     final = root / "reports"
     if final.exists():
@@ -276,7 +277,7 @@ def run(root):
         return read_arrays(row)
 
     work = root / "analysis-work"
-    archive.freeze(work / "inputs.json", dict(records=inputs, code=archive.digest(root / "code" / "sources.sha256"),
+    archive.freeze(work / "inputs.json", dict(records=inputs, code=source_hash,
                                               train_redshifts=TRAIN_EPOCHS, evaluation_redshifts=EVAL_EPOCHS,
                                               teacher_transport=TEACHER_TRANSPORT, parent_protocol_sha256=parent_protocol))
     if (work / "outputs.json").is_file():
