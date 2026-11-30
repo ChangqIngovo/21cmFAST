@@ -38,12 +38,20 @@ printf '%s\n' "${inputs[@]}" > "$temp/inputs.txt"
 sha256sum "$PC_LATE_PARENT/evaluation/protocol.json" > "$temp/teacher_protocol.sha256"
 sha256sum "$PC_LATE_PARENT/evaluation/protocol.json" "$PC_LATE_SERIES/SHA256SUMS" "$PC_LATE_PARENT"/{prepared,source,bundle,native_source,native_binary,python,compiler}.sha256 >> "$temp/inputs.txt"
 printf '%s\n' "$commit" > "$temp/commit.txt"
+# Submission runs from Git. Queued workers run only from the frozen release.
+worker_sources() {
+    awk -v launcher="$campaign/submit_neural.sh" -v test="$campaign/neural_runtime/test_submit_neural.py" \
+        '$2 != launcher && $2 != test' "$1"
+}
+same_worker_sources() {
+    [[ -s $1 && -s $2 ]] && cmp -s <(worker_sources "$1") <(worker_sources "$2")
+}
 # Keep the failed campaign's immutable checkout and its native/PC checkpoints.
 # Pending jobs launched by the old script continue to use the original code.
 PC_NEURAL_CODE="$root/code"
 if [[ -d $PC_NEURAL_CODE ]]; then
     cmp -s "$temp/inputs.txt" "$PC_NEURAL_CODE/inputs.txt" || die "Frozen physics inputs differ from this run."
-    if ! cmp -s "$temp/sources.sha256" "$PC_NEURAL_CODE/sources.sha256"; then
+    if ! same_worker_sources "$temp/sources.sha256" "$PC_NEURAL_CODE/sources.sha256"; then
         legacy=74f53e3c6f2017d2ddeb80d6959fbd474659e820
         [[ $(<"$PC_NEURAL_CODE/commit.txt") == "$legacy" ]] || die "Incompatible frozen code. Choose a new PC_NEURAL_ROOT."
         (cd "$PC_NEURAL_CODE" && sha256sum -c --quiet sources.sha256 teacher_protocol.sha256)
@@ -65,9 +73,10 @@ if [[ -d $PC_NEURAL_CODE ]]; then
     fi
 fi
 if [[ -d $PC_NEURAL_CODE ]]; then
-    cmp -s "$temp/sources.sha256" "$PC_NEURAL_CODE/sources.sha256" &&
+    same_worker_sources "$temp/sources.sha256" "$PC_NEURAL_CODE/sources.sha256" &&
         cmp -s "$temp/inputs.txt" "$PC_NEURAL_CODE/inputs.txt" ||
         die "Frozen repair code or inputs differ. Choose a new PC_NEURAL_ROOT."
+    (cd "$PC_NEURAL_CODE" && sha256sum -c --quiet sources.sha256 teacher_protocol.sha256)
 else
     mv -- "$temp" "$PC_NEURAL_CODE"
 fi
@@ -111,7 +120,12 @@ for key in "${seeds[@]/#/prepare_}" evaluate_0; do
             if [[ $release == "${PC_NEURAL_CODE##*/}" ]]; then active[$key]=$id; fi
             barrier+=("$id")
         fi
-    elif [[ ${status,,} != *"unknown job id"* ]]; then die "qstat for $id failed: $status"; fi
+    else
+        case ${status,,} in
+            *"unknown job id"*|*"job has finished"*) continue ;;
+            *) die "qstat for $id failed: $status" ;;
+        esac
+    fi
 done
 
 queue() {
