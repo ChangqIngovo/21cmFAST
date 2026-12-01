@@ -47,6 +47,26 @@ OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1 python3 -m \
   --controls "$CONTROLS" --out "$OUT/two_seed_development" --threads 4
 ```
 
+## Training-set size at 128³
+
+After the original neural campaign completes, submit the nested training-set comparison from the same checkout:
+
+```bash
+bash research/pc_analytic_emulator/late_campaign/submit_sampling.sh
+```
+
+| Training histories | Training seeds added at this size | Paired snapshots |
+|---:|---|---:|
+| 3 | 77011, 77012, 77013 (published weights) | 138 |
+| 6 | 77014, 77015, 77016 | 276 |
+| 12 | 77017, 77018, 77019, 77020, 77022, 77023 | 552 |
+
+Each added seed uses its own initial conditions, the same 46 redshifts and the original finite teacher. All fits use the production network, loss, optimizer settings and epochs. Larger training sets take more optimizer steps per epoch. Every fit is scored on the same 48 coeval fields of development seed 88231. Twelve in-sample measurements on the three original training seeds at redshifts 6.5, 6.4, 6.25 and 6.1 measure how well each fit reproduces its own training labels.
+
+The default output is `/g/data/qp00/sz4640/21cmfast_runs/pc_neural_L256_N128_sampling_v1`. Each fit publishes `fits/n{3,6,12}/rows.csv` and `training_late.csv`. The final `reports/learning_curve.csv` compares all development epochs, the 14 development epochs from z=6.9 to 6.1, and the fixed in-sample fields. `reports/late_epochs.csv` includes counts and per-epoch errors. `reports/summary.json` records paired differences. For teacher masks with high-neutral cells, the comparison counts epochs for which both precision and recall reach 95%. For nonzero teacher fields it counts epochs for which all eight original low-k shells agree within 5% in both raw and normalized power. Empty masks and exact saturation have separate counts.
+
+Jobs run serially with 32 CPUs. The 6- and 12-seed fits request 256 GB and 384 GB on hugemem, respectively. Re-running the submission command reuses verified completed stages. The source run and its frozen model are read from `PC_NEURAL_ROOT`. Set `PC_SAMPLING_ROOT` to choose a different output directory.
+
 ## Acceptance
 
 For each positive-mass teacher, every one of the eight defined low-k shells in the original validation band must agree to 5% in both raw brightness power and the power after independently normalizing both fields by their own mean. Brightness here is `B = xHI × capacity / mean(capacity)`. Per snapshot, both precision and recall for `xHI > 0.9` cells must reach 90% if the teacher has any. An empty teacher neutral-core mask requires an empty predicted mask. Exact saturation and the absolute late brightness check cover vanishing power. Every epoch must also satisfy the field and neutral-mass tolerances, the local bounds and the relative photon ledger tolerance of 1e-10. The finite teacher defines the comparison target. Its resolution convergence is a separate experiment.

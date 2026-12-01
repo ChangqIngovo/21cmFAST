@@ -31,7 +31,11 @@ exec 9>"$root/jobs/submit.lock"
 flock -n 9 || die "Another neural submission is in progress"
 temp=$(mktemp -d "$root/.checkout.XXXXXXXX")
 trap 'rm -rf -- "$temp"' EXIT
-git -C "$repo" archive "$commit" "$package" | tar -x -C "$temp"
+# The independent sampling experiment has its own frozen release and workers.
+git -C "$repo" archive "$commit" "$package" \
+    ":(exclude)$campaign/submit_sampling.sh" \
+    ":(exclude,glob)$campaign/neural_runtime/sampling_*" \
+    ":(exclude,glob)$campaign/neural_runtime/test_sampling_*" | tar -x -C "$temp"
 (cd "$temp" && find "$package" -type f \( -name '*.py' -o -name '*.sh' -o -name '*.pbs' -o -name '*.cpp' -o -name '*.h' \) \
     -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > sources.sha256)
 printf '%s\n' "${inputs[@]}" > "$temp/inputs.txt"

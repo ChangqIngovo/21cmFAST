@@ -172,6 +172,8 @@ esac
         with self.submit.open("a") as script:
             script.write("# launcher update\n")
         (self.code.parent / "test_submit_neural.py").write_text("# new regression coverage\n")
+        (self.code.parent / "sampling_worker.pbs").write_text("# separate sampling campaign\n")
+        self.git("add", ".")
         self.git("commit", "-qam", "Launcher-only update")
         for state in self.base.glob("*.state"):
             state.write_text("expired")
