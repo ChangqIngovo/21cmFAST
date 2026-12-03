@@ -9,6 +9,11 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
+# PBS executes this file by path from a release separate from the frozen fit.
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    __package__ = "pc_mass_diagnostic"
+
 REPORTS = ("rows.csv", "shells.csv", "summary.json")
 REPLAY_RTOL = 1.e-8
 REPLAY_ATOL = 2.e-13
@@ -96,11 +101,8 @@ def run(root, baseline_root, output):
     if fit.CODE_ROOT.resolve() != code:
         raise ValueError(f"Runtime must be imported from the frozen sampling release: {code}")
 
-    if __package__:
-        from . import paired, summary
-    else:
-        import paired
-        import summary
+    from . import paired, summary
+    make_summary = summary.make_summary
 
     folder = root / "fits/n12"
     manifest, train, dev, _ = fit.inputs_for(root, baseline_root, 12)
@@ -150,7 +152,7 @@ def run(root, baseline_root, output):
         staged.mkdir()
         write_csv(staged/"rows.csv", rows)
         write_csv(staged/"shells.csv", shells)
-        (staged/"summary.json").write_text(json.dumps(summary.make_summary(rows, provenance),
+        (staged/"summary.json").write_text(json.dumps(make_summary(rows, provenance),
                                                        indent=2, allow_nan=False)+"\n")
         (staged/"outputs.json").write_text(json.dumps(receipt(staged), indent=2)+"\n")
         staged.rename(output)
