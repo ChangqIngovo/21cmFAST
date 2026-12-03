@@ -1,0 +1,676 @@
+{
+  "aggregate": {
+    "candidate": {
+      "active_shells": 84,
+      "false_saturations": 0,
+      "missed_saturations": 0,
+      "partial_field_MAE_max": 0.09279379614564208,
+      "partial_field_MAE_mean": 0.05590974662139996,
+      "shells_over_one_percent": 82,
+      "worst_absolute_shell_error": 6.226266546626762
+    },
+    "max_relative_ledger": 2.3129646346357426e-17,
+    "partially_neutral": 12,
+    "saturated": 4,
+    "v2": {
+      "active_shells": 84,
+      "false_saturations": 0,
+      "missed_saturations": 4,
+      "partial_field_MAE_max": 0.10047744013509967,
+      "partial_field_MAE_mean": 0.05308699801607949,
+      "shells_over_one_percent": 82,
+      "worst_absolute_shell_error": 8.37735071030899
+    }
+  },
+  "blind": [
+    {
+      "candidate": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.03038657825857728,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 7,
+        "mass_xHI": 0.17242196719703995,
+        "max_absolute_shell_error": 1.5417393468503051,
+        "mean_absolute_shell_error": 0.6194864190585971
+      },
+      "candidate_relative_ledger": 2.4093381610788984e-19,
+      "photons_per_atom": 0.9,
+      "seed": 1935,
+      "teacher": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.0,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.17634621069422035,
+        "max_absolute_shell_error": 0.0,
+        "mean_absolute_shell_error": 0.0
+      },
+      "v2": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.02129428987595571,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 7,
+        "mass_xHI": 0.18696727586357187,
+        "max_absolute_shell_error": 4.920613341177259,
+        "mean_absolute_shell_error": 1.3628236555211617
+      }
+    },
+    {
+      "candidate": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.07230830850354353,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 7,
+        "mass_xHI": 0.13998784522132313,
+        "max_absolute_shell_error": 2.6375527368102754,
+        "mean_absolute_shell_error": 1.0288979365009865
+      },
+      "candidate_relative_ledger": 6.637972484605128e-18,
+      "photons_per_atom": 0.98,
+      "seed": 1935,
+      "teacher": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.0,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.13593486250507364,
+        "max_absolute_shell_error": 0.0,
+        "mean_absolute_shell_error": 0.0
+      },
+      "v2": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.0703240668931823,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 7,
+        "mass_xHI": 0.15830380345376333,
+        "max_absolute_shell_error": 3.936329819271333,
+        "mean_absolute_shell_error": 1.3732899551885234
+      }
+    },
+    {
+      "candidate": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.08425740512239395,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 7,
+        "mass_xHI": 0.09969110045952803,
+        "max_absolute_shell_error": 1.6703186919067812,
+        "mean_absolute_shell_error": 0.7099548179520819
+      },
+      "candidate_relative_ledger": 6.0233454026972455e-18,
+      "photons_per_atom": 1.08,
+      "seed": 1935,
+      "teacher": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.0,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.09104164371193865,
+        "max_absolute_shell_error": 0.0,
+        "mean_absolute_shell_error": 0.0
+      },
+      "v2": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.08564121214257228,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 7,
+        "mass_xHI": 0.1168255704614308,
+        "max_absolute_shell_error": 1.249426908628783,
+        "mean_absolute_shell_error": 0.5892424697071641
+      }
+    },
+    {
+      "candidate": {
+        "active_low_k_shells": 0,
+        "field_MAE": 0.0,
+        "fully_ionized": true,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.0,
+        "max_absolute_shell_error": null,
+        "mean_absolute_shell_error": null
+      },
+      "candidate_relative_ledger": 2.0816681711721682e-17,
+      "photons_per_atom": 1.5,
+      "seed": 1935,
+      "teacher": {
+        "active_low_k_shells": 0,
+        "field_MAE": 0.0,
+        "fully_ionized": true,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.0,
+        "max_absolute_shell_error": null,
+        "mean_absolute_shell_error": null
+      },
+      "v2": {
+        "active_low_k_shells": 0,
+        "field_MAE": 0.04577778421951015,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.034817981902155876,
+        "max_absolute_shell_error": null,
+        "mean_absolute_shell_error": null
+      }
+    },
+    {
+      "candidate": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.011831256782280862,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 7,
+        "mass_xHI": 0.12554951536399106,
+        "max_absolute_shell_error": 0.134507333292759,
+        "mean_absolute_shell_error": 0.07219106212792374
+      },
+      "candidate_relative_ledger": 9.75781955236954e-18,
+      "photons_per_atom": 0.9,
+      "seed": 1936,
+      "teacher": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.0,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.1309158879315835,
+        "max_absolute_shell_error": 0.0,
+        "mean_absolute_shell_error": 0.0
+      },
+      "v2": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.00451471379022513,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 6,
+        "mass_xHI": 0.13194141768530354,
+        "max_absolute_shell_error": 0.25518131809800604,
+        "mean_absolute_shell_error": 0.07115571075045361
+      }
+    },
+    {
+      "candidate": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.028926220001834285,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 7,
+        "mass_xHI": 0.06870006205572848,
+        "max_absolute_shell_error": 0.49195695383373983,
+        "mean_absolute_shell_error": 0.28579619158938513
+      },
+      "candidate_relative_ledger": 4.535947864480172e-18,
+      "photons_per_atom": 0.98,
+      "seed": 1936,
+      "teacher": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.0,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.07665377592095478,
+        "max_absolute_shell_error": 0.0,
+        "mean_absolute_shell_error": 0.0
+      },
+      "v2": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.022558162840397918,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 7,
+        "mass_xHI": 0.08346031226740294,
+        "max_absolute_shell_error": 0.3672913001761806,
+        "mean_absolute_shell_error": 0.18448889842008068
+      }
+    },
+    {
+      "candidate": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.022630988841057544,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 6,
+        "mass_xHI": 0.020173933338444215,
+        "max_absolute_shell_error": 0.7181401704846495,
+        "mean_absolute_shell_error": 0.34321546297445454
+      },
+      "candidate_relative_ledger": 4.0155636017981646e-19,
+      "photons_per_atom": 1.08,
+      "seed": 1936,
+      "teacher": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.0,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.01528017320912024,
+        "max_absolute_shell_error": 0.0,
+        "mean_absolute_shell_error": 0.0
+      },
+      "v2": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.03423368613489322,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 7,
+        "mass_xHI": 0.03685593392661292,
+        "max_absolute_shell_error": 4.227330821875045,
+        "mean_absolute_shell_error": 1.8690373004541925
+      }
+    },
+    {
+      "candidate": {
+        "active_low_k_shells": 0,
+        "field_MAE": 0.0,
+        "fully_ionized": true,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.0,
+        "max_absolute_shell_error": null,
+        "mean_absolute_shell_error": null
+      },
+      "candidate_relative_ledger": 3.469446951953614e-18,
+      "photons_per_atom": 1.5,
+      "seed": 1936,
+      "teacher": {
+        "active_low_k_shells": 0,
+        "field_MAE": 0.0,
+        "fully_ionized": true,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.0,
+        "max_absolute_shell_error": null,
+        "mean_absolute_shell_error": null
+      },
+      "v2": {
+        "active_low_k_shells": 0,
+        "field_MAE": 0.005734774192553918,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.004575599020619658,
+        "max_absolute_shell_error": null,
+        "mean_absolute_shell_error": null
+      }
+    },
+    {
+      "candidate": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.035439711934299095,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 7,
+        "mass_xHI": 0.15681915717776132,
+        "max_absolute_shell_error": 0.6432425358912084,
+        "mean_absolute_shell_error": 0.24912641921585346
+      },
+      "candidate_relative_ledger": 1.8973538018496328e-17,
+      "photons_per_atom": 0.9,
+      "seed": 1937,
+      "teacher": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.0,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.1718178975921899,
+        "max_absolute_shell_error": 0.0,
+        "mean_absolute_shell_error": 0.0
+      },
+      "v2": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.02476818599098638,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 7,
+        "mass_xHI": 0.17305521096453327,
+        "max_absolute_shell_error": 1.2593491294241241,
+        "mean_absolute_shell_error": 0.3987294933419892
+      }
+    },
+    {
+      "candidate": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.0641938862968163,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 7,
+        "mass_xHI": 0.10613692961907448,
+        "max_absolute_shell_error": 0.8113767345471348,
+        "mean_absolute_shell_error": 0.5031546351479047
+      },
+      "candidate_relative_ledger": 1.1063287474341882e-18,
+      "photons_per_atom": 0.98,
+      "seed": 1937,
+      "teacher": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.0,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.1339517705699497,
+        "max_absolute_shell_error": 0.0,
+        "mean_absolute_shell_error": 0.0
+      },
+      "v2": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.051464034855460236,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 7,
+        "mass_xHI": 0.13163906824813354,
+        "max_absolute_shell_error": 5.344763897224456,
+        "mean_absolute_shell_error": 1.1182825442714326
+      }
+    },
+    {
+      "candidate": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.07251658540565419,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 7,
+        "mass_xHI": 0.07874306210691073,
+        "max_absolute_shell_error": 1.5760531565220237,
+        "mean_absolute_shell_error": 0.7425405435434879
+      },
+      "candidate_relative_ledger": 2.14330707245977e-17,
+      "photons_per_atom": 1.08,
+      "seed": 1937,
+      "teacher": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.0,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.0921696478866865,
+        "max_absolute_shell_error": 0.0,
+        "mean_absolute_shell_error": 0.0
+      },
+      "v2": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.07052080570610728,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 7,
+        "mass_xHI": 0.09446237110074873,
+        "max_absolute_shell_error": 2.6505384941612387,
+        "mean_absolute_shell_error": 0.8601547751941876
+      }
+    },
+    {
+      "candidate": {
+        "active_low_k_shells": 0,
+        "field_MAE": 0.0,
+        "fully_ionized": true,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.0,
+        "max_absolute_shell_error": null,
+        "mean_absolute_shell_error": null
+      },
+      "candidate_relative_ledger": 6.649773324577761e-18,
+      "photons_per_atom": 1.5,
+      "seed": 1937,
+      "teacher": {
+        "active_low_k_shells": 0,
+        "field_MAE": 0.0,
+        "fully_ionized": true,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.0,
+        "max_absolute_shell_error": null,
+        "mean_absolute_shell_error": null
+      },
+      "v2": {
+        "active_low_k_shells": 0,
+        "field_MAE": 0.06316467564155966,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.04961700423158523,
+        "max_absolute_shell_error": null,
+        "mean_absolute_shell_error": null
+      }
+    },
+    {
+      "candidate": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.06569505674256318,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 7,
+        "mass_xHI": 0.17858228564511963,
+        "max_absolute_shell_error": 6.226266546626762,
+        "mean_absolute_shell_error": 1.1854412252553115
+      },
+      "candidate_relative_ledger": 3.1321396094025684e-18,
+      "photons_per_atom": 0.9,
+      "seed": 1938,
+      "teacher": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.0,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.17456093714222912,
+        "max_absolute_shell_error": 0.0,
+        "mean_absolute_shell_error": 0.0
+      },
+      "v2": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.06144954804965499,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 6,
+        "mass_xHI": 0.19760406587960577,
+        "max_absolute_shell_error": 8.37735071030899,
+        "mean_absolute_shell_error": 1.4313540098883306
+      }
+    },
+    {
+      "candidate": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.08993716542213728,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 7,
+        "mass_xHI": 0.13206153457366404,
+        "max_absolute_shell_error": 3.2280555125322588,
+        "mean_absolute_shell_error": 0.9349216060208702
+      },
+      "candidate_relative_ledger": 9.680376540049146e-18,
+      "photons_per_atom": 0.98,
+      "seed": 1938,
+      "teacher": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.0,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.12442748598786874,
+        "max_absolute_shell_error": 0.0,
+        "mean_absolute_shell_error": 0.0
+      },
+      "v2": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.08979782977841883,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 7,
+        "mass_xHI": 0.1544033931667962,
+        "max_absolute_shell_error": 5.0754776782911275,
+        "mean_absolute_shell_error": 1.2383213197555694
+      }
+    },
+    {
+      "candidate": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.09279379614564208,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 6,
+        "mass_xHI": 0.09359134808231578,
+        "max_absolute_shell_error": 2.606043934659443,
+        "mean_absolute_shell_error": 0.9485281977857959
+      },
+      "candidate_relative_ledger": 5.9229563126522916e-18,
+      "photons_per_atom": 1.08,
+      "seed": 1938,
+      "teacher": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.0,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.06583004360848033,
+        "max_absolute_shell_error": 0.0,
+        "mean_absolute_shell_error": 0.0
+      },
+      "v2": {
+        "active_low_k_shells": 7,
+        "field_MAE": 0.10047744013509967,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 7,
+        "mass_xHI": 0.10429077319452673,
+        "max_absolute_shell_error": 5.161107151235075,
+        "mean_absolute_shell_error": 1.532004097289368
+      }
+    },
+    {
+      "candidate": {
+        "active_low_k_shells": 0,
+        "field_MAE": 0.0,
+        "fully_ionized": true,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.0,
+        "max_absolute_shell_error": null,
+        "mean_absolute_shell_error": null
+      },
+      "candidate_relative_ledger": 2.3129646346357426e-17,
+      "photons_per_atom": 1.5,
+      "seed": 1938,
+      "teacher": {
+        "active_low_k_shells": 0,
+        "field_MAE": 0.0,
+        "fully_ionized": true,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.0,
+        "max_absolute_shell_error": null,
+        "mean_absolute_shell_error": null
+      },
+      "v2": {
+        "active_low_k_shells": 0,
+        "field_MAE": 0.028504625684233086,
+        "fully_ionized": false,
+        "low_k_shells_over_1pct": 0,
+        "mass_xHI": 0.021791457375784376,
+        "max_absolute_shell_error": null,
+        "mean_absolute_shell_error": null
+      }
+    }
+  ],
+  "blind_loads": [
+    0.9,
+    0.98,
+    1.08,
+    1.5
+  ],
+  "blind_seeds": [
+    1935,
+    1936,
+    1937,
+    1938
+  ],
+  "box_len_cMpc": 256.0,
+  "by_load": {
+    "0.9": {
+      "candidate": {
+        "active_shells": 28,
+        "false_saturations": 0,
+        "missed_saturations": 0,
+        "partial_field_MAE_max": 0.06569505674256318,
+        "partial_field_MAE_mean": 0.0358381509294301,
+        "shells_over_one_percent": 28,
+        "worst_absolute_shell_error": 6.226266546626762
+      },
+      "max_relative_ledger": 1.8973538018496328e-17,
+      "partially_neutral": 4,
+      "saturated": 0,
+      "v2": {
+        "active_shells": 28,
+        "false_saturations": 0,
+        "missed_saturations": 0,
+        "partial_field_MAE_max": 0.06144954804965499,
+        "partial_field_MAE_mean": 0.028006684426705553,
+        "shells_over_one_percent": 26,
+        "worst_absolute_shell_error": 8.37735071030899
+      }
+    },
+    "0.98": {
+      "candidate": {
+        "active_shells": 28,
+        "false_saturations": 0,
+        "missed_saturations": 0,
+        "partial_field_MAE_max": 0.08993716542213728,
+        "partial_field_MAE_mean": 0.06384139505608286,
+        "shells_over_one_percent": 28,
+        "worst_absolute_shell_error": 3.2280555125322588
+      },
+      "max_relative_ledger": 9.680376540049146e-18,
+      "partially_neutral": 4,
+      "saturated": 0,
+      "v2": {
+        "active_shells": 28,
+        "false_saturations": 0,
+        "missed_saturations": 0,
+        "partial_field_MAE_max": 0.08979782977841883,
+        "partial_field_MAE_mean": 0.058536023591864814,
+        "shells_over_one_percent": 28,
+        "worst_absolute_shell_error": 5.344763897224456
+      }
+    },
+    "1.08": {
+      "candidate": {
+        "active_shells": 28,
+        "false_saturations": 0,
+        "missed_saturations": 0,
+        "partial_field_MAE_max": 0.09279379614564208,
+        "partial_field_MAE_mean": 0.06804969387868694,
+        "shells_over_one_percent": 26,
+        "worst_absolute_shell_error": 2.606043934659443
+      },
+      "max_relative_ledger": 2.14330707245977e-17,
+      "partially_neutral": 4,
+      "saturated": 0,
+      "v2": {
+        "active_shells": 28,
+        "false_saturations": 0,
+        "missed_saturations": 0,
+        "partial_field_MAE_max": 0.10047744013509967,
+        "partial_field_MAE_mean": 0.07271828602966811,
+        "shells_over_one_percent": 28,
+        "worst_absolute_shell_error": 5.161107151235075
+      }
+    },
+    "1.5": {
+      "candidate": {
+        "active_shells": 0,
+        "false_saturations": 0,
+        "missed_saturations": 0,
+        "partial_field_MAE_max": null,
+        "partial_field_MAE_mean": null,
+        "shells_over_one_percent": 0,
+        "worst_absolute_shell_error": null
+      },
+      "max_relative_ledger": 2.3129646346357426e-17,
+      "partially_neutral": 0,
+      "saturated": 4,
+      "v2": {
+        "active_shells": 0,
+        "false_saturations": 0,
+        "missed_saturations": 4,
+        "partial_field_MAE_max": null,
+        "partial_field_MAE_mean": null,
+        "shells_over_one_percent": 0,
+        "worst_absolute_shell_error": null
+      }
+    }
+  },
+  "dimension": 128,
+  "endpoint_rule": {
+    "index": 5,
+    "threshold": 0.43852900969582864,
+    "train_loo_seed_recall": 1.0
+  },
+  "evaluation_backend": "Exact translation symmetry of planar transport and v2 in y,z; matched full 32^3 arrays on subcritical and supercritical references (teacher max diff 0; v2 max diff 6.1e-13). Candidate fit and predict on full 128^3 arrays.",
+  "implementation": {
+    "late_budget.py": "4e67eb3fe3cb3df13de9c91cfc3a65ef305d731e4b37847b2cb3a091f32aae2e",
+    "late_candidate.py": "8517db10a2483e43e37439299bd16a0197c49fa6fa3735a00ddcbef8e363bfb1",
+    "late_first_shell.py": "484697b5f1fbbaefa1504f2e0dcce62b5c58e1e74b4c606e0858513513d356cd",
+    "late_neutral.py": "7cd1c2d53009c739cb735fafe4baca75e5825b605337633c05a510ef60ec9688",
+    "late_validation.py": "97dce8dd22a6a49e85d79c6b2b35411cb58aabb72c058fe67bada939b3991097",
+    "late_voxels.py": "9e4ca77d5a7da725bf34bd87250293166b0bbc59605d1d83b0d856aac1c33a8c"
+  },
+  "redshift": 6.5,
+  "scope": "Synthetic periodic planes; all directions and the full box light-path cap.",
+  "training_loads": [
+    0.87,
+    0.98,
+    1.08,
+    1.5
+  ],
+  "training_seeds": [
+    1921,
+    1922,
+    1923,
+    1924,
+    1925
+  ]
+}

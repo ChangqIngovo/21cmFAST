@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+#PBS -P qp00
+#PBS -q normal
+#PBS -l ncpus=32
+#PBS -l mem=128GB
+#PBS -l jobfs=8GB
+#PBS -l walltime=24:00:00
+#PBS -l storage=gdata/qp00+scratch/qp00
+set -euo pipefail
+: "${PBS_JOBID:?Submit using submit.sh}"
+[[ ${PBS_NNODES:-1} == 1 && ${PBS_NCPUS:-0} == 32 ]]
+root=${PC_SAMPLING_ROOT:?}
+release=${PC_MASS_DIAG_CODE:?}
+code="$root/code"
+baseline=$(<"$code/baseline.txt")
+jobs="$root/diagnostics/jobs"
+key=teacher_mass_n12
+cd "$root"
+exec 8>"$jobs/$key.run.lock"
+flock -n 8 || { echo "Diagnostic already running" >&2; exit 1; }
+(cd "$release" && sha256sum -c --quiet sources.sha256)
+(cd "$code" && sha256sum -c --quiet sources.sha256)
+(cd "$baseline" && sha256sum -c --quiet "$code/baseline.sha256")
+sha256sum -c --quiet jobs/fit_12.sha256
+if [[ -e $jobs/$key.sha256 ]]; then
+    sha256sum -c --quiet "$jobs/$key.sha256"
+    echo "Reuse verified diagnostic: diagnostics/$key/summary.json"
+    exit 0
+fi
+
+inputs="$baseline/code/inputs.txt"
+mapfile -t -n 6 paths < "$inputs"
+[[ ${#paths[@]} == 6 ]]
+export PC_LATE_PARENT=${paths[0]} PC_LATE_SERIES=${paths[1]} PC_ISLAND_CACHE=${paths[2]}
+export PC_ISLAND_ROOT=${paths[3]} PC_CORE_ROOT=${paths[4]} PC_CORRECTION_ROOT=${paths[5]}
+parent=$PC_LATE_PARENT
+tail -n +7 "$inputs" | sha256sum -c --quiet -
+(cd "$PC_LATE_SERIES" && sha256sum -c --quiet SHA256SUMS)
+(cd "$parent" && sha256sum -c --quiet prepared.sha256 source.sha256 bundle.sha256 \
+    native_source.sha256 native_binary.sha256 python.sha256 compiler.sha256)
+PC_MODULES=()
+source "$parent/runtime.env"
+if ! type module >/dev/null 2>&1 && [[ -f /etc/profile.d/modules.sh ]]; then source /etc/profile.d/modules.sh; fi
+module --force purge
+module load "${PC_MODULES[@]}"
+pc_python=$(<"$parent/python_path.txt")
+export CXX
+CXX=$(<"$parent/compiler_path.txt")
+unset PYTHONHOME GOMP_CPU_AFFINITY OMP_PLACES
+export PYTHONPATH="$code:$release:$PC_LATE_SERIES:$parent/bundle:$parent/source:$(<"$parent/native_source_path.txt")"
+export PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg
+export PC_NEURAL_EXPOSURE_CACHE="$root/native_exposures"
+export OMP_NUM_THREADS=32 OMP_THREAD_LIMIT=32 OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE OMP_PROC_BIND=FALSE
+export OPENBLAS_NUM_THREADS=4 MKL_NUM_THREADS=4 BLIS_NUM_THREADS=4 NUMEXPR_NUM_THREADS=1
+export PC_L256_SCHED_CPUS
+PC_L256_SCHED_CPUS=$("$pc_python" -S -c 'import os; print(",".join(map(str,sorted(os.sched_getaffinity(0)))))')
+if [[ -n ${PBS_JOBFS:-} ]]; then export TMPDIR="$PBS_JOBFS" MPLCONFIGDIR="$PBS_JOBFS/matplotlib"; fi
+output="diagnostics/$key"
+"$pc_python" "$release/research/pc_mass_diagnostic/run.py" --root "$root" --baseline-root "$baseline" --output "$root/$output"
+sha256sum "$output"/{rows.csv,shells.csv,summary.json,outputs.json} jobs/fit_12.sha256 \
+    "diagnostics/code/${release##*/}/sources.sha256" > "$jobs/$key.sha256.tmp"
+mv -- "$jobs/$key.sha256.tmp" "$jobs/$key.sha256"
+echo "Published $root/$output/summary.json"

@@ -1,0 +1,65 @@
+{
+  "seed": 95417,
+  "z": 6.5,
+  "MAE": 0.013086621564818178,
+  "original_Gadi_MAE": 0.01308650657684226,
+  "max_shell": 0.1614017636869468,
+  "low_k_RMS": 0.013473778252059563,
+  "photon_ledger": 6.455141304518399e-18,
+  "all_shells_replay": {
+    "max_relative_spectrum_difference": 6.320379543178767e-06,
+    "number_of_shells": 66
+  },
+  "first_shell": {
+    "shell": 1,
+    "modes": 18,
+    "k_cMpc_inv": 0.03132124617163158,
+    "signed_error": -0.1614017636869468,
+    "cross_r": 0.9982805270578964
+  },
+  "neutral_mass": 0.05415380390697735,
+  "target_mass": 0.051134131568405856,
+  "distribution": [
+    {
+      "teacher_xHI_in": [
+        0.0,
+        0.01
+      ],
+      "voxel_fraction": 0.8981056213378906,
+      "contribution_to_total_MAE": 0.0042895002704966345
+    },
+    {
+      "teacher_xHI_in": [
+        0.01,
+        0.1
+      ],
+      "voxel_fraction": 0.004569053649902344,
+      "contribution_to_total_MAE": 0.0008816290114885412
+    },
+    {
+      "teacher_xHI_in": [
+        0.1,
+        0.5
+      ],
+      "voxel_fraction": 0.021936893463134766,
+      "contribution_to_total_MAE": 0.002914816044249109
+    },
+    {
+      "teacher_xHI_in": [
+        0.5,
+        0.9
+      ],
+      "voxel_fraction": 0.04314851760864258,
+      "contribution_to_total_MAE": 0.0026944178405732305
+    },
+    {
+      "teacher_xHI_in": [
+        0.9,
+        1.01
+      ],
+      "voxel_fraction": 0.03223991394042969,
+      "contribution_to_total_MAE": 0.002306258398010619
+    }
+  ],
+  "v2_mask_IoU": 0.8676435222728671
+}

@@ -1,0 +1,530 @@
+{
+  "n32_compact_vs_original": {
+    "n": 32,
+    "z": 6.5,
+    "threads": 2,
+    "compact_seconds": 1.9326930059996812,
+    "relative_ledger": 6.267084252066676e-17,
+    "sweeps": 1743,
+    "mean": 0.06356604612237614,
+    "max_archived_xhi": 1.1102230246251565e-16,
+    "max_archived_escaped": 0.0,
+    "ref_seconds": 5.20760981300009,
+    "difference": 1.1102230246251565e-16,
+    "ledger": null,
+    "full_sweeps": 1743
+  },
+  "n64_compact_vs_original": {
+    "n": 64,
+    "z": 6.5,
+    "threads": 3,
+    "compact_seconds": 18.92137897900011,
+    "relative_ledger": 9.800817437220811e-17,
+    "sweeps": 3419,
+    "mean": 0.0639668296826631,
+    "ref_seconds": 61.67339808199995,
+    "difference": 4.440892098500626e-16,
+    "reference_ledger": 9.80084646112647e-17,
+    "full_sweeps": 3419
+  },
+  "n128_sparse_vs_compact": {
+    "n": 128,
+    "seed": 77011,
+    "z": 8.5,
+    "sparse_sec": 52.67414542000006,
+    "reference_evaluation": "source-periodic-cube 96 directions 32 doses, compact donor-space evaluation",
+    "sparse_ledger": 1.0657128651915062e-17,
+    "reference_ledger": 1.0657128651915062e-17,
+    "sparse_sweeps": 1897,
+    "reference_sweeps": 1897,
+    "max_abs": 0.0,
+    "mae": 0.0,
+    "escaped_max_abs": 0.0,
+    "remaining_abs_difference": 0.0
+  },
+  "z6p5": {
+    "seed": 95417,
+    "z": 6.5,
+    "volume_xhi": 0.06981546020133028,
+    "mass_xhi": 0.051134131568405856,
+    "reference_volume": 0.06981547926276185,
+    "reference_mass": 0.0511341462951289,
+    "volume_abs_error": 1.9061431572042764e-08,
+    "mass_abs_error": 1.4726723042424172e-08,
+    "native_ic_sha256": "c09a5cfb1cd7aa3775e9c25f9ced3c7d4f479209a45de3166d21a636b292c69d",
+    "pc_ledger": 1.705151940349815e-16,
+    "fully_ionized": false,
+    "n_cells": 2097152,
+    "comparison": {
+      "previous_physical_band": {
+        "shells": 8,
+        "max_relative": 3.4713924646906365e-07,
+        "median_relative": 2.8098017797331373e-07
+      },
+      "extended_half_nyquist": {
+        "shells": 25,
+        "max_relative": 3.192990016706992e-07,
+        "median_relative": 2.753213679811909e-07
+      },
+      "upper_half_to_nyquist": {
+        "shells": 33,
+        "max_relative": 3.0266350921401765e-07,
+        "median_relative": 2.5567839903751264e-07
+      }
+    }
+  },
+  "z6": {
+    "seed": 95417,
+    "z": 6.0,
+    "volume_xhi": 0.0,
+    "mass_xhi": 0.0,
+    "reference_volume": 0.0,
+    "reference_mass": 0.0,
+    "volume_abs_error": 0.0,
+    "mass_abs_error": 0.0,
+    "native_ic_sha256": "c09a5cfb1cd7aa3775e9c25f9ced3c7d4f479209a45de3166d21a636b292c69d",
+    "pc_ledger": 1.13118014729699e-16,
+    "fully_ionized": true,
+    "n_cells": 2097152,
+    "comparison": {
+      "previous_physical_band": {
+        "shells": 8,
+        "max_relative": 0,
+        "median_relative": 0.0
+      },
+      "extended_half_nyquist": {
+        "shells": 25,
+        "max_relative": 0,
+        "median_relative": 0.0
+      },
+      "upper_half_to_nyquist": {
+        "shells": 33,
+        "max_relative": 0,
+        "median_relative": 0.0
+      }
+    }
+  },
+  "z20_to_15": {
+    "seed": 95417,
+    "grid": 128,
+    "box_cMpc": 256.0,
+    "status": "analytic local finite-opacity limit checked against dense cropped controls and archived cosmological spectra",
+    "dense_controls": [
+      {
+        "z": 15.0,
+        "grid": 32,
+        "box_cMpc": 64.0,
+        "same_cell_size": true,
+        "dense_field_max_abs": 2.220446049250313e-16,
+        "dense_ledger": 4.3841140649017646e-17,
+        "minimum_first_chord_optical_depth_after_local_emission": 267.71650964950476,
+        "single_chord_transmitted_fraction_upper_bound": 5.397555850335987e-117,
+        "last_first_and_first_second_crossing_cell_lengths": [
+          0.7288689868556626,
+          0.8498365855987974
+        ]
+      },
+      {
+        "z": 20.0,
+        "grid": 32,
+        "box_cMpc": 64.0,
+        "same_cell_size": true,
+        "dense_field_max_abs": 1.1102230246251565e-16,
+        "dense_ledger": 8.318650156987993e-17,
+        "minimum_first_chord_optical_depth_after_local_emission": 542.1726332479261,
+        "single_chord_transmitted_fraction_upper_bound": 3.4468083905044127e-236,
+        "last_first_and_first_second_crossing_cell_lengths": [
+          0.7288689868556626,
+          0.8498365855987974
+        ]
+      }
+    ],
+    "epochs": [
+      {
+        "z": 20.0,
+        "method": "opaque first-chord analytic limit",
+        "minimum_first_chord_optical_depth_after_local_emission": 465.19842716579893,
+        "single_chord_transmitted_fraction_upper_bound": 9.265952975149725e-203,
+        "last_first_and_first_second_crossing_cell_lengths": [
+          0.7288689868556626,
+          0.8498365855987974
+        ],
+        "float64_field_photon_ledger": 3.7699069109351006e-17,
+        "volume": 0.9998871028469433,
+        "mass": 0.999865892500183,
+        "archived_volume_abs_error": 1.6574519534628962e-12,
+        "archived_mass_abs_error": 9.916512055951898e-13,
+        "archived_power": {
+          "previous_physical_band": {
+            "shells": 8,
+            "max_relative": 8.855689091454503e-08,
+            "median_relative": 5.739199337937436e-08
+          },
+          "extended_half_nyquist": {
+            "shells": 25,
+            "max_relative": 9.371595058427844e-08,
+            "median_relative": 8.311105762216182e-08
+          },
+          "upper_half_to_nyquist": {
+            "shells": 33,
+            "max_relative": 1.2555944816260727e-07,
+            "median_relative": 8.73519590407953e-08
+          }
+        },
+        "v2_vs_opaque_limit_max_abs": 1.1102230246251565e-16,
+        "v2_vs_opaque_limit_MAE": 7.676236084492097e-21,
+        "v2_evaluation": "see associated v2 stage receipt"
+      },
+      {
+        "z": 19.5,
+        "method": "opaque first-chord analytic limit",
+        "minimum_first_chord_optical_depth_after_local_emission": 438.6513241320143,
+        "single_chord_transmitted_fraction_upper_bound": 3.134371356856249e-191,
+        "last_first_and_first_second_crossing_cell_lengths": [
+          0.7288689868556626,
+          0.8498365855987974
+        ],
+        "float64_field_photon_ledger": 5.747657888336855e-17,
+        "volume": 0.9998408839385059,
+        "mass": 0.9998104912554308,
+        "archived_volume_abs_error": 2.4293900224847675e-12,
+        "archived_mass_abs_error": 4.0962788716569776e-12,
+        "archived_power": {
+          "previous_physical_band": {
+            "shells": 8,
+            "max_relative": 8.985457051053776e-08,
+            "median_relative": 5.4184487224443955e-08
+          },
+          "extended_half_nyquist": {
+            "shells": 25,
+            "max_relative": 1.0834416850089772e-07,
+            "median_relative": 8.717850862635473e-08
+          },
+          "upper_half_to_nyquist": {
+            "shells": 33,
+            "max_relative": 1.2482489216007428e-07,
+            "median_relative": 8.940791036894772e-08
+          }
+        },
+        "v2_vs_opaque_limit_max_abs": 1.1102230246251565e-16,
+        "v2_vs_opaque_limit_MAE": 1.2652554649611111e-20,
+        "v2_evaluation": "see associated v2 stage receipt"
+      },
+      {
+        "z": 19.0,
+        "method": "opaque first-chord analytic limit",
+        "minimum_first_chord_optical_depth_after_local_emission": 412.961342227316,
+        "single_chord_transmitted_fraction_upper_bound": 4.499537040578091e-180,
+        "last_first_and_first_second_crossing_cell_lengths": [
+          0.7288689868556626,
+          0.8498365855987974
+        ],
+        "float64_field_photon_ledger": 3.0717522143406497e-18,
+        "volume": 0.999776337883435,
+        "mass": 0.9997328680471375,
+        "archived_volume_abs_error": 1.821431894200032e-12,
+        "archived_mass_abs_error": 3.6731728769723304e-12,
+        "archived_power": {
+          "previous_physical_band": {
+            "shells": 8,
+            "max_relative": 8.672437232889384e-08,
+            "median_relative": 5.484851649375284e-08
+          },
+          "extended_half_nyquist": {
+            "shells": 25,
+            "max_relative": 1.0667444008186397e-07,
+            "median_relative": 8.550897668773445e-08
+          },
+          "upper_half_to_nyquist": {
+            "shells": 33,
+            "max_relative": 1.248244456191989e-07,
+            "median_relative": 8.91701386750699e-08
+          }
+        },
+        "v2_vs_opaque_limit_max_abs": 1.1102230246251565e-16,
+        "v2_vs_opaque_limit_MAE": 1.52995326097808e-20,
+        "v2_evaluation": "see associated v2 stage receipt"
+      },
+      {
+        "z": 18.5,
+        "method": "opaque first-chord analytic limit",
+        "minimum_first_chord_optical_depth_after_local_emission": 388.09027887585773,
+        "single_chord_transmitted_fraction_upper_bound": 2.847956843404645e-169,
+        "last_first_and_first_second_crossing_cell_lengths": [
+          0.7288689868556626,
+          0.8498365855987974
+        ],
+        "float64_field_photon_ledger": 7.723042094377537e-17,
+        "volume": 0.9996864256181056,
+        "mass": 0.9996243594416606,
+        "archived_volume_abs_error": 1.797340054565666e-12,
+        "archived_mass_abs_error": 4.79061235125755e-13,
+        "archived_power": {
+          "previous_physical_band": {
+            "shells": 8,
+            "max_relative": 8.442133807397039e-08,
+            "median_relative": 5.636663237452554e-08
+          },
+          "extended_half_nyquist": {
+            "shells": 25,
+            "max_relative": 1.0761367284296654e-07,
+            "median_relative": 8.196098625732769e-08
+          },
+          "upper_half_to_nyquist": {
+            "shells": 33,
+            "max_relative": 1.27624091562297e-07,
+            "median_relative": 8.845448810764328e-08
+          }
+        },
+        "v2_vs_opaque_limit_max_abs": 1.1102230246251565e-16,
+        "v2_vs_opaque_limit_MAE": 2.0540548970916783e-20,
+        "v2_evaluation": "see associated v2 stage receipt"
+      },
+      {
+        "z": 18.0,
+        "method": "opaque first-chord analytic limit",
+        "minimum_first_chord_optical_depth_after_local_emission": 364.04239988442924,
+        "single_chord_transmitted_fraction_upper_bound": 7.91397276528833e-159,
+        "last_first_and_first_second_crossing_cell_lengths": [
+          0.7288689868556626,
+          0.8498365855987974
+        ],
+        "float64_field_photon_ledger": 5.525109847070581e-17,
+        "volume": 0.9995614859592188,
+        "mass": 0.9994730103406065,
+        "archived_volume_abs_error": 1.2281509143008407e-11,
+        "archived_mass_abs_error": 1.780664504735796e-11,
+        "archived_power": {
+          "previous_physical_band": {
+            "shells": 8,
+            "max_relative": 8.066781970016176e-08,
+            "median_relative": 5.8098693637480676e-08
+          },
+          "extended_half_nyquist": {
+            "shells": 25,
+            "max_relative": 1.0388053876972456e-07,
+            "median_relative": 8.704390213895643e-08
+          },
+          "upper_half_to_nyquist": {
+            "shells": 33,
+            "max_relative": 1.4433561354431793e-07,
+            "median_relative": 9.000580661626158e-08
+          }
+        },
+        "v2_vs_opaque_limit_max_abs": 1.1102230246251565e-16,
+        "v2_vs_opaque_limit_MAE": 2.5728625772849373e-20,
+        "v2_evaluation": "see associated v2 stage receipt"
+      },
+      {
+        "z": 17.5,
+        "method": "opaque first-chord analytic limit",
+        "minimum_first_chord_optical_depth_after_local_emission": 340.4424428742551,
+        "single_chord_transmitted_fraction_upper_bound": 1.4051595975033682e-148,
+        "last_first_and_first_second_crossing_cell_lengths": [
+          0.7288689868556626,
+          0.8498365855987974
+        ],
+        "float64_field_photon_ledger": 3.6242692406609266e-17,
+        "volume": 0.9993882856743788,
+        "mass": 0.9992623484729702,
+        "archived_volume_abs_error": 1.665922955140786e-11,
+        "archived_mass_abs_error": 2.476674421103553e-11,
+        "archived_power": {
+          "previous_physical_band": {
+            "shells": 8,
+            "max_relative": 8.043378442017558e-08,
+            "median_relative": 5.87354840951479e-08
+          },
+          "extended_half_nyquist": {
+            "shells": 25,
+            "max_relative": 1.0798974650420544e-07,
+            "median_relative": 8.384395440587305e-08
+          },
+          "upper_half_to_nyquist": {
+            "shells": 33,
+            "max_relative": 1.4084873068255764e-07,
+            "median_relative": 8.734429832786847e-08
+          }
+        },
+        "v2_vs_opaque_limit_max_abs": 1.1102230246251565e-16,
+        "v2_vs_opaque_limit_MAE": 3.5998900258307764e-20,
+        "v2_evaluation": "see associated v2 stage receipt"
+      },
+      {
+        "z": 17.0,
+        "method": "opaque first-chord analytic limit",
+        "minimum_first_chord_optical_depth_after_local_emission": 315.32140859109103,
+        "single_chord_transmitted_fraction_upper_bound": 1.1419634998187632e-137,
+        "last_first_and_first_second_crossing_cell_lengths": [
+          0.7288689868556626,
+          0.8498365855987974
+        ],
+        "float64_field_photon_ledger": 1.93200214037065e-17,
+        "volume": 0.9991487333801865,
+        "mass": 0.998969707442546,
+        "archived_volume_abs_error": 9.627632024944432e-12,
+        "archived_mass_abs_error": 1.7217671732794315e-11,
+        "archived_power": {
+          "previous_physical_band": {
+            "shells": 8,
+            "max_relative": 7.228787728162855e-08,
+            "median_relative": 6.011170597157561e-08
+          },
+          "extended_half_nyquist": {
+            "shells": 25,
+            "max_relative": 1.0232700113183535e-07,
+            "median_relative": 8.948840699266768e-08
+          },
+          "upper_half_to_nyquist": {
+            "shells": 33,
+            "max_relative": 1.4593243640870674e-07,
+            "median_relative": 8.420444129009605e-08
+          }
+        },
+        "v2_vs_opaque_limit_max_abs": 1.1102230246251565e-16,
+        "v2_vs_opaque_limit_MAE": 4.92867296183596e-20,
+        "v2_evaluation": "see associated v2 stage receipt"
+      },
+      {
+        "z": 16.5,
+        "method": "opaque first-chord analytic limit",
+        "minimum_first_chord_optical_depth_after_local_emission": 291.6088824962342,
+        "single_chord_transmitted_fraction_upper_bound": 2.2691931187507346e-127,
+        "last_first_and_first_second_crossing_cell_lengths": [
+          0.7288689868556626,
+          0.8498365855987974
+        ],
+        "float64_field_photon_ledger": 4.93980554845359e-18,
+        "volume": 0.9988181332405957,
+        "mass": 0.9985639311377698,
+        "archived_volume_abs_error": 2.5175528328702512e-11,
+        "archived_mass_abs_error": 4.269196107742346e-11,
+        "archived_power": {
+          "previous_physical_band": {
+            "shells": 8,
+            "max_relative": 8.521596250190343e-08,
+            "median_relative": 7.145955908513307e-08
+          },
+          "extended_half_nyquist": {
+            "shells": 25,
+            "max_relative": 1.0419543422055978e-07,
+            "median_relative": 8.102692820397312e-08
+          },
+          "upper_half_to_nyquist": {
+            "shells": 33,
+            "max_relative": 1.2628397678139235e-07,
+            "median_relative": 8.632076850244972e-08
+          }
+        },
+        "v2_vs_opaque_limit_max_abs": 1.1102230246251565e-16,
+        "v2_vs_opaque_limit_MAE": 7.157428404298838e-20,
+        "v2_evaluation": "see associated v2 stage receipt"
+      },
+      {
+        "z": 16.0,
+        "method": "opaque first-chord analytic limit",
+        "minimum_first_chord_optical_depth_after_local_emission": 268.9319465546171,
+        "single_chord_transmitted_fraction_upper_bound": 1.6008093189223734e-117,
+        "last_first_and_first_second_crossing_cell_lengths": [
+          0.7288689868556626,
+          0.8498365855987974
+        ],
+        "float64_field_photon_ledger": 1.5899590467028243e-18,
+        "volume": 0.9983628306672017,
+        "mass": 0.9980022293288932,
+        "archived_volume_abs_error": 8.884448732260353e-12,
+        "archived_mass_abs_error": 3.3315572522951697e-12,
+        "archived_power": {
+          "previous_physical_band": {
+            "shells": 8,
+            "max_relative": 1.0403689857979578e-07,
+            "median_relative": 7.61950419513521e-08
+          },
+          "extended_half_nyquist": {
+            "shells": 25,
+            "max_relative": 9.917442836367524e-08,
+            "median_relative": 8.512479182679021e-08
+          },
+          "upper_half_to_nyquist": {
+            "shells": 33,
+            "max_relative": 1.2732957054926925e-07,
+            "median_relative": 8.833855409733875e-08
+          }
+        },
+        "v2_vs_opaque_limit_max_abs": 1.1102230246251565e-16,
+        "v2_vs_opaque_limit_MAE": 1.0074398116405835e-19,
+        "v2_evaluation": "see associated v2 stage receipt"
+      },
+      {
+        "z": 15.5,
+        "method": "opaque first-chord analytic limit",
+        "minimum_first_chord_optical_depth_after_local_emission": 247.22676260915273,
+        "single_chord_transmitted_fraction_upper_bound": 4.273475515394922e-108,
+        "last_first_and_first_second_crossing_cell_lengths": [
+          0.7288689868556626,
+          0.8498365855987974
+        ],
+        "float64_field_photon_ledger": 5.266980393350701e-18,
+        "volume": 0.9977370222624596,
+        "mass": 0.9972258643000403,
+        "archived_volume_abs_error": 6.157419019103827e-11,
+        "archived_mass_abs_error": 9.418232860269882e-11,
+        "archived_power": {
+          "previous_physical_band": {
+            "shells": 8,
+            "max_relative": 9.671862557089704e-08,
+            "median_relative": 5.911952302037802e-08
+          },
+          "extended_half_nyquist": {
+            "shells": 25,
+            "max_relative": 1.0189322981927342e-07,
+            "median_relative": 8.581211647435712e-08
+          },
+          "upper_half_to_nyquist": {
+            "shells": 33,
+            "max_relative": 1.2409661223389129e-07,
+            "median_relative": 8.917593131905183e-08
+          }
+        },
+        "v2_vs_opaque_limit_max_abs": 1.1102230246251565e-16,
+        "v2_vs_opaque_limit_MAE": 1.3621348583033217e-19,
+        "v2_evaluation": "see associated v2 stage receipt"
+      },
+      {
+        "z": 15.0,
+        "method": "opaque first-chord analytic limit",
+        "minimum_first_chord_optical_depth_after_local_emission": 159.54764635663304,
+        "single_chord_transmitted_fraction_upper_bound": 5.1207973172366426e-70,
+        "last_first_and_first_second_crossing_cell_lengths": [
+          0.7288689868556626,
+          0.8498365855987974
+        ],
+        "float64_field_photon_ledger": 6.607507100268683e-18,
+        "volume": 0.9968784296899851,
+        "mass": 0.9961542245761561,
+        "archived_volume_abs_error": 6.737410629398255e-11,
+        "archived_mass_abs_error": 1.120712411761815e-10,
+        "archived_power": {
+          "previous_physical_band": {
+            "shells": 8,
+            "max_relative": 9.84232918529683e-08,
+            "median_relative": 6.342362377902356e-08
+          },
+          "extended_half_nyquist": {
+            "shells": 25,
+            "max_relative": 1.0704866226165479e-07,
+            "median_relative": 8.69672579001069e-08
+          },
+          "upper_half_to_nyquist": {
+            "shells": 33,
+            "max_relative": 1.1626757568134312e-07,
+            "median_relative": 8.560172528420262e-08
+          }
+        },
+        "v2_vs_opaque_limit_max_abs": 1.1102230246251565e-16,
+        "v2_vs_opaque_limit_MAE": 1.8221796277808136e-19,
+        "v2_evaluation": "see associated v2 stage receipt"
+      }
+    ]
+  }
+}

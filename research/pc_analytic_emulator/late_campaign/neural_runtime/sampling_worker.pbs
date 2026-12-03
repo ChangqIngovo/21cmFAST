@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+#PBS -P qp00
+#PBS -q normal
+#PBS -l ncpus=32
+#PBS -l mem=128GB
+#PBS -l jobfs=8GB
+#PBS -l walltime=24:00:00
+#PBS -l storage=gdata/qp00+scratch/qp00
+set -euo pipefail
+: "${PBS_JOBID:?Submit using submit_sampling.sh}"
+[[ ${PBS_NNODES:-1} == 1 && ${PBS_NCPUS:-0} == 32 ]]
+root=${PC_SAMPLING_ROOT:?}
+baseline=${PC_NEURAL_ROOT:?}
+code=${PC_SAMPLING_CODE:?}
+parent=${PC_LATE_PARENT:?}
+step=${PC_SAMPLING_STEP:?}
+program=$code/research/pc_analytic_emulator/late_campaign/neural_runtime
+cd "$root"
+exec 8>"jobs/$step.lock"
+flock -n 8 || { echo "$step already running" >&2; exit 1; }
+(cd "$code" && sha256sum -c --quiet sources.sha256)
+(cd "$baseline" && sha256sum -c --quiet "$code/baseline.sha256")
+tail -n +7 "$baseline/code/inputs.txt" | sha256sum -c --quiet -
+(cd "$PC_LATE_SERIES" && sha256sum -c --quiet SHA256SUMS)
+(cd "$parent" && sha256sum -c --quiet prepared.sha256 source.sha256 bundle.sha256 native_source.sha256 native_binary.sha256 python.sha256 compiler.sha256)
+if [[ -e jobs/$step.sha256 ]]; then
+    sha256sum -c --quiet "jobs/$step.sha256"
+    echo "Reuse verified $step"
+    exit 0
+fi
+
+PC_MODULES=()
+source "$parent/runtime.env"
+if ! type module >/dev/null 2>&1 && [[ -f /etc/profile.d/modules.sh ]]; then source /etc/profile.d/modules.sh; fi
+module --force purge
+module load "${PC_MODULES[@]}"
+pc_python=$(<"$parent/python_path.txt")
+export CXX
+CXX=$(<"$parent/compiler_path.txt")
+unset PYTHONHOME GOMP_CPU_AFFINITY OMP_PLACES
+export PYTHONPATH="$code:$PC_LATE_SERIES:$parent/bundle:$parent/source:$(<"$parent/native_source_path.txt")"
+export PC_NEURAL_EXPOSURE_CACHE="$root/native_exposures"
+export PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg
+export OMP_NUM_THREADS=32 OMP_THREAD_LIMIT=32 OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE OMP_PROC_BIND=FALSE
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+export PC_L256_SCHED_CPUS
+PC_L256_SCHED_CPUS=$("$pc_python" -S -c 'import os; print(",".join(map(str,sorted(os.sched_getaffinity(0)))))')
+if [[ -n ${PBS_JOBFS:-} ]]; then export TMPDIR="$PBS_JOBFS" MPLCONFIGDIR="$PBS_JOBFS/matplotlib"; fi
+
+case $step in
+    prepare_7701[4-9]|prepare_77020|prepare_7702[23])
+        seed=${step#prepare_}
+        "$pc_python" "$program/sampling_prepare.py" --root "$root" --source-root "$baseline" --seed "$seed"
+        outputs=("inputs/seed$seed/records.json" "inputs/seed$seed/plan.json")
+        ;;
+    fit_3|fit_6|fit_12)
+        size=${step#fit_}
+        # Retained memory maps may need two file descriptors per training volume.
+        ulimit -Sn "$(ulimit -Hn)"
+        export OPENBLAS_NUM_THREADS=4 MKL_NUM_THREADS=4 BLIS_NUM_THREADS=4
+        "$pc_python" "$program/sampling_fit.py" --root "$root" --baseline-root "$baseline" --size "$size"
+        outputs=(fits/n"$size"/{model.json,rows.csv,shells.csv,training_late.csv,summary.json,inputs.json,outputs.json})
+        ;;
+    compare)
+        sha256sum -c --quiet jobs/fit_{3,6,12}.sha256
+        "$pc_python" "$program/sampling_compare.py" --root "$root"
+        outputs=(reports/{summary.json,learning_curve.csv,late_epochs.csv})
+        ;;
+    *) echo "Unknown sampling stage $step" >&2; exit 2 ;;
+esac
+sha256sum "${outputs[@]}" > "jobs/$step.sha256.tmp"
+mv -- "jobs/$step.sha256.tmp" "jobs/$step.sha256"

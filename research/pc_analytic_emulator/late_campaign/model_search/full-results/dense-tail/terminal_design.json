@@ -1,0 +1,62 @@
+{
+  "code_sha256": "3e668483f262b0fc8e200fe4a2c0ef3550007a9b60e4f67eb101ff927e1ace72",
+  "dense_plan_sha256": "e3b753b8a30ea86a5bc15098399662409b3a6bb2cb53f1d43b091c5daf6a4eab",
+  "fields": [
+    "positive signed exposure margin",
+    "isotonic upper-tail calibration"
+  ],
+  "gain": [
+    0.85,
+    0.95,
+    1.0,
+    1.05,
+    1.15
+  ],
+  "kind": [
+    "direct",
+    "quantized",
+    "environment"
+  ],
+  "manifest_sha256": "fc26d435ad3d086db6ead3fa4a340ea740e932a85b0721cae58b8e7ab042cace",
+  "parents": [
+    "exposure_wavelet_mlp+spatial_inventory",
+    "exposure_wavelet_mlp+half_spatial_inventory",
+    "exposure_mlp+spatial_inventory",
+    "exposure_mlp+half_spatial_inventory"
+  ],
+  "policy": {
+    "alternatives": "Test a local regression inventory and spatial inventories (full or 50% blend) on the lowest-MAE three, pairwise mixtures with the lowest-MAE eligible candidate, and the three lowest-MAE spatial fields with independent phase masks.",
+    "eligibility": "Original photon, field, endpoint, every-active-shell and per-seed late non-regression checks; also every original-band shell within 1% for 0.02 <= teacher mass-weighted xHI <= 0.05.",
+    "late_structure": "0 < teacher mass-weighted xHI <= 0.2",
+    "rank": [
+      "equal-seed late voxel MAE",
+      "late mask disagreement",
+      "late complex RMS",
+      "worst active low-k power error",
+      "name"
+    ]
+  },
+  "qmax": [
+    0.00015,
+    0.001,
+    0.0035
+  ],
+  "search_sha256": "36cb2d9d7bc81d0e6f758a3f8b7dcbf8ab93531dab388a16c06d94a55de9627d",
+  "sets": {
+    "blind": [
+      77251,
+      77252
+    ],
+    "train": [
+      2321,
+      2322,
+      2421,
+      2422
+    ],
+    "validation": [
+      2521,
+      2522
+    ]
+  },
+  "spatial_selection_sha256": "ec6c560c347fe5f92d6074cc7e30dc6dc172818d151fbd98c05320e131c23f2e"
+}

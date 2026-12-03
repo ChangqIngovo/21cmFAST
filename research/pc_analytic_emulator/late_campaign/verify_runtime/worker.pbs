@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+#PBS -P qp00
+#PBS -q normal
+#PBS -l ncpus=32
+#PBS -l mem=128GB
+#PBS -l jobfs=8GB
+#PBS -l walltime=24:00:00
+#PBS -l storage=gdata/qp00+scratch/qp00
+set -euo pipefail
+: "${PBS_JOBID:?Submit using submit_verify_late.sh}"
+[[ ${PBS_NNODES:-1} == 1 && ${PBS_NCPUS:-0} == 32 ]]
+root=${PC_LATE_ROOT:?}
+code=${PC_LATE_CODE:?}
+parent=${PC_LATE_PARENT:?}
+stage=${PC_LATE_STAGE:?}
+seed=${PC_LATE_SEED:?}
+label="${stage}_${seed}"
+exec 8>"$root/jobs/$label.lock"
+flock -n 8 || { echo "Stage is already running: $label" >&2; exit 1; }
+(cd "$root/code" && sha256sum --check --quiet sources.sha256)
+(cd "$PC_LATE_SERIES" && sha256sum --check --quiet SHA256SUMS)
+(cd "$PC_LATE_V2" && sha256sum --check --quiet SHA256SUMS)
+(cd "$parent" && sha256sum --check --quiet prepared.sha256 source.sha256 bundle.sha256 \
+    native_source.sha256 native_binary.sha256 python.sha256 compiler.sha256)
+
+PC_MODULES=()
+source "$parent/runtime.env"
+if ! type module >/dev/null 2>&1 && [[ -f /etc/profile.d/modules.sh ]]; then
+    source /etc/profile.d/modules.sh
+fi
+module --force purge
+module load "${PC_MODULES[@]}"
+pc_python=$(<"$parent/python_path.txt")
+export CXX
+CXX=$(<"$parent/compiler_path.txt")
+unset PYTHONHOME GOMP_CPU_AFFINITY
+export PYTHONPATH="$PC_LATE_SERIES:$PC_LATE_V2:$parent/bundle:$parent/source:$(<"$parent/native_source_path.txt")"
+export PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg
+export OMP_NUM_THREADS=32 OMP_THREAD_LIMIT=32 OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE
+export OMP_PLACES=cores OMP_PROC_BIND=spread
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+export PC_L256_SCHED_CPUS
+PC_L256_SCHED_CPUS=$("$pc_python" -S -c 'import os; print(",".join(map(str,sorted(os.sched_getaffinity(0)))))')
+if [[ -n ${PBS_JOBFS:-} ]]; then export TMPDIR="$PBS_JOBFS" MPLCONFIGDIR="$PBS_JOBFS/matplotlib"; fi
+cd "$root"
+need() { [[ -s $1 ]] || { echo "Prerequisite is incomplete: $1" >&2; exit 1; }; }
+
+case "$stage" in
+    generate)
+        case "$seed" in 77011|77012|77013|77021) ;; *) exit 2 ;; esac
+        "$pc_python" "$code/verify_runtime/prepare.py" generate --root "$root" --seed "$seed"
+        need "$root/seed$seed/completed.json"
+        ;;
+    fit)
+        [[ $seed == 0 ]]
+        for train in 77011 77012 77013; do need "$root/seed$train/completed.json"; done
+        export OPENBLAS_NUM_THREADS=4 MKL_NUM_THREADS=4 BLIS_NUM_THREADS=4
+        "$pc_python" "$code/verify_runtime/prepare.py" fit --root "$root"
+        need "$root/models/freeze.json"
+        ;;
+    score)
+        need "$root/models/freeze.json"
+        case "$seed" in 77021) need "$root/seed77021/completed.json" ;; 95417) ;; *) exit 2 ;; esac
+        export OPENBLAS_NUM_THREADS=4 MKL_NUM_THREADS=4 BLIS_NUM_THREADS=4
+        "$pc_python" "$code/verify_runtime/score.py" --root "$root" --seed "$seed"
+        need "$root/reports/seed$seed.json"
+        need "$root/reports/seed$seed.csv"
+        ;;
+    *) echo "Unrecognized verification stage: $stage" >&2; exit 2 ;;
+esac
+printf '%s\n' "$PBS_JOBID" > "$root/jobs/$label.ok.tmp"
+mv -- "$root/jobs/$label.ok.tmp" "$root/jobs/$label.ok"

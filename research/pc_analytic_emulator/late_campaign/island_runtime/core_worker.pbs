@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+#PBS -P qp00
+#PBS -q normal
+#PBS -l ncpus=32
+#PBS -l mem=128GB
+#PBS -l jobfs=8GB
+#PBS -l walltime=24:00:00
+#PBS -l storage=gdata/qp00+scratch/qp00
+set -euo pipefail
+: "${PBS_JOBID:?Submit using submit_core_weights.sh}"
+[[ ${PBS_NNODES:-1} == 1 && ${PBS_NCPUS:-0} == 32 ]]
+root=${PC_CORE_ROOT:?}
+island=${PC_ISLAND_ROOT:?}
+code=${PC_CORE_CODE:?}
+parent=${PC_LATE_PARENT:?}
+stage=${PC_CORE_STAGE:?}
+seed=${PC_CORE_SEED:?}
+key=${stage}_${seed}
+exec 8>"$root/jobs/$key.lock"
+flock -n 8 || { echo "$key already running" >&2; exit 1; }
+(cd "$root/code" && sha256sum --check --quiet sources.sha256)
+(cd "$PC_LATE_SERIES" && sha256sum --check --quiet SHA256SUMS)
+(cd "$PC_LATE_V2" && sha256sum --check --quiet SHA256SUMS)
+(cd "$parent" && sha256sum --check --quiet prepared.sha256 source.sha256 bundle.sha256 \
+    native_source.sha256 native_binary.sha256 python.sha256 compiler.sha256)
+PC_MODULES=()
+source "$parent/runtime.env"
+if ! type module >/dev/null 2>&1 && [[ -f /etc/profile.d/modules.sh ]]; then source /etc/profile.d/modules.sh; fi
+module --force purge
+module load "${PC_MODULES[@]}"
+pc_python=$(<"$parent/python_path.txt")
+export CXX
+CXX=$(<"$parent/compiler_path.txt")
+unset PYTHONHOME GOMP_CPU_AFFINITY
+export PYTHONPATH="$PC_LATE_SERIES:$PC_LATE_V2:$parent/bundle:$parent/source:$(<"$parent/native_source_path.txt")"
+export PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg
+export OMP_NUM_THREADS=32 OMP_THREAD_LIMIT=32 OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE
+export OMP_PLACES=cores OMP_PROC_BIND=spread
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+export PC_L256_SCHED_CPUS
+PC_L256_SCHED_CPUS=$("$pc_python" -S -c 'import os; print(",".join(map(str,sorted(os.sched_getaffinity(0)))))')
+if [[ -n ${PBS_JOBFS:-} ]]; then export TMPDIR="$PBS_JOBFS" MPLCONFIGDIR="$PBS_JOBFS/matplotlib"; fi
+cd "$root"
+outputs=()
+case "$stage" in
+    history)
+        case "$seed" in 77011|77012|77013) ;; *) exit 2 ;; esac
+        "$pc_python" "$code/island_runtime/history_training.py" --root "$root" --island-root "$island" --seed "$seed"
+        outputs=("train_history/seed$seed/full_history.json")
+        ;;
+    analysis)
+        [[ $seed == 0 ]]
+        for train in 77011 77012 77013; do [[ -s train_history/seed$train/full_history.json ]]; done
+        export OPENBLAS_NUM_THREADS=4 MKL_NUM_THREADS=4 BLIS_NUM_THREADS=4
+        "$pc_python" "$code/island_runtime/core_ablation.py" --root "$root" --island-root "$island"
+        outputs=(models/{design,training,heads,selection}.json reports/summary.json reports/seed{77021,95417,88231,88232}.{json,csv})
+        ;;
+    *) exit 2 ;;
+esac
+sha256sum "${outputs[@]}" > "jobs/$key.sha256.tmp"
+mv -- "jobs/$key.sha256.tmp" "jobs/$key.sha256"
