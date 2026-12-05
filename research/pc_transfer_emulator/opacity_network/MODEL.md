@@ -20,3 +20,5 @@ python3 -m research.pc_transfer_emulator.opacity_network.run predict \
 For a paired history, use `research.pc_transfer_emulator.causal_opaque.series --method opacity_relu`. The `opacity_relu_auto` option uses an equivalent sparse implementation on source-poor snapshots; when at most 1.5% of cells have $s>c$, it checks local absorption and otherwise follows the escaping packets on one worker. Source-rich snapshots use packed rays on the requested worker count. A final file written by the paired runner includes the raw and mass-normalized power, false-positive and false-negative counts, and budgets for every requested redshift.
 
 The full propagation loop is part of the inference cost. For timings with the same data, worker count, and geometric traversal, use `python3 -m research.pc_transfer_emulator.opacity_network.benchmark --help`.
+
+Add `--matched-fp64` to measure analytic and learned float64 collision laws with the same depth cutoff and packed traversal. Both timings in this mode end before the final field projection.
