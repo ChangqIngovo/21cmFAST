@@ -1,6 +1,8 @@
 // Sparse finite-opacity PC replay for epochs in which most native cells have
 // sufficient atoms to absorb all 32 of their local emission pulses.
+#ifndef PC_SPARSE_HAS_PACKED_INCLUDE
 #include "packed_reference.cpp"
+#endif
 #ifndef PC_SPARSE_COLLISION
 #define PC_SPARSE_COLLISION(p,h,k) packed_reference::absorption(p,h,k)
 #endif

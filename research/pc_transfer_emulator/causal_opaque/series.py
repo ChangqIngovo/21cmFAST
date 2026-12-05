@@ -16,7 +16,13 @@ from . import run, sparse_backend
 
 
 def predict_fields(model, method, s, c, z, *, box, threads):
-    if method == "opacity_relu":
+    if method == "opacity_relu_auto":
+        from research.pc_transfer_emulator.opacity_network import sparse
+        # Sparse lists stay small when few source cells exhaust their local capacity.
+        if np.count_nonzero(s>c) <= .015*c.size:
+            p, reserve, _ = sparse.predict(model,s,c,z,box=box)
+            return p, reserve
+    if method in ("opacity_relu","opacity_relu_auto"):
         p, reserve, _ = opacity.predict(model, s, c, z, box=box, threads=threads)
         return p, reserve
     if method == "opaque_sparse":
@@ -46,6 +52,18 @@ def score_field(seed, z, box, x, s, c, t, p, reserve):
 def digest(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def implementation_hash():
+    research=Path(__file__).resolve().parents[2]
+    directories=("pc_analytic","pc_analytic_emulator","pc_mass_diagnostic","pc_transfer_emulator","pc_matched")
+    files=sorted(path for name in directories for path in (research/name).rglob("*")
+                 if path.suffix in {".py",".cpp",".h"} and not path.name.startswith("test_"))
+    identity=hashlib.sha256()
+    for path in files:
+        identity.update(str(path.relative_to(research)).encode()+b"\0")
+        identity.update(bytes.fromhex(digest(path)))
+    return identity.hexdigest()
 
 
 def run_series(args, epochs, model, identity):
@@ -89,7 +107,7 @@ def main():
     cli.add_argument("--seed", required=True, type=int)
     cli.add_argument("--prepare-native", action="store_true", help="Prepare the native 128-cubed ionization grid with 384-cubed initial conditions")
     cli.add_argument("--box", required=True, type=float)
-    cli.add_argument("--method", choices=("opaque_sparse","opaque_packed","opacity_relu"), default="opaque_packed")
+    cli.add_argument("--method", choices=("opaque_sparse","opaque_packed","opacity_relu","opacity_relu_auto"), default="opaque_packed")
     cli.add_argument("--threads", default=1, type=int)
     cli.add_argument("--model", type=Path)
     cli.add_argument("--redshifts", type=float, nargs="+",
@@ -100,7 +118,7 @@ def main():
     args = cli.parse_args()
     if args.threads < 1 or args.threads > 32:
         cli.error("Use between 1 and 32 worker threads")
-    model_file = args.model or (opacity.HERE/"model.json" if args.method=="opacity_relu"
+    model_file = args.model or (opacity.HERE/"model.json" if args.method.startswith("opacity_relu")
                                 else validated.HERE/"l64_model.json")
     model=json.loads(model_file.read_text())
     epochs=args.redshifts or validated.EPOCHS
@@ -111,7 +129,7 @@ def main():
         replay(args.seed, 128, 384, args.box, epochs, args.native)
     identity=dict(seed=args.seed,box=args.box,method=args.method,epochs=list(epochs),
                   model_sha256=digest(model_file), reference=str(args.reference.resolve()) if args.reference else "packed",
-                  native_directory=str(args.native.resolve()), implementation_sha256=digest(Path(__file__)))
+                  native_directory=str(args.native.resolve()), implementation_sha256=implementation_hash())
     args.output.mkdir(parents=True,exist_ok=True)
     with (args.output/"validation.lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX | fcntl.LOCK_NB)
