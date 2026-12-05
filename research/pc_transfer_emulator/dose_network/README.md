@@ -20,3 +20,10 @@ python3 -m research.pc_transfer_emulator.compare \
   --native coeval.npz --teacher paired.npz --prediction prediction.npz \
   --seed 88231 --z 6.25 --box 256
 ```
+
+To reproduce the 48-epoch validation at 2 cMpc cell size in the 64 cMpc box, run one command per evaluation seed in an environment with the matching 21cmFAST build. The training seed is 34791. Evaluation seeds are 34792 and 34793.
+
+```bash
+python3 -m research.pc_transfer_emulator.dose_network.validate \
+  --prepare --data paired_l64 --seed 34793 --threads 4 --output evaluation_34793.json
+```
