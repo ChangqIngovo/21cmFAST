@@ -1,0 +1,16 @@
+{
+  "seed": 88231,
+  "box_cMpc": 256,
+  "dim": 128,
+  "hires": 384,
+  "snapshots": [
+    {
+      "z": 6.25,
+      "array_sha256": {
+        "x": "4ea29c383847851795ee787b0b316c2a75774ae5ceb140fa5d3e3ace9a1b8ee8",
+        "s": "26acaed73f36522fb64c422231dd2b833abd075b644d8ba3df25d00a11e90d97",
+        "c": "39595d864c7f4df63cd8751ee8869b2f465e4761b04c6072eeca6ff1344c9ba5"
+      }
+    }
+  ]
+}
