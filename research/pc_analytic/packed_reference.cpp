@@ -6,6 +6,11 @@
 #include <cstring>
 #include <stdexcept>
 
+// Alternative feature extractors share the same periodic propagation order.
+#ifndef PC_PACKED_COLLISION
+#define PC_PACKED_COLLISION(photons, atoms, depth) absorption(photons, atoms, depth)
+#endif
+
 namespace packed_reference {
 using Bits = std::uint64_t;
 constexpr int Directions = 96;
@@ -220,7 +225,7 @@ void apply(const Event& event, Rays& rays, const double* capacity, double* ions,
             for (int pos : touched) {
                 int cell = x*plane+pos;
                 auto photons = incident[pos];
-                auto used = absorption(photons, std::max(0., capacity[cell]-ions[cell]), event.depth);
+                auto used = PC_PACKED_COLLISION(photons, std::max(0., capacity[cell]-ions[cell]), event.depth);
                 ions[cell] = std::min(capacity[cell], static_cast<double>(ions[cell]+used));
                 survival[pos] = (photons-used)/photons;
                 incident[pos] = 0.;
