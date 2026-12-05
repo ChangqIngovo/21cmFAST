@@ -16,6 +16,10 @@ from . import run, sparse_backend
 
 
 def predict_fields(model, method, s, c, z, *, box, threads):
+    if method == "opacity_relu_hybrid":
+        from research.pc_transfer_emulator.opacity_network import hybrid
+        p, reserve, _ = hybrid.predict(model, s, c, z, box=box, threads=threads)
+        return p, reserve
     if method == "opacity_relu_auto":
         from research.pc_transfer_emulator.opacity_network import sparse
         # Sparse lists stay small when few source cells exhaust their local capacity.
@@ -107,7 +111,7 @@ def main():
     cli.add_argument("--seed", required=True, type=int)
     cli.add_argument("--prepare-native", action="store_true", help="Prepare the native 128-cubed ionization grid with 384-cubed initial conditions")
     cli.add_argument("--box", required=True, type=float)
-    cli.add_argument("--method", choices=("opaque_sparse","opaque_packed","opacity_relu","opacity_relu_auto"), default="opaque_packed")
+    cli.add_argument("--method", choices=("opaque_sparse","opaque_packed","opacity_relu","opacity_relu_auto","opacity_relu_hybrid"), default="opaque_packed")
     cli.add_argument("--threads", default=1, type=int)
     cli.add_argument("--model", type=Path)
     cli.add_argument("--redshifts", type=float, nargs="+",

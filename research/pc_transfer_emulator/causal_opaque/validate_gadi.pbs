@@ -14,7 +14,7 @@ parent=${PC_LATE_PARENT:-/g/data/qp00/sz4640/21cmfast_runs/pc32_L256_64seeds_por
 root=${PC_VALIDATION_ROOT:-/g/data/qp00/sz4640/21cmfast_runs/pc_field_validation}
 threads=${PBS_NCPUS:?needs a PBS allocation}
 [[ "$seed" =~ ^[1-9][0-9]*$ ]]
-case "$method" in opacity_relu_auto|opacity_relu|opaque_packed|opaque_sparse) ;; *) exit 2 ;; esac
+case "$method" in opacity_relu_auto|opacity_relu_hybrid|opacity_relu|opaque_packed|opaque_sparse) ;; *) exit 2 ;; esac
 out="$root/reports/$method/$commit/seed$seed"
 mkdir -p "$out"
 

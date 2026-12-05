@@ -22,3 +22,5 @@ For a paired history, use `research.pc_transfer_emulator.causal_opaque.series --
 The full propagation loop is part of the inference cost. For timings with the same data, worker count, and geometric traversal, use `python3 -m research.pc_transfer_emulator.opacity_network.benchmark --help`.
 
 Add `--matched-fp64` to measure analytic and learned float64 collision laws with the same depth cutoff and packed traversal. Both timings in this mode end before the final field projection.
+
+The `opacity_relu_hybrid` series backend follows the same 32 doses and 96 directions. A sparse packet list carries early doses and passes the absorbed inventory to the packed solver. Once every cell has exhausted its capacity, it counts the remaining escaping photons directly. Select it in PBS with `PC_METHOD=opacity_relu_hybrid`.

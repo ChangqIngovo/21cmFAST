@@ -6,6 +6,9 @@
 #ifndef PC_SPARSE_COLLISION
 #define PC_SPARSE_COLLISION(p,h,k) packed_reference::absorption(p,h,k)
 #endif
+#ifndef PC_SPARSE_BATCHES
+#define PC_SPARSE_BATCHES 32
+#endif
 namespace {
 struct Packet { int donor; double photons; };
 struct Host { int cell; std::array<long double,3> dose; };
@@ -53,13 +56,13 @@ extern "C" int sparse_highz(int n,const double* src,const double* w,const double
             hosts.push_back(h);explicit_host[i]=1;
         };
         for(int i=0;i<N;++i)
-            if((c[i]-src[i])*min_k<=80.)promote(i);
+            if((c[i]-src[i]*(PC_SPARSE_BATCHES/32.))*min_k<=80.)promote(i);
         stats[0]=hosts.size();
         std::vector<long double> incident(N),survival(N);
         std::vector<int> touched;
         std::array<std::vector<Packet>,96> beams;
         std::array<long double,96> totals{};
-        for(int b=0;b<32;++b){
+        for(int b=0;b<PC_SPARSE_BATCHES;++b){
             for(auto& beam:beams)beam.clear();
             totals.fill(0.);
             // The first three simultaneous groups are the three possible source-
@@ -122,7 +125,7 @@ extern "C" int sparse_highz(int n,const double* src,const double* w,const double
                 ++stats[1];
             }
         }
-        for(int i=0;i<N;++i)if(!explicit_host[i])ions[i]=src[i];
+        for(int i=0;i<N;++i)if(!explicit_host[i])ions[i]=src[i]*(PC_SPARSE_BATCHES/32.);
         stats[2]=hosts.size();
         return 0;
     } catch(const std::exception&){return 4;}
