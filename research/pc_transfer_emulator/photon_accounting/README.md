@@ -59,6 +59,16 @@ builds. At $z=7.5$ their stock mean contrasts match Gadi to $1.6\times10^{-7}$.
 The figure shows the interval where the histories separate. The tables cover
 the 48 sampled redshifts from 20 to 3.
 
+With the finite learned readout, all 576 full-history cases at $32^3$
+pass the joint core, power and endpoint comparison. Both power criteria
+pass on 409/409 signal-bearing snapshots. Across the entire set there are
+zero false or missed strongly neutral cells and zero endpoint errors. Field
+MAE averages $1.45\times10^{-10}$ and peaks at $1.92\times10^{-9}$.
+The maximum delivered-field relative ledger is $1.28\times10^{-14}$.
+The maximum discrepancy in the paired volume contrast is
+$2.33\times10^{-11}$. The learned model agrees in sign on all 89 paired
+contrasts where the teacher response reaches one percentage point.
+
 | Mean contrast at $z=7.5$ | Stock ES | Global-budget ES | Finite PC |
 | --- | ---: | ---: | ---: |
 | Original, volume | −0.135714 | +0.183330 | +0.203699 |
@@ -68,7 +78,15 @@ the 48 sampled redshifts from 20 to 3.
 
 At matched $z=8.5$ the native global-budget volume contrast is −0.00197 and
 finite transport gives +0.00418. At matched $z=6.4$ the closed model saturates
-on every seed while finite transport gives +0.02668 in volume. These are
+on every seed while finite transport gives +0.02668 in volume. At $z=7.5$ the independently generated
+$128^3$ control comprises all 12 coevals (three seeds, two slopes, two arms).
+Replaying finite transport recovers the archived Gadi volume and mass
+fractions to $3.35\times10^{-8}$ and $3.10\times10^{-8}$, respectively.
+Both closed models recover the sign of the volume contrast on all six
+paired comparisons. Each passes the closed mass check on 12/12 coevals and
+the joint finite core/endpoint/power criteria on 0/12. Their mean field MAEs
+relative to finite transport are 0.1183 (global-budget ES) and 0.1050
+(periodic sharing). These are
 testable differences between the assumptions. The uncorrected ES ordering
 also changes with grid resolution. In the original $z=7.5$ arm it is positive
 at $32^3$ and negative at $128^3$.
@@ -81,6 +99,14 @@ and raw/normalized spectral checks on 416/576 and multiscale periodic on
 429/576. Both prematurely saturate 61 coevals when judged against finite
 transport. Use the finite transport boundary when reproducing the finite
 teacher's morphology.
+
+For the final $128^3$ finite learned readout, seed 107137 has four independent,
+cell-by-cell comparisons at $z=7.5$. All four satisfy the core and both power
+criteria, with zero false and missed strongly neutral cells and maximum
+field MAE $3.86\times10^{-9}$. The volume contrast is +0.21169057 in the
+original arm and −0.01489254 in the matched arm. The teacher gives the same
+values to eight decimal places. The twelve-case report for the alternative
+floating-point readout separately labels which comparisons have paired grids.
 
 The threshold experiment holds density, seed and slope fixed while varying
 only the yield. It follows the same stock cell throughout nested input
@@ -139,7 +165,11 @@ saturation we compare the endpoint and any remaining strong neutral cells.
 * [Direct finite-transport and learned perturbations](observed_finite_thresholds.json)
 * [Paired floating-point readouts at the $z=6.1$ endpoint](observed_roundoff.json)
 * [Seed 105242 endpoint reproduction](observed_endpoint.json)
-* [Coarse and science-resolution coeval scores](verification/summary.json)
+* [Full-redshift finite learned results](verification/finite_history.json)
+* [Science-resolution finite learned readout](finite_controls_N128_canonical.json)
+* [Alternative neutral-fraction arithmetic on 12 science-resolution inputs](finite_controls_N128_remaining.json)
+* [Per-coeval finite learned scores](verification/finite_history_cases.csv.gz)
+* [Closed-model comparison across resolutions](verification/summary.json)
 
 The default PBS path checks full coeval regeneration first. If the regenerated
 initial density, escaped source, absorber capacity or stock neutral fraction has

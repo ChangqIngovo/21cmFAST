@@ -1,0 +1,49 @@
+{
+  "both_power_pass": 409,
+  "coevals": 576,
+  "core_fn": 0,
+  "core_fp": 0,
+  "failed": [],
+  "false_saturations": 0,
+  "finite_joint_pass": 576,
+  "max_MAE": 1.9195452666036174e-09,
+  "max_ledger": 1.2751474880978164e-14,
+  "mean_MAE": 1.4451970193943167e-10,
+  "missed_saturations": 0,
+  "provenance": [
+    {
+      "IC_sha256": "6364e243585032cc931f78065d8aa50ffb13e82273b57a44dda2d3b20c4180ff",
+      "box_cMpc": 256,
+      "grid": 32,
+      "library_sha256": "a74a530ae42fde30293319d871249266a5b58d124883e2d7a930e0dcc74dd67c",
+      "model_sha256": "bfdabecce25ccf41646ab6406e587fcd11c687390af6d16c203992f35627d648",
+      "seed": 107031
+    },
+    {
+      "IC_sha256": "8d7fab5fc06b7d86352c9ee0fafa1bff8df890b30f44f39442914b5d0478422d",
+      "box_cMpc": 256,
+      "grid": 32,
+      "library_sha256": "a74a530ae42fde30293319d871249266a5b58d124883e2d7a930e0dcc74dd67c",
+      "model_sha256": "bfdabecce25ccf41646ab6406e587fcd11c687390af6d16c203992f35627d648",
+      "seed": 107097
+    },
+    {
+      "IC_sha256": "b09bce2ebf382b0549dacf0241f6f081aba63beb9ee6adf9acbdfb04959e8576",
+      "box_cMpc": 256,
+      "grid": 32,
+      "library_sha256": "a74a530ae42fde30293319d871249266a5b58d124883e2d7a930e0dcc74dd67c",
+      "model_sha256": "bfdabecce25ccf41646ab6406e587fcd11c687390af6d16c203992f35627d648",
+      "seed": 107137
+    }
+  ],
+  "signal_epochs": 409,
+  "slope_response": {
+    "effect_floor": 0.01,
+    "max_abs_delta_volume_error": 2.3216760111632873e-11,
+    "opposite_sign_on_resolved_teacher": 0,
+    "paired_contrasts": 288,
+    "resolved_teacher_contrasts": 89
+  },
+  "returned_xHI": "1 - absorbed/capacity in each grid cell, no box-wide projection",
+  "denominator": "409 coevals have a defined finite reference signal; 167 exactly saturated coevals use endpoint and core checks."
+}
