@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+#PBS -P qp00
+#PBS -q normal
+#PBS -l ncpus=32,mem=128GB,jobfs=8GB,walltime=24:00:00
+#PBS -l storage=gdata/qp00+scratch/qp00
+#PBS -j oe
+set -euo pipefail
+
+work=${PA_WORK:?}
+parent=${PA_PARENT:?}
+threads=${PBS_NCPUS:?}
+repo=$(git -C "${PBS_O_WORKDIR:?}" rev-parse --show-toplevel)
+commit=$(basename "$work")
+if ! type module >/dev/null 2>&1; then source /etc/profile.d/modules.sh; fi
+PC_MODULES=()
+source "$parent/runtime.env"
+module --force purge
+module load "${PC_MODULES[@]}"
+pc_python=$(<"$parent/python_path.txt")
+export CXX
+CXX=$(<"$parent/compiler_path.txt")
+src=$(mktemp -d "${PBS_JOBFS:?}/pc-accounting.XXXXXXXX")
+git -C "$repo" archive "$commit" research tools/validate_lagrangian_slope.py | tar -x -C "$src"
+cd "$src"
+unset PYTHONHOME GOMP_CPU_AFFINITY OMP_PLACES
+export PYTHONPATH="$src:$(<"$parent/native_source_path.txt")"
+export OMP_NUM_THREADS="$threads" OMP_THREAD_LIMIT="$threads" OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+export PYTHONUNBUFFERED=1
+experiment=research.pc_transfer_emulator.photon_accounting
+echo "commit=$commit task=${PA_TASK:?} threads=$threads work=$work"
+if [[ "$PA_TASK" == report ]]; then
+    "$pc_python" -m "$experiment.submit" finish --work "$work"
+else
+    bash "$src/research/pc_transfer_emulator/photon_accounting/build_native.sh" "$repo" "$commit" "$work/build" "$pc_python"
+    export PYTHONPATH="$src:$work/build/native_build/source/src"
+    "$pc_python" -m "$experiment.campaign" --work "$work" --prior "${PA_PRIOR:?}" --matched "${PA_MATCHED:?}" \
+        --seed "$PA_SEED" --shard "$PA_SHARD" --shards 4 --threads "$threads"
+    if [[ "${PA_SEED:?}" == 107031 && "${PA_SHARD:?}" == 0 ]]; then
+        "$pc_python" -m "$experiment.threshold_scan" --work "$work" --seed "$PA_SEED"
+        endpoint="/g/data/qp00/${USER:?}/21cmfast_runs/pc_relu_L256_64seeds_v1/native/seed105242/z6.npz"
+        "$pc_python" -m "$experiment.campaign" --replay-endpoint "$endpoint" --work "$work" \
+            --prior "$PA_PRIOR" --threads "$threads"
+    fi
+    "$pc_python" -m "$experiment.submit" finish --work "$work" --seed "$PA_SEED" --shard "$PA_SHARD"
+fi

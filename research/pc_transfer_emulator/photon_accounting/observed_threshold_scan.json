@@ -1,0 +1,755 @@
+{
+  "box_cMpc": 256.0,
+  "dimension": 32,
+  "hires": 96,
+  "z": 7.5,
+  "native_library_sha256": "a74a530ae42fde30293319d871249266a5b58d124883e2d7a930e0dcc74dd67c",
+  "native_template_sha256": "7c93405fa21ba7a8f4f5555a6c34c5eb07f44744f26ce8300d5cc9546cfe7740",
+  "threads": 1,
+  "results": [
+    {
+      "seed": 107031,
+      "slope": "falling",
+      "matched_pop2_ion": 2870.6948823163957,
+      "original_mean_photons_per_H": 0.8609363389163778,
+      "fid_flat_photons_per_H": 0.4942971084254919,
+      "matched_pivot_rel_error": 5.652175394388337e-10,
+      "evaluations": 28,
+      "max_shape_relative_L1": 6.28360527973592e-08,
+      "max_abs_global_accounting_residual_per_emitted": 1.2952445975984451e-14,
+      "max_abs_global_ionized_mass_error_per_H": 7.059851894197777e-07,
+      "initial_density_sha256": "6364e243585032cc931f78065d8aa50ffb13e82273b57a44dda2d3b20c4180ff",
+      "evolved_capacity_sha256": "af02d4197082a63a15bd8b3416ed04555f6b3b48d1c53a2bd33bdc1a20dd0c93",
+      "status": "bracketed",
+      "selected_cell": [
+        10,
+        12,
+        19
+      ],
+      "stock_xHI_level": 0.3915371894836426,
+      "bisections": 16,
+      "coarse_photons_per_H": 0.024714854958932886,
+      "finest_photons_per_H": 3.769549151710905e-07,
+      "yield_factor_left": 1.128044891357422,
+      "yield_factor_right": 1.128045654296875,
+      "refinements": [
+        {
+          "bisections": 10,
+          "delta_photons_per_H": 2.413642204068811e-05,
+          "methods": {
+            "stock_ES": {
+              "delta_ions_over_delta_source": 1.7564918356030574,
+              "delta_ionized_selected_cell": 0.7775471806526184,
+              "max_abs_cell_delta": 0.7775471806526184
+            },
+            "global_budget_ES": {
+              "delta_ions_over_delta_source": 1.0103684350637865,
+              "delta_ionized_selected_cell": 0.0,
+              "max_abs_cell_delta": 0.0843716487288475
+            },
+            "periodic": {
+              "delta_ions_over_delta_source": 0.9999999999964261,
+              "delta_ionized_selected_cell": 5.499915254675303e-05,
+              "max_abs_cell_delta": 7.6667017182383e-05
+            }
+          }
+        },
+        {
+          "bisections": 13,
+          "delta_photons_per_H": 3.017432561480682e-06,
+          "methods": {
+            "stock_ES": {
+              "delta_ions_over_delta_source": 8.741672715912784,
+              "delta_ionized_selected_cell": 0.7775446772575378,
+              "max_abs_cell_delta": 0.7775446772575378
+            },
+            "global_budget_ES": {
+              "delta_ions_over_delta_source": 1.0412503809865863,
+              "delta_ionized_selected_cell": 0.0,
+              "max_abs_cell_delta": 7.677823305130005e-06
+            },
+            "periodic": {
+              "delta_ions_over_delta_source": 0.9999999999887392,
+              "delta_ionized_selected_cell": 6.875026497210612e-06,
+              "max_abs_cell_delta": 9.641533921841972e-06
+            }
+          }
+        },
+        {
+          "bisections": 16,
+          "delta_photons_per_H": 3.769549151710905e-07,
+          "methods": {
+            "stock_ES": {
+              "delta_ions_over_delta_source": 64.68240903246495,
+              "delta_ionized_selected_cell": 0.7775436043739319,
+              "max_abs_cell_delta": 0.7775436043739319
+            },
+            "global_budget_ES": {
+              "delta_ions_over_delta_source": 1.0022861484418382,
+              "delta_ionized_selected_cell": 0.0,
+              "max_abs_cell_delta": 1.2516975402832031e-06
+            },
+            "periodic": {
+              "delta_ions_over_delta_source": 1.0000000002094078,
+              "delta_ionized_selected_cell": 8.565990869402462e-07,
+              "max_abs_cell_delta": 1.2300386113134332e-06
+            }
+          }
+        }
+      ],
+      "stock_ES": {
+        "coarse_delta_selected_cell": 0.7830743789672852,
+        "finest_delta_selected_cell": 0.7775436043739319,
+        "selected_cell_jump_fraction_retained": 0.9929371018361662,
+        "finest_ionized_mass_per_H": 2.4382352009894603e-05,
+        "finest_count_slope": 64.68240903246495,
+        "finest_max_abs_cell_change": 0.7775436043739319,
+        "finest_mean_abs_cell_change": 2.41099352566998e-05,
+        "saturation_left_count_slope": 0.5099873450823109,
+        "saturation_right_count_slope": 0.43952204735264805
+      },
+      "global_budget_ES": {
+        "coarse_delta_selected_cell": 0.0,
+        "finest_delta_selected_cell": 0.0,
+        "selected_cell_jump_fraction_retained": null,
+        "finest_ionized_mass_per_H": 3.7781669006305206e-07,
+        "finest_count_slope": 1.0022861484418382,
+        "finest_max_abs_cell_change": 1.2516975402832031e-06,
+        "finest_mean_abs_cell_change": 3.827149557267262e-07,
+        "saturation_left_count_slope": 1.0007059679812211,
+        "saturation_right_count_slope": 0.0
+      },
+      "periodic": {
+        "coarse_delta_selected_cell": 0.05524554398750742,
+        "finest_delta_selected_cell": 8.565990869402462e-07,
+        "selected_cell_jump_fraction_retained": 1.5505306403244893e-05,
+        "finest_ionized_mass_per_H": 3.769549152500278e-07,
+        "finest_count_slope": 1.0000000002094078,
+        "finest_max_abs_cell_change": 1.2300386113134332e-06,
+        "finest_mean_abs_cell_change": 3.6819706757214304e-07,
+        "saturation_left_count_slope": 0.9999999836859492,
+        "saturation_right_count_slope": 0.0
+      }
+    },
+    {
+      "seed": 107031,
+      "slope": "rising",
+      "matched_pop2_ion": 3428.562106517036,
+      "original_mean_photons_per_H": 0.7208519097348832,
+      "fid_flat_photons_per_H": 0.4942971084254919,
+      "matched_pivot_rel_error": 2.230395645952399e-09,
+      "evaluations": 28,
+      "max_shape_relative_L1": 7.495000876426983e-08,
+      "max_abs_global_accounting_residual_per_emitted": 7.735686972878827e-15,
+      "max_abs_global_ionized_mass_error_per_H": 5.716055877513782e-07,
+      "initial_density_sha256": "6364e243585032cc931f78065d8aa50ffb13e82273b57a44dda2d3b20c4180ff",
+      "evolved_capacity_sha256": "af02d4197082a63a15bd8b3416ed04555f6b3b48d1c53a2bd33bdc1a20dd0c93",
+      "status": "bracketed",
+      "selected_cell": [
+        21,
+        12,
+        17
+      ],
+      "stock_xHI_level": 0.49676668643951416,
+      "bisections": 16,
+      "coarse_photons_per_H": 0.024714855517952494,
+      "finest_photons_per_H": 3.792142706515733e-07,
+      "yield_factor_left": 1.1597763061523438,
+      "yield_factor_right": 1.1597770690917968,
+      "refinements": [
+        {
+          "bisections": 10,
+          "delta_photons_per_H": 2.4133616412846948e-05,
+          "methods": {
+            "stock_ES": {
+              "delta_ions_over_delta_source": 2.0345408099883997,
+              "delta_ionized_selected_cell": 0.9934791326522827,
+              "max_abs_cell_delta": 0.9934791326522827
+            },
+            "global_budget_ES": {
+              "delta_ions_over_delta_source": 1.0030643651675932,
+              "delta_ionized_selected_cell": 0.0,
+              "max_abs_cell_delta": 0.4404945373535156
+            },
+            "periodic": {
+              "delta_ions_over_delta_source": 1.0000000000001303,
+              "delta_ionized_selected_cell": 1.714769148275508e-05,
+              "max_abs_cell_delta": 9.82823455643253e-05
+            }
+          }
+        },
+        {
+          "bisections": 13,
+          "delta_photons_per_H": 3.017696471263598e-06,
+          "methods": {
+            "stock_ES": {
+              "delta_ions_over_delta_source": 7.308502108329532,
+              "delta_ionized_selected_cell": 0.9934782981872559,
+              "max_abs_cell_delta": 0.9934782981872559
+            },
+            "global_budget_ES": {
+              "delta_ions_over_delta_source": 0.8792359482184722,
+              "delta_ionized_selected_cell": 0.0,
+              "max_abs_cell_delta": 0.07947497814893723
+            },
+            "periodic": {
+              "delta_ions_over_delta_source": 0.999999999996607,
+              "delta_ionized_selected_cell": 2.137860267037439e-06,
+              "max_abs_cell_delta": 1.2292610162861761e-05
+            }
+          }
+        },
+        {
+          "bisections": 16,
+          "delta_photons_per_H": 3.792142706515733e-07,
+          "methods": {
+            "stock_ES": {
+              "delta_ions_over_delta_source": 56.3203561197642,
+              "delta_ionized_selected_cell": 0.9934786558151245,
+              "max_abs_cell_delta": 0.9934786558151245
+            },
+            "global_budget_ES": {
+              "delta_ions_over_delta_source": 1.9461383364430795,
+              "delta_ionized_selected_cell": 0.0,
+              "max_abs_cell_delta": 0.019868776202201843
+            },
+            "periodic": {
+              "delta_ions_over_delta_source": 0.9999999998936909,
+              "delta_ionized_selected_cell": 2.6214599979645925e-07,
+              "max_abs_cell_delta": 1.5552202627996253e-06
+            }
+          }
+        }
+      ],
+      "stock_ES": {
+        "coarse_delta_selected_cell": 0.9935333728790283,
+        "finest_delta_selected_cell": 0.9934786558151245,
+        "selected_cell_jump_fraction_retained": 0.999944926798236,
+        "finest_ionized_mass_per_H": 2.1357482768793253e-05,
+        "finest_count_slope": 56.3203561197642,
+        "finest_max_abs_cell_change": 0.9934786558151245,
+        "finest_mean_abs_cell_change": 3.0501725319709294e-05,
+        "saturation_left_count_slope": 0.29157415572973433,
+        "saturation_right_count_slope": 0.5961188445994273
+      },
+      "global_budget_ES": {
+        "coarse_delta_selected_cell": 0.0,
+        "finest_delta_selected_cell": 0.0,
+        "selected_cell_jump_fraction_retained": null,
+        "finest_ionized_mass_per_H": 7.380034298413286e-07,
+        "finest_count_slope": 1.9461383364430795,
+        "finest_max_abs_cell_change": 0.019868776202201843,
+        "finest_mean_abs_cell_change": 7.865942102114332e-07,
+        "saturation_left_count_slope": 0.9994494808088198,
+        "saturation_right_count_slope": 0.0005747873989461625
+      },
+      "periodic": {
+        "coarse_delta_selected_cell": 0.018004218159633045,
+        "finest_delta_selected_cell": 2.6214599979645925e-07,
+        "selected_cell_jump_fraction_retained": 1.4560254573242863e-05,
+        "finest_ionized_mass_per_H": 3.792142706112594e-07,
+        "finest_count_slope": 0.9999999998936909,
+        "finest_max_abs_cell_change": 1.5552202627996253e-06,
+        "finest_mean_abs_cell_change": 3.8598114639116314e-07,
+        "saturation_left_count_slope": 0.9999999999999881,
+        "saturation_right_count_slope": 3.179718810579899e-06
+      }
+    },
+    {
+      "seed": 107097,
+      "slope": "falling",
+      "matched_pop2_ion": 2881.7631197586356,
+      "original_mean_photons_per_H": 0.8631102828909288,
+      "fid_flat_photons_per_H": 0.49745587630390437,
+      "matched_pivot_rel_error": 1.8321772987661689e-09,
+      "evaluations": 28,
+      "max_shape_relative_L1": 6.161641163235432e-08,
+      "max_abs_global_accounting_residual_per_emitted": 5.669240836453142e-15,
+      "max_abs_global_ionized_mass_error_per_H": 8.390725053653014e-07,
+      "initial_density_sha256": "8d7fab5fc06b7d86352c9ee0fafa1bff8df890b30f44f39442914b5d0478422d",
+      "evolved_capacity_sha256": "daf28fc6a81eb4cfbd6d7476e7e2d5aa660669f2486e4d7837314bdc19cef27e",
+      "status": "bracketed",
+      "selected_cell": [
+        23,
+        8,
+        0
+      ],
+      "stock_xHI_level": 0.39878442883491516,
+      "bisections": 16,
+      "coarse_photons_per_H": 0.02487279455604685,
+      "finest_photons_per_H": 3.8006049851713186e-07,
+      "yield_factor_left": 1.1935035705566408,
+      "yield_factor_right": 1.1935043334960938,
+      "refinements": [
+        {
+          "bisections": 10,
+          "delta_photons_per_H": 2.429103835277502e-05,
+          "methods": {
+            "stock_ES": {
+              "delta_ions_over_delta_source": 1.6503507364219097,
+              "delta_ionized_selected_cell": 0.7899192571640015,
+              "max_abs_cell_delta": 0.7899192571640015
+            },
+            "global_budget_ES": {
+              "delta_ions_over_delta_source": 1.0045299912541383,
+              "delta_ionized_selected_cell": 0.0,
+              "max_abs_cell_delta": 5.9567493735812604e-05
+            },
+            "periodic": {
+              "delta_ions_over_delta_source": 0.9999999999966149,
+              "delta_ionized_selected_cell": 3.6439598435356046e-05,
+              "max_abs_cell_delta": 8.286795873607006e-05
+            }
+          }
+        },
+        {
+          "bisections": 13,
+          "delta_photons_per_H": 3.037510452386094e-06,
+          "methods": {
+            "stock_ES": {
+              "delta_ions_over_delta_source": 8.272729720873633,
+              "delta_ionized_selected_cell": 0.7899117469787598,
+              "max_abs_cell_delta": 0.7899117469787598
+            },
+            "global_budget_ES": {
+              "delta_ions_over_delta_source": 1.0688000330576006,
+              "delta_ionized_selected_cell": 0.0,
+              "max_abs_cell_delta": 8.273404091596603e-06
+            },
+            "periodic": {
+              "delta_ions_over_delta_source": 0.9999999999878677,
+              "delta_ionized_selected_cell": 4.518656198215787e-06,
+              "max_abs_cell_delta": 1.0449520821208258e-05
+            }
+          }
+        },
+        {
+          "bisections": 16,
+          "delta_photons_per_H": 3.8006049851713186e-07,
+          "methods": {
+            "stock_ES": {
+              "delta_ions_over_delta_source": 61.26703287596939,
+              "delta_ionized_selected_cell": 0.7899112105369568,
+              "max_abs_cell_delta": 0.7899112105369568
+            },
+            "global_budget_ES": {
+              "delta_ions_over_delta_source": 0.7813559178980116,
+              "delta_ionized_selected_cell": 0.0,
+              "max_abs_cell_delta": 1.30385160446167e-06
+            },
+            "periodic": {
+              "delta_ions_over_delta_source": 1.0000000001134874,
+              "delta_ionized_selected_cell": 5.534280479446707e-07,
+              "max_abs_cell_delta": 1.3414691046736982e-06
+            }
+          }
+        }
+      ],
+      "stock_ES": {
+        "coarse_delta_selected_cell": 0.7975688576698303,
+        "finest_delta_selected_cell": 0.7899112105369568,
+        "selected_cell_jump_fraction_retained": 0.9903987636186723,
+        "finest_ionized_mass_per_H": 2.3285179057506433e-05,
+        "finest_count_slope": 61.26703287596939,
+        "finest_max_abs_cell_change": 0.7899112105369568,
+        "finest_mean_abs_cell_change": 2.4413992455230016e-05,
+        "saturation_left_count_slope": 0.4210122507624528,
+        "saturation_right_count_slope": 0.5602719864150787
+      },
+      "global_budget_ES": {
+        "coarse_delta_selected_cell": 0.791203498840332,
+        "finest_delta_selected_cell": 0.0,
+        "selected_cell_jump_fraction_retained": 0.0,
+        "finest_ionized_mass_per_H": 2.9696251967562944e-07,
+        "finest_count_slope": 0.7813559178980116,
+        "finest_max_abs_cell_change": 1.30385160446167e-06,
+        "finest_mean_abs_cell_change": 3.0558518659962175e-07,
+        "saturation_left_count_slope": 0.9992522244274235,
+        "saturation_right_count_slope": 0.0008409132539357976
+      },
+      "periodic": {
+        "coarse_delta_selected_cell": 0.03630590375858156,
+        "finest_delta_selected_cell": 5.534280479446707e-07,
+        "selected_cell_jump_fraction_retained": 1.524347256646539e-05,
+        "finest_ionized_mass_per_H": 3.8006049856026394e-07,
+        "finest_count_slope": 1.0000000001134874,
+        "finest_max_abs_cell_change": 1.3414691046736982e-06,
+        "finest_mean_abs_cell_change": 3.745226663182104e-07,
+        "saturation_left_count_slope": 0.9999999999999946,
+        "saturation_right_count_slope": 1.842844828097648e-06
+      }
+    },
+    {
+      "seed": 107097,
+      "slope": "rising",
+      "matched_pop2_ion": 3410.7745758290807,
+      "original_mean_photons_per_H": 0.7292417971993712,
+      "fid_flat_photons_per_H": 0.49745587630390437,
+      "matched_pivot_rel_error": 1.2121077475057973e-09,
+      "evaluations": 28,
+      "max_shape_relative_L1": 7.55013441049917e-08,
+      "max_abs_global_accounting_residual_per_emitted": 7.69828472571828e-15,
+      "max_abs_global_ionized_mass_error_per_H": 4.67143672966408e-07,
+      "initial_density_sha256": "8d7fab5fc06b7d86352c9ee0fafa1bff8df890b30f44f39442914b5d0478422d",
+      "evolved_capacity_sha256": "daf28fc6a81eb4cfbd6d7476e7e2d5aa660669f2486e4d7837314bdc19cef27e",
+      "status": "bracketed",
+      "selected_cell": [
+        8,
+        30,
+        7
+      ],
+      "stock_xHI_level": 0.4978565573692322,
+      "bisections": 16,
+      "coarse_photons_per_H": 0.024872796290854704,
+      "finest_photons_per_H": 3.8188239759318066e-07,
+      "yield_factor_left": 1.050624084472656,
+      "yield_factor_right": 1.0506248474121092,
+      "refinements": [
+        {
+          "bisections": 10,
+          "delta_photons_per_H": 2.429126882785848e-05,
+          "methods": {
+            "stock_ES": {
+              "delta_ions_over_delta_source": 1.1768519515922757,
+              "delta_ionized_selected_cell": 0.9957100749015808,
+              "max_abs_cell_delta": 0.9957100749015808
+            },
+            "global_budget_ES": {
+              "delta_ions_over_delta_source": 0.9994898145499059,
+              "delta_ionized_selected_cell": 0.0,
+              "max_abs_cell_delta": 0.3468087911605835
+            },
+            "periodic": {
+              "delta_ions_over_delta_source": 1.0000000000013503,
+              "delta_ionized_selected_cell": 9.687148038506344e-06,
+              "max_abs_cell_delta": 0.00011185848735958438
+            }
+          }
+        },
+        {
+          "bisections": 13,
+          "delta_photons_per_H": 3.0364081695655187e-06,
+          "methods": {
+            "stock_ES": {
+              "delta_ions_over_delta_source": 7.171997207518634,
+              "delta_ionized_selected_cell": 0.9957103133201599,
+              "max_abs_cell_delta": 0.9957103133201599
+            },
+            "global_budget_ES": {
+              "delta_ions_over_delta_source": 1.059206305799073,
+              "delta_ionized_selected_cell": 0.0,
+              "max_abs_cell_delta": 0.09753227233886719
+            },
+            "periodic": {
+              "delta_ions_over_delta_source": 1.0000000000191096,
+              "delta_ionized_selected_cell": 1.2085257663496662e-06,
+              "max_abs_cell_delta": 1.4003167912190508e-05
+            }
+          }
+        },
+        {
+          "bisections": 16,
+          "delta_photons_per_H": 3.8188239759318066e-07,
+          "methods": {
+            "stock_ES": {
+              "delta_ions_over_delta_source": 54.730385575588976,
+              "delta_ionized_selected_cell": 0.9957104921340942,
+              "max_abs_cell_delta": 0.9957104921340942
+            },
+            "global_budget_ES": {
+              "delta_ions_over_delta_source": 1.1973785015315281,
+              "delta_ionized_selected_cell": 0.0,
+              "max_abs_cell_delta": 0.010836884379386902
+            },
+            "periodic": {
+              "delta_ions_over_delta_source": 1.0000000001168774,
+              "delta_ionized_selected_cell": 1.5137666631304114e-07,
+              "max_abs_cell_delta": 1.7833046473550787e-06
+            }
+          }
+        }
+      ],
+      "stock_ES": {
+        "coarse_delta_selected_cell": 0.9957131147384644,
+        "finest_delta_selected_cell": 0.9957104921340942,
+        "selected_cell_jump_fraction_retained": 0.9999973661044218,
+        "finest_ionized_mass_per_H": 2.0900570864805148e-05,
+        "finest_count_slope": 54.730385575588976,
+        "finest_max_abs_cell_change": 0.9957104921340942,
+        "finest_mean_abs_cell_change": 3.057815436946498e-05,
+        "saturation_left_count_slope": 0.5328770031001133,
+        "saturation_right_count_slope": 0.42946038530853053
+      },
+      "global_budget_ES": {
+        "coarse_delta_selected_cell": 0.0,
+        "finest_delta_selected_cell": 0.0,
+        "selected_cell_jump_fraction_retained": null,
+        "finest_ionized_mass_per_H": 4.5725777299138994e-07,
+        "finest_count_slope": 1.1973785015315281,
+        "finest_max_abs_cell_change": 0.010836884379386902,
+        "finest_mean_abs_cell_change": 5.231780262349162e-07,
+        "saturation_left_count_slope": 1.0000763024379888,
+        "saturation_right_count_slope": 0.00039086475984480295
+      },
+      "periodic": {
+        "coarse_delta_selected_cell": 0.010637212658434092,
+        "finest_delta_selected_cell": 1.5137666631304114e-07,
+        "selected_cell_jump_fraction_retained": 1.4230858324809063e-05,
+        "finest_ionized_mass_per_H": 3.818823976378141e-07,
+        "finest_count_slope": 1.0000000001168774,
+        "finest_max_abs_cell_change": 1.7833046473550787e-06,
+        "finest_mean_abs_cell_change": 3.833681545136388e-07,
+        "saturation_left_count_slope": 0.9999999999999927,
+        "saturation_right_count_slope": 2.2502964829845697e-08
+      }
+    },
+    {
+      "seed": 107137,
+      "slope": "falling",
+      "matched_pop2_ion": 2868.096070639348,
+      "original_mean_photons_per_H": 0.8622344068322824,
+      "fid_flat_photons_per_H": 0.4945942228411436,
+      "matched_pivot_rel_error": 4.047123969286304e-09,
+      "evaluations": 28,
+      "max_shape_relative_L1": 6.237524454510452e-08,
+      "max_abs_global_accounting_residual_per_emitted": 8.38364844559157e-15,
+      "max_abs_global_ionized_mass_error_per_H": 8.003565479253183e-07,
+      "initial_density_sha256": "b09bce2ebf382b0549dacf0241f6f081aba63beb9ee6adf9acbdfb04959e8576",
+      "evolved_capacity_sha256": "e717003e3e9218fc556e96f7e5918321b06c73d266625d1fd1acd2dad478f955",
+      "status": "bracketed",
+      "selected_cell": [
+        11,
+        26,
+        25
+      ],
+      "stock_xHI_level": 0.3852160573005676,
+      "bisections": 16,
+      "coarse_photons_per_H": 0.02472971283668457,
+      "finest_photons_per_H": 3.7658321616618196e-07,
+      "yield_factor_left": 1.1872726440429688,
+      "yield_factor_right": 1.187273406982422,
+      "refinements": [
+        {
+          "bisections": 10,
+          "delta_photons_per_H": 2.4150420533164407e-05,
+          "methods": {
+            "stock_ES": {
+              "delta_ions_over_delta_source": 2.0406558116473765,
+              "delta_ionized_selected_cell": 0.7629952430725098,
+              "max_abs_cell_delta": 0.7629952430725098
+            },
+            "global_budget_ES": {
+              "delta_ions_over_delta_source": 0.995245886561317,
+              "delta_ionized_selected_cell": 0.0,
+              "max_abs_cell_delta": 5.7865167036652565e-05
+            },
+            "periodic": {
+              "delta_ions_over_delta_source": 1.0000000000002451,
+              "delta_ionized_selected_cell": 4.2983074087232787e-05,
+              "max_abs_cell_delta": 9.334610876514035e-05
+            }
+          }
+        },
+        {
+          "bisections": 13,
+          "delta_photons_per_H": 3.020726808800056e-06,
+          "methods": {
+            "stock_ES": {
+              "delta_ions_over_delta_source": 7.788029877302408,
+              "delta_ionized_selected_cell": 0.7629925608634949,
+              "max_abs_cell_delta": 0.7629925608634949
+            },
+            "global_budget_ES": {
+              "delta_ions_over_delta_source": 0.9499338720132677,
+              "delta_ionized_selected_cell": 0.0,
+              "max_abs_cell_delta": 7.227063179016113e-06
+            },
+            "periodic": {
+              "delta_ions_over_delta_source": 0.9999999999807065,
+              "delta_ionized_selected_cell": 5.415130899466547e-06,
+              "max_abs_cell_delta": 1.1665304459729242e-05
+            }
+          }
+        },
+        {
+          "bisections": 16,
+          "delta_photons_per_H": 3.7658321616618196e-07,
+          "methods": {
+            "stock_ES": {
+              "delta_ions_over_delta_source": 57.633348929342404,
+              "delta_ionized_selected_cell": 0.7629917860031128,
+              "max_abs_cell_delta": 0.7629917860031128
+            },
+            "global_budget_ES": {
+              "delta_ions_over_delta_source": 1.819492005843859,
+              "delta_ionized_selected_cell": 0.0,
+              "max_abs_cell_delta": 2.0759180188179016e-06
+            },
+            "periodic": {
+              "delta_ions_over_delta_source": 1.0000000001831981,
+              "delta_ionized_selected_cell": 6.375224383958766e-07,
+              "max_abs_cell_delta": 1.4712770269233871e-06
+            }
+          }
+        }
+      ],
+      "stock_ES": {
+        "coarse_delta_selected_cell": 0.7704321146011353,
+        "finest_delta_selected_cell": 0.7629917860031128,
+        "selected_cell_jump_fraction_retained": 0.9903426551710213,
+        "finest_ionized_mass_per_H": 2.170375189823954e-05,
+        "finest_count_slope": 57.633348929342404,
+        "finest_max_abs_cell_change": 0.7629917860031128,
+        "finest_mean_abs_cell_change": 2.359861355749615e-05,
+        "saturation_left_count_slope": 0.5867885144110377,
+        "saturation_right_count_slope": 0.50112526549115
+      },
+      "global_budget_ES": {
+        "coarse_delta_selected_cell": 0.0,
+        "finest_delta_selected_cell": 0.0,
+        "selected_cell_jump_fraction_retained": null,
+        "finest_ionized_mass_per_H": 6.85190151349338e-07,
+        "finest_count_slope": 1.819492005843859,
+        "finest_max_abs_cell_change": 2.0759180188179016e-06,
+        "finest_mean_abs_cell_change": 6.886188510524249e-07,
+        "saturation_left_count_slope": 1.0007967703374712,
+        "saturation_right_count_slope": 0.0
+      },
+      "periodic": {
+        "coarse_delta_selected_cell": 0.04377698836812083,
+        "finest_delta_selected_cell": 6.375224383958766e-07,
+        "selected_cell_jump_fraction_retained": 1.456295789548035e-05,
+        "finest_ionized_mass_per_H": 3.7658321623517125e-07,
+        "finest_count_slope": 1.0000000001831981,
+        "finest_max_abs_cell_change": 1.4712770269233871e-06,
+        "finest_mean_abs_cell_change": 3.712137513928642e-07,
+        "saturation_left_count_slope": 0.9999964157506037,
+        "saturation_right_count_slope": 0.0
+      }
+    },
+    {
+      "seed": 107137,
+      "slope": "rising",
+      "matched_pop2_ion": 3455.664002861165,
+      "original_mean_photons_per_H": 0.7156283458571746,
+      "fid_flat_photons_per_H": 0.4945942228411436,
+      "matched_pivot_rel_error": 4.835727374086218e-10,
+      "evaluations": 28,
+      "max_shape_relative_L1": 7.440047581649117e-08,
+      "max_abs_global_accounting_residual_per_emitted": 7.415889179208194e-15,
+      "max_abs_global_ionized_mass_error_per_H": 6.952956881356442e-07,
+      "initial_density_sha256": "b09bce2ebf382b0549dacf0241f6f081aba63beb9ee6adf9acbdfb04959e8576",
+      "evolved_capacity_sha256": "e717003e3e9218fc556e96f7e5918321b06c73d266625d1fd1acd2dad478f955",
+      "status": "bracketed",
+      "selected_cell": [
+        5,
+        22,
+        28
+      ],
+      "stock_xHI_level": 0.4948590099811554,
+      "bisections": 16,
+      "coarse_photons_per_H": 0.024729711828094025,
+      "finest_photons_per_H": 3.775853053000766e-07,
+      "yield_factor_left": 0.9366065979003908,
+      "yield_factor_right": 0.9366073608398439,
+      "refinements": [
+        {
+          "bisections": 10,
+          "delta_photons_per_H": 2.4147566393128983e-05,
+          "methods": {
+            "stock_ES": {
+              "delta_ions_over_delta_source": 1.3319590721093009,
+              "delta_ionized_selected_cell": 0.9892996549606323,
+              "max_abs_cell_delta": 0.9892996549606323
+            },
+            "global_budget_ES": {
+              "delta_ions_over_delta_source": 1.0042503317982319,
+              "delta_ionized_selected_cell": 0.0,
+              "max_abs_cell_delta": 0.5829544067382812
+            },
+            "periodic": {
+              "delta_ions_over_delta_source": 1.0000000000006517,
+              "delta_ionized_selected_cell": 6.871498412674981e-05,
+              "max_abs_cell_delta": 0.00011344331815602016
+            }
+          }
+        },
+        {
+          "bisections": 13,
+          "delta_photons_per_H": 3.0211531166224326e-06,
+          "methods": {
+            "stock_ES": {
+              "delta_ions_over_delta_source": 7.906725700382368,
+              "delta_ionized_selected_cell": 0.9892999529838562,
+              "max_abs_cell_delta": 0.9892999529838562
+            },
+            "global_budget_ES": {
+              "delta_ions_over_delta_source": 0.9972531095416903,
+              "delta_ionized_selected_cell": 0.0,
+              "max_abs_cell_delta": 0.09108598530292511
+            },
+            "periodic": {
+              "delta_ions_over_delta_source": 1.0000000000111078,
+              "delta_ionized_selected_cell": 8.713051807940353e-06,
+              "max_abs_cell_delta": 1.4234943660207389e-05
+            }
+          }
+        },
+        {
+          "bisections": 16,
+          "delta_photons_per_H": 3.775853053000766e-07,
+          "methods": {
+            "stock_ES": {
+              "delta_ions_over_delta_source": 60.41692572416021,
+              "delta_ionized_selected_cell": 0.9893001914024353,
+              "max_abs_cell_delta": 0.9893001914024353
+            },
+            "global_budget_ES": {
+              "delta_ions_over_delta_source": 1.5325968036744713,
+              "delta_ionized_selected_cell": 0.0,
+              "max_abs_cell_delta": 0.01821717619895935
+            },
+            "periodic": {
+              "delta_ions_over_delta_source": 1.0000000000330669,
+              "delta_ionized_selected_cell": 1.158004027945747e-06,
+              "max_abs_cell_delta": 1.781678300082567e-06
+            }
+          }
+        }
+      ],
+      "stock_ES": {
+        "coarse_delta_selected_cell": 0.9897180199623108,
+        "finest_delta_selected_cell": 0.9893001914024353,
+        "selected_cell_jump_fraction_retained": 0.999577830703849,
+        "finest_ionized_mass_per_H": 2.2812543344849085e-05,
+        "finest_count_slope": 60.41692572416021,
+        "finest_max_abs_cell_change": 0.9893001914024353,
+        "finest_mean_abs_cell_change": 3.038947403233294e-05,
+        "saturation_left_count_slope": 0.6114279806785543,
+        "saturation_right_count_slope": 0.540081510393396
+      },
+      "global_budget_ES": {
+        "coarse_delta_selected_cell": 0.0,
+        "finest_delta_selected_cell": 0.0,
+        "selected_cell_jump_fraction_retained": null,
+        "finest_ionized_mass_per_H": 5.786860320173468e-07,
+        "finest_count_slope": 1.5325968036744713,
+        "finest_max_abs_cell_change": 0.01821717619895935,
+        "finest_mean_abs_cell_change": 7.055659310140072e-07,
+        "saturation_left_count_slope": 1.000693710347044,
+        "saturation_right_count_slope": 0.0
+      },
+      "periodic": {
+        "coarse_delta_selected_cell": 0.06986395685400942,
+        "finest_delta_selected_cell": 1.158004027945747e-06,
+        "selected_cell_jump_fraction_retained": 1.657512800721493e-05,
+        "finest_ionized_mass_per_H": 3.775853053125622e-07,
+        "finest_count_slope": 1.0000000000330669,
+        "finest_max_abs_cell_change": 1.781678300082567e-06,
+        "finest_mean_abs_cell_change": 3.7262733414341346e-07,
+        "saturation_left_count_slope": 0.9999984150394194,
+        "saturation_right_count_slope": 0.0
+      }
+    }
+  ]
+}

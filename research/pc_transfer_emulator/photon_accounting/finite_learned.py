@@ -34,3 +34,41 @@ def solve_frozen(source, capacity, *, redshift, box_len, threads, model_path, ex
     return y, dict(audit, absorbed=float(absorbed), emitted=float(photons), total_capacity=float(c.sum()),
                    neutral_atoms=float(neutral), relative_ledger=float(abs(residual)),
                    model_sha256=model_sha)
+
+
+def main():
+    import argparse
+    from tempfile import NamedTemporaryFile
+    from research.pc_transfer_emulator.gadi_campaign.protocol import MODEL_PATH, MODEL_SHA256 as RELEASE_SHA
+
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--native", type=Path, required=True, help="Archive containing s (photons) and c (hydrogen)")
+    cli.add_argument("--z", type=float, required=True)
+    cli.add_argument("--box", type=float, default=256., help="Box length in cMpc")
+    cli.add_argument("--threads", type=int, default=1, choices=range(1, 33), metavar="1..32")
+    cli.add_argument("--output", type=Path, required=True)
+    cli.add_argument("--model", type=Path)
+    cli.add_argument("--model-sha256", help="Defaults to the production hash for an explicit model path")
+    args = cli.parse_args()
+    if args.output.resolve() == args.native.resolve():
+        cli.error("Choose an output path separate from the native input")
+    model = args.model if args.model is not None else Path(__file__).resolve().parents[3] / MODEL_PATH
+    expected = args.model_sha256 or (MODEL_SHA256 if args.model is not None else RELEASE_SHA)
+    with np.load(args.native, allow_pickle=False) as inputs:
+        pred, audit = solve_frozen(inputs["s"], inputs["c"], redshift=args.z, box_len=args.box,
+                                   threads=args.threads, model_path=model, expected_sha256=expected)
+    audit.update(redshift=args.z, box_cMpc=args.box)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=args.output.parent, delete=False) as temp:
+        dest = Path(temp.name)
+        try:
+            np.savez(temp, xHI=pred, audit=json.dumps(audit, allow_nan=False))
+        except Exception:
+            dest.unlink(missing_ok=True)
+            raise
+    dest.replace(args.output)
+    print(json.dumps(audit, allow_nan=False))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,214 @@
+{
+  "both_power_pass": 12,
+  "checkpoint": "bfdabecce25ccf41646ab6406e587fcd11c687390af6d16c203992f35627d648",
+  "core_fn": 0,
+  "core_fp": 0,
+  "cubes": 12,
+  "fields": [
+    {
+      "MAE_vs_finite": 2.1194924317226252e-10,
+      "alpha_esc": -0.5,
+      "arm": "matched",
+      "both_primary_power_pass_5pct": true,
+      "core_fn": 0,
+      "core_fp": 0,
+      "fields_sha256": "6511e00f06c5d7800988386b0a4aabd4ed2ab66782a4ad66cad411d989ef4112",
+      "primary_defined": 7,
+      "seed": 107031,
+      "z": 7.5
+    },
+    {
+      "MAE_vs_finite": 1.087677295058371e-09,
+      "alpha_esc": 0.5,
+      "arm": "matched",
+      "both_primary_power_pass_5pct": true,
+      "core_fn": 0,
+      "core_fp": 0,
+      "fields_sha256": "f90570e893ae16829b283fca7b914d7729bcd3a83a13cbd6bdca4c7fec867070",
+      "primary_defined": 7,
+      "seed": 107031,
+      "z": 7.5
+    },
+    {
+      "MAE_vs_finite": 1.3629227933703568e-09,
+      "alpha_esc": -0.5,
+      "arm": "original",
+      "both_primary_power_pass_5pct": true,
+      "core_fn": 0,
+      "core_fp": 0,
+      "fields_sha256": "b06dea03e889b8df162f37b0fe6d05f63104db41af3f96ec2bbcc888625c5dee",
+      "primary_defined": 7,
+      "seed": 107031,
+      "z": 7.5
+    },
+    {
+      "MAE_vs_finite": 1.5111210838227477e-09,
+      "alpha_esc": 0.5,
+      "arm": "original",
+      "both_primary_power_pass_5pct": true,
+      "core_fn": 0,
+      "core_fp": 0,
+      "fields_sha256": "1ce330998e5a6e65de627cba2d5591349b379b6f678ef391c162f195f06ca0dd",
+      "primary_defined": 7,
+      "seed": 107031,
+      "z": 7.5
+    },
+    {
+      "MAE_vs_finite": 2.5518752036944636e-10,
+      "alpha_esc": -0.5,
+      "arm": "matched",
+      "both_primary_power_pass_5pct": true,
+      "core_fn": 0,
+      "core_fp": 0,
+      "fields_sha256": "9b8404222463d36bbd23f21adf141847a064494f6042d66ae6b17c5391d8b19d",
+      "primary_defined": 7,
+      "seed": 107097,
+      "z": 7.5
+    },
+    {
+      "MAE_vs_finite": 1.011076571589441e-09,
+      "alpha_esc": 0.5,
+      "arm": "matched",
+      "both_primary_power_pass_5pct": true,
+      "core_fn": 0,
+      "core_fp": 0,
+      "fields_sha256": "bd541283dc28819e9294631418db757f3e8aa53b78c6e05e38dabbbb45e062dc",
+      "primary_defined": 7,
+      "seed": 107097,
+      "z": 7.5
+    },
+    {
+      "MAE_vs_finite": 1.3844657819862272e-09,
+      "alpha_esc": -0.5,
+      "arm": "original",
+      "both_primary_power_pass_5pct": true,
+      "core_fn": 0,
+      "core_fp": 0,
+      "fields_sha256": "f82446ce176fc51468c03ba8b3e7dcaab525d3ab57ca0c9e2d14508d9a89657e",
+      "primary_defined": 7,
+      "seed": 107097,
+      "z": 7.5
+    },
+    {
+      "MAE_vs_finite": 1.4895337950580606e-09,
+      "alpha_esc": 0.5,
+      "arm": "original",
+      "both_primary_power_pass_5pct": true,
+      "core_fn": 0,
+      "core_fp": 0,
+      "fields_sha256": "b759f75a8ef7105a53f686000b7e11c44db723adad57996de832c9cd9a33c461",
+      "primary_defined": 7,
+      "seed": 107097,
+      "z": 7.5
+    },
+    {
+      "MAE_vs_finite": 2.339250307364807e-10,
+      "alpha_esc": -0.5,
+      "arm": "matched",
+      "both_primary_power_pass_5pct": true,
+      "core_fn": 0,
+      "core_fp": 0,
+      "fields_sha256": "cd3e8518ce8803dbad2be25344bbb74624868079b813ae9b7538c9bd149a3d8b",
+      "primary_defined": 7,
+      "seed": 107137,
+      "z": 7.5
+    },
+    {
+      "MAE_vs_finite": 1.0428699093041917e-09,
+      "alpha_esc": 0.5,
+      "arm": "matched",
+      "both_primary_power_pass_5pct": true,
+      "core_fn": 0,
+      "core_fp": 0,
+      "fields_sha256": "e5c8237c5e8728b68f4204c30d3f547da0febe52bbc62249b29427912f9ebff6",
+      "primary_defined": 7,
+      "seed": 107137,
+      "z": 7.5
+    },
+    {
+      "MAE_vs_finite": 1.4226401135763731e-09,
+      "alpha_esc": -0.5,
+      "arm": "original",
+      "both_primary_power_pass_5pct": true,
+      "core_fn": 0,
+      "core_fp": 0,
+      "fields_sha256": "f2ed7c99436d90b030b67da6894285844da5eed9827e6a4346c49d1c6e99d61c",
+      "primary_defined": 7,
+      "seed": 107137,
+      "z": 7.5
+    },
+    {
+      "MAE_vs_finite": 1.56583557076031e-09,
+      "alpha_esc": 0.5,
+      "arm": "original",
+      "both_primary_power_pass_5pct": true,
+      "core_fn": 0,
+      "core_fp": 0,
+      "fields_sha256": "771965d05c1d89108bbf56903f7ceb56aa17879349abbed1a8342372df423713",
+      "primary_defined": 7,
+      "seed": 107137,
+      "z": 7.5
+    }
+  ],
+  "grid": 32,
+  "max_MAE": 1.56583557076031e-09,
+  "max_ledger": 5.590442046725389e-17,
+  "max_normalized_power_fraction": 9.732092909331413e-10,
+  "max_raw_power_fraction": 9.752683105546112e-10,
+  "rising_minus_falling": [
+    {
+      "arm": "matched",
+      "seed": 107031,
+      "teacher_xHI_mass": 6.253188500338069e-07,
+      "teacher_xHI_volume": 0.011013409663826357,
+      "xHI_mass": 6.253188844507207e-07,
+      "xHI_volume": 0.011013409661760676,
+      "z": 7.5
+    },
+    {
+      "arm": "original",
+      "seed": 107031,
+      "teacher_xHI_mass": 0.14038655240649997,
+      "teacher_xHI_volume": 0.1511441227381405,
+      "xHI_mass": 0.14038655239900066,
+      "xHI_volume": 0.1511441227312849,
+      "z": 7.5
+    },
+    {
+      "arm": "matched",
+      "seed": 107097,
+      "teacher_xHI_mass": 2.123404225085057e-05,
+      "teacher_xHI_volume": 0.011276545311976305,
+      "xHI_mass": 2.1234042774320727e-05,
+      "xHI_volume": 0.011276545310805797,
+      "z": 7.5
+    },
+    {
+      "arm": "original",
+      "seed": 107097,
+      "teacher_xHI_mass": 0.1347600167445486,
+      "teacher_xHI_volume": 0.1447476411079525,
+      "xHI_mass": 0.1347600167351288,
+      "xHI_volume": 0.14474764109496235,
+      "z": 7.5
+    },
+    {
+      "arm": "matched",
+      "seed": 107137,
+      "teacher_xHI_mass": 2.1718144391780214e-06,
+      "teacher_xHI_volume": 0.010623690672744046,
+      "xHI_mass": 2.171814524887239e-06,
+      "xHI_volume": 0.010623690671991204,
+      "z": 7.5
+    },
+    {
+      "arm": "original",
+      "seed": 107137,
+      "teacher_xHI_mass": 0.14663258211954408,
+      "teacher_xHI_volume": 0.15738669494916252,
+      "xHI_mass": 0.14663258212051702,
+      "xHI_volume": 0.15738669494968185,
+      "z": 7.5
+    }
+  ]
+}

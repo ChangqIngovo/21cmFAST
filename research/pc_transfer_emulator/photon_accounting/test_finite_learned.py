@@ -15,19 +15,21 @@ PUBLIC_SHA = "bfdabecce25ccf41646ab6406e587fcd11c687390af6d16c203992f35627d648"
 
 class FiniteLearnedTests(TestCase):
     def test_endpoint_reads_transported_cell_without_global_subtraction(self):
-        s = np.ones((32, 32, 32))
-        c = s.copy()
+        c = np.ones((8, 8, 8))
+        c.flat[7] = 1.e-20
+        s = c.copy()
         ions = c.copy()
-        ions.flat[7] = np.nextafter(1., 0.)
+        ions.flat[7] = np.nextafter(c.flat[7], 0.)
+        gap = c.flat[7] - ions.flat[7]
         class Kernel:
             def pc_packed_reference(self, n, workers, src, w, cap, d, k, tol, ia, ua, ea, ev):
                 array = np.ctypeslib.as_array((ctypes.c_double * n**3).from_address(ia))
                 array[:] = ions.ravel()
-                ctypes.c_longdouble.from_address(ua).value = 1-ions.flat[7]
+                ctypes.c_longdouble.from_address(ua).value = gap
                 return 0
         audit = {}
         field, reserve, _ = packed.propagate(s, c, Kernel(), threads=1, audit=audit)
-        self.assertEqual(field.flat[7], 1-ions.flat[7])
+        self.assertEqual(field.flat[7], gap/c.flat[7])
         self.assertGreater(audit["unprocessed"], 0)
         self.assertEqual(audit["escaped"], 0)
         self.assertEqual(len(packed.propagate(s, c, Kernel(), threads=1)), 3)
@@ -45,7 +47,7 @@ class FiniteLearnedTests(TestCase):
                                      expected_sha256=PUBLIC_SHA)
         self.assertEqual(old.max(), 0.)
         self.assertEqual(raw.flat[7], field.flat[7])
-        self.assertEqual(data["neutral_atoms"], 1-ions.flat[7])
+        self.assertAlmostEqual(data["neutral_atoms"]/gap, 1.)
         self.assertLess(data["relative_ledger"], 1.e-10)
 
     def test_direct_and_wrong_model_identity(self):
