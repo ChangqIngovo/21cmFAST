@@ -27,7 +27,7 @@ def fingerprint(fields):
             for key, dt in DTYPES.items()}
 
 
-def replay(seed, n, hires, box, epochs, output):
+def replay(seed, n, hires, box, epochs, output, *, astro_overrides=None):
     from py21cmfast.drivers.coeval import generate_coeval
     from py21cmfast.drivers.single_field import compute_initial_conditions
     from py21cmfast.io.caching import OutputCache
@@ -41,15 +41,22 @@ def replay(seed, n, hires, box, epochs, output):
         raise ValueError("Supply distinct coeval redshifts in [3,20]")
     if digest(TEMPLATE) != TEMPLATE_SHA:
         raise ValueError("Frozen native template identity changed")
+    template = json.loads(TEMPLATE.read_text())
+    if astro_overrides is not None:
+        if not astro_overrides or set(astro_overrides) - template["astro_params"].keys():
+            raise ValueError("Expected overrides of existing native astro_params")
+        template["astro_params"].update(astro_overrides)
     output.mkdir(exist_ok=True, parents=True)
     config = dict(dimension=n, highres_dimension=hires, box_len=box, threads=1)
     identity = dict(seed=seed, geometry=config, native_template_sha256=TEMPLATE_SHA,
                     native_runtime=_runtime_identity())
+    if astro_overrides is not None:
+        identity["astro_overrides"] = dict(astro_overrides)
     with (output/"replay.lock").open("a") as lock, TemporaryDirectory(dir=output) as tmp:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         with_dir = Path(tmp)
         path = with_dir/"native_inputs.json"
-        path.write_text(json.dumps(native_inputs_for_seed(json.loads(TEMPLATE.read_text()), config, seed)))
+        path.write_text(json.dumps(native_inputs_for_seed(template, config, seed)))
         inputs, _ = _native_inputs(dict(config, native_inputs_json=str(path)), seed)
         manifest = output/"native_run.json"
         if manifest.exists():

@@ -26,7 +26,7 @@ def native_run(folder, seed):
     return record
 
 
-def score_pair(seed, z, fields, models, hashes, native_sha, threads):
+def score_pair(seed, z, fields, models, hashes, native_sha, threads, *, include_field_means=False):
     x, s, c = (fields[k] for k in ("x", "s", "c"))
     start = perf_counter()
     truth, teacher_audit = packed_reference.solve(s, c, box_len=256., redshift=z, threads=threads)
@@ -39,6 +39,11 @@ def score_pair(seed, z, fields, models, hashes, native_sha, threads):
                                                threads=threads, audit=model_audit)
         seconds = perf_counter() - start
         row = series.score_field(seed, z, 256., x, s, c, truth, pred, reserve)
+        if include_field_means:
+            row.update(native_xHI_volume=float(np.mean(x, dtype=np.float64)),
+                       teacher_xHI_volume=float(np.mean(truth, dtype=np.float64)),
+                       model_xHI_volume=float(np.mean(pred, dtype=np.float64)),
+                       mean_source=float(np.mean(s, dtype=np.float64)))
         row.update(seed=seed, z=z, model=protocol.METHOD, configuration=hashes[arm],
                    input_sha256={"native": native_sha, "reference": None},
                    model_preprojection_signed_ledger=model_audit["signed_raw_ledger"],
