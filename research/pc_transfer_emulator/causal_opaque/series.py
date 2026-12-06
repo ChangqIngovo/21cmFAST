@@ -4,21 +4,25 @@ import hashlib
 import fcntl
 import json
 from pathlib import Path
+from time import perf_counter
 
 import numpy as np
 
 from research.pc_analytic import packed_reference
 from research.pc_transfer_emulator import evaluate, source_limited, transport
 from research.pc_analytic_emulator.late_candidate import local_bound
+from research.pc_analytic_emulator.late_validation import LEDGER_TOL
 from research.pc_transfer_emulator.opacity_network import run as opacity
 from research.pc_transfer_emulator.validated import run as validated
 from . import run, sparse_backend
 
 
-def predict_fields(model, method, s, c, z, *, box, threads):
+def predict_fields(model, method, s, c, z, *, box, threads, audit=None):
     if method == "opacity_relu_hybrid":
         from research.pc_transfer_emulator.opacity_network import hybrid
-        p, reserve, _ = hybrid.predict(model, s, c, z, box=box, threads=threads)
+        p, reserve, transport_audit = hybrid.predict(model, s, c, z, box=box, threads=threads)
+        if audit is not None:
+            audit.update(transport_audit)
         return p, reserve
     if method == "opacity_relu_auto":
         from research.pc_transfer_emulator.opacity_network import sparse
@@ -84,21 +88,41 @@ def run_series(args, epochs, model, identity):
         out=args.output/"rows"/f"z{z:g}.json"
         if out.is_file():
             row=json.loads(out.read_text())
-            if row.get("input_sha256") != hashes or row.get("configuration") != identity["model_sha256"]:
+            if (row.get("input_sha256") != hashes or row.get("configuration") != identity["model_sha256"]
+                    or row.get("seed") != args.seed or row.get("z") != z or row.get("model") != args.method):
                 raise ValueError(f"Incompatible saved validation row at {out}")
         else:
             with np.load(native, allow_pickle=False) as f:
                 x,s,c=(f[k] for k in ("x","s","c"))
-            p,reserve=predict_fields(model,args.method,s,c,z,box=args.box,threads=args.threads)
+            model_audit = {}
+            start = perf_counter()
+            p,reserve=predict_fields(model,args.method,s,c,z,box=args.box,threads=args.threads,
+                                     audit=model_audit)
+            model_seconds = perf_counter() - start
+            teacher_audit = None
+            teacher_seconds = None
             if reference is None:
-                t,_=packed_reference.solve(s,c,box_len=args.box,redshift=z,threads=args.threads)
+                start = perf_counter()
+                t,teacher_audit=packed_reference.solve(s,c,box_len=args.box,redshift=z,threads=args.threads)
+                teacher_seconds = perf_counter() - start
             else:
                 with np.load(reference,allow_pickle=False) as f:
                     if any(not np.array_equal(a,f[k]) for a,k in ((x,"x"),(s,"s"),(c,"c"))):
                         raise ValueError(f"Reference input grids differ at z={z:g}")
                     t=f["t"]
             row=score_field(args.seed,z,args.box,x,s,c,t,p,reserve)
-            row.update(seed=args.seed,model=args.method,input_sha256=hashes,configuration=identity["model_sha256"])
+            row.update(seed=args.seed,model=args.method,input_sha256=hashes,configuration=identity["model_sha256"],
+                       model_preprojection_signed_ledger=model_audit.get("signed_raw_ledger"),
+                       model_transport_audit=model_audit or None,
+                       teacher_relative_ledger=(teacher_audit["relative_photon_residual"] if teacher_audit else None),
+                       teacher_transport_audit=teacher_audit,
+                       model_forward_seconds=model_seconds,teacher_forward_seconds=teacher_seconds)
+            for key in ("model_preprojection_signed_ledger", "teacher_relative_ledger"):
+                residual = row[key]
+                if residual is not None and abs(residual) > LEDGER_TOL:
+                    row["strict_failures"].append(key)
+                    row["strict_pass"] = False
+                    row["ledger_passed"] = False
             validated.write(out,row)
         rows.append(row)
         print(f"seed={args.seed} z={z:g} pass={row['strict_pass']} FP={row['core_fp']} FN={row['core_fn']}",flush=True)

@@ -33,6 +33,16 @@ export PYTHONPATH="$src:$(<"$parent/native_source_path.txt")"
 unset PYTHONHOME GOMP_CPU_AFFINITY OMP_PLACES
 export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 export OMP_NUM_THREADS="$threads" OMP_THREAD_LIMIT="$threads" OMP_WAIT_POLICY=PASSIVE OMP_DYNAMIC=FALSE
+if [[ "${PC_CAMPAIGN_REPORT:-0}" == 1 ]]; then
+    publish_status() {
+        local worker_exit=$?
+        trap - EXIT
+        # Partial campaigns have their own status code. Preserve this worker's exit status.
+        "$pc_python" -m research.pc_transfer_emulator.gadi_campaign status --root "$root" || true
+        exit "$worker_exit"
+    }
+    trap publish_status EXIT
+fi
 echo "commit=$commit seed=$seed threads=$threads output=$out"
 "$pc_python" -m research.pc_transfer_emulator.causal_opaque.series \
   --seed "$seed" --box 256 --method "$method" --threads "$threads" \
