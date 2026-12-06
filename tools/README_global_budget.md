@@ -91,9 +91,19 @@ field saturates. The remaining count is a cumulative ledger remainder, not an ad
 source to add again at the next redshift. A budget smaller than already incurred
 recombinations is rejected.
 
-Current support requires `SOURCE_MODEL="E-INTEGRAL"`, centre-cell ES and
-`USE_EXP_FILTER=False`. Qin20 meets these restrictions unchanged. No calibration
-run or redshift remapping is used. Count closure does not demonstrate spatial,
+Both source models require centre-cell ES and `USE_EXP_FILTER=False`.
+The Eulerian configuration supports the Qin20 template. For
+`SOURCE_MODEL="L-INTEGRAL"`, set `USE_MCGS=False`, `USE_TS_FLUCT=False`,
+`USE_REIONIZATION_PHOTOHEATING_FEEDBACK=False` and `RECOMB_MODEL="none"`.
+The coeval target is the sum of the actual unfiltered `emissivity_fields.n_ion`
+grid supplied to ES. A cell's cumulative source already contains its halo-mass
+escape-fraction weighting. The remainder includes the surplus after the gas
+saturates or photons for which the ES map has no affordable state. This
+global closure assumes all accessible hydrogen can absorb available photons.
+The finite-opacity transport solver has a different absorption prescription
+and reports photons that leave its tracing region.
+
+No calibration run or redshift remapping is used. Count closure does not demonstrate spatial,
 time-step or power-spectrum convergence, nor does it guarantee a particular
 sign of PC/ES power suppression.
 
@@ -107,3 +117,21 @@ Its default 8-cubed grid is an integration test, not a science-resolution result
 
 See [README_gadi_qin20.md](README_gadi_qin20.md) for the larger paired run,
 commit-pinned preparation, `qsub` submission and output files.
+
+For the Lagrangian escape-fraction experiment, build the checkout and run the two
+native C paths on each realization:
+
+```bash
+python tools/validate_lagrangian_slope.py \
+    --shared-library "$(python -c 'from py21cmfast import c_21cmfast; print(c_21cmfast.__file__)')" \
+    --grid 128 --seeds 107031 107097 107137 --redshifts 8.5 7.5 6.4 --output slope-results
+```
+
+The driver computes initial conditions, evolved density and cumulative emissivity with
+the native C routines in a 256 cMpc box with `DIM=3*HII_DIM`. It compares
+`ALPHA_ESC=-0.5` and `+0.5` at `log10(fesc10)=-1.22`. The matched arm recomputes
+the source field with the photon yield adjusted to the flat-slope budget at the same
+seed and redshift. `result.json` records both volume and mass contrasts, with
+rising minus falling as the sign convention. The archived three-seed numerical results and build identifiers are in
+[lagrangian_slope_controls.json](lagrangian_slope_controls.json). Add `--save-fields` for the four
+floating-point grids used in each pair. Each redshift is computed as a coeval.

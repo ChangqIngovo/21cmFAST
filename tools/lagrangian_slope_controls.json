@@ -1,0 +1,508 @@
+{
+  "source_commit": "b70792acd5ead0abdaa6f5755f3a38a511cac677",
+  "ionisation_source_sha256": "f11f82948fe8d13c74f4753a03bb8d9af0f66c12773dc496b68e2950d23c0b4d",
+  "native_template_sha256": "7c93405fa21ba7a8f4f5555a6c34c5eb07f44744f26ce8300d5cc9546cfe7740",
+  "compiler": "gcc 14.2.0",
+  "production_build_flags": [
+    "-std=gnu11",
+    "-Ofast",
+    "-DLOG_LEVEL=1",
+    "-fopenmp",
+    "-fPIC"
+  ],
+  "GSL": "2.8",
+  "FFTW": "3.3.10-sse2-avx",
+  "shared_library_sha256": "a74a530ae42fde30293319d871249266a5b58d124883e2d7a930e0dcc74dd67c",
+  "seeds": [
+    107031,
+    107097,
+    107137
+  ],
+  "threads": 1,
+  "box_cMpc": 256,
+  "normalization_log10_fesc10": -1.22,
+  "rising_minus_falling_alpha": [
+    0.5,
+    -0.5
+  ],
+  "legacy_control": {
+    "N": 32,
+    "DIM": 96,
+    "seeds": [
+      2821,
+      2822
+    ],
+    "snapshots": 14,
+    "z": [
+      10,
+      9,
+      8,
+      7.5,
+      7,
+      6.5,
+      6
+    ],
+    "input": "archived actual cumulative source and capacity grids",
+    "stock_maximum_absolute_difference_from_stored_field": 0.0,
+    "maximum_independent_abs_emitted_minus_ions_minus_remaining_over_emitted": 1.3345766377313676e-14,
+    "maximum_unsaturated_photon_utilization_gap_relative_to_emitted": 9.044998864975227e-07,
+    "statuses": {
+      "1": 12,
+      "2": 2
+    }
+  },
+  "reported_gadi_stock_reference_at_N128": {
+    "original": {
+      "stock_volume": -0.13571365320326254,
+      "stock_mass": -0.08865427093804777
+    },
+    "matched": {
+      "stock_volume": -0.27133954239754593,
+      "stock_mass": -0.2237635158881698
+    }
+  },
+  "realization_note": "Locally generated initial-density hashes differ from Gadi. Mean stock volume and mass contrasts at HII_DIM=128 agree to 1.6e-7 on these three seeds. Grid sizes are separate native realizations.",
+  "physical_convention": "Both photon count and H count use the mean atom content of a simulation cell; each delta is rising minus falling at one redshift and shared initial conditions.",
+  "independent_runs": [
+    {
+      "grid": 32,
+      "DIM": 96,
+      "z": 7.5,
+      "arm": "original",
+      "mean_delta": {
+        "stock_volume": 0.16343803938805943,
+        "stock_mass": 0.1525447713665535,
+        "global_volume": 0.15228327149068344,
+        "global_mass": 0.14018639291646953,
+        "emitted_per_atom": -0.14018632528272
+      },
+      "maximum_independent_abs_ledger": 4.1176561335574265e-15,
+      "maximum_gap_below_available_ionizations_relative_to_emitted": 6.434581055640348e-07,
+      "status_counts": {
+        "1": 6,
+        "2": 0,
+        "3": 0
+      },
+      "seed_results": [
+        {
+          "seed": 107031,
+          "initial_density_sha256": "6364e243585032cc931f78065d8aa50ffb13e82273b57a44dda2d3b20c4180ff",
+          "rising_minus_falling": {
+            "stock_volume": 0.15471470296470535,
+            "stock_mass": 0.14428017650607805,
+            "global_volume": 0.15195360389505908,
+            "global_mass": 0.1400845303998397,
+            "emitted_per_atom": -0.14008442918149455
+          }
+        },
+        {
+          "seed": 107097,
+          "initial_density_sha256": "8d7fab5fc06b7d86352c9ee0fafa1bff8df890b30f44f39442914b5d0478422d",
+          "rising_minus_falling": {
+            "stock_volume": 0.16197484511068794,
+            "stock_mass": 0.15084686203052597,
+            "global_volume": 0.14572465066647444,
+            "global_mass": 0.13386841043001568,
+            "emitted_per_atom": -0.13386848569155763
+          }
+        },
+        {
+          "seed": 107137,
+          "initial_density_sha256": "b09bce2ebf382b0549dacf0241f6f081aba63beb9ee6adf9acbdfb04959e8576",
+          "rising_minus_falling": {
+            "stock_volume": 0.17362457008878496,
+            "stock_mass": 0.16250727556305652,
+            "global_volume": 0.1591715599105168,
+            "global_mass": 0.14660623791955318,
+            "emitted_per_atom": -0.14660606097510775
+          }
+        }
+      ]
+    },
+    {
+      "grid": 32,
+      "DIM": 96,
+      "z": 7.5,
+      "arm": "matched",
+      "mean_delta": {
+        "stock_volume": 0.05132253200778336,
+        "stock_mass": 0.039040050637998126,
+        "global_volume": 0.013031520221315337,
+        "global_mass": -1.1470200208159771e-07,
+        "emitted_per_atom": -6.316819659938725e-10
+      },
+      "maximum_independent_abs_ledger": 8.38364844559157e-15,
+      "maximum_gap_below_available_ionizations_relative_to_emitted": 5.526082831056948e-07,
+      "status_counts": {
+        "1": 6,
+        "2": 0,
+        "3": 0
+      },
+      "seed_results": [
+        {
+          "seed": 107031,
+          "initial_density_sha256": "6364e243585032cc931f78065d8aa50ffb13e82273b57a44dda2d3b20c4180ff",
+          "rising_minus_falling": {
+            "stock_volume": 0.04586791802227386,
+            "stock_mass": 0.03355822358603111,
+            "global_volume": 0.012832799490727576,
+            "global_mass": -1.956684523296559e-07,
+            "emitted_per_atom": 1.3818635125062428e-09
+          }
+        },
+        {
+          "seed": 107097,
+          "initial_density_sha256": "8d7fab5fc06b7d86352c9ee0fafa1bff8df890b30f44f39442914b5d0478422d",
+          "rising_minus_falling": {
+            "stock_volume": 0.05146714747830439,
+            "stock_mass": 0.03882611159818017,
+            "global_volume": 0.01344969848882227,
+            "global_mass": 6.146907960413728e-08,
+            "emitted_per_atom": -1.5143974962938955e-09
+          }
+        },
+        {
+          "seed": 107137,
+          "initial_density_sha256": "b09bce2ebf382b0549dacf0241f6f081aba63beb9ee6adf9acbdfb04959e8576",
+          "rising_minus_falling": {
+            "stock_volume": 0.05663253052277184,
+            "stock_mass": 0.04473581672978311,
+            "global_volume": 0.012812062684396164,
+            "global_mass": -2.0990663351927452e-07,
+            "emitted_per_atom": -1.762511914193965e-09
+          }
+        }
+      ]
+    },
+    {
+      "grid": 128,
+      "DIM": 384,
+      "z": 7.5,
+      "arm": "original",
+      "mean_delta": {
+        "stock_volume": -0.13571371942670557,
+        "stock_mass": -0.08865432128913599,
+        "global_volume": 0.18333000061886545,
+        "global_mass": 0.19276606070025668,
+        "emitted_per_atom": -0.19276637047427767
+      },
+      "maximum_independent_abs_ledger": 2.4777864097261043e-14,
+      "maximum_gap_below_available_ionizations_relative_to_emitted": 9.169783374521871e-07,
+      "status_counts": {
+        "1": 6,
+        "2": 0,
+        "3": 0
+      },
+      "seed_results": [
+        {
+          "seed": 107031,
+          "initial_density_sha256": "fa08e4a251386db9998ab6761903a10a83f560bb946a07fb892446a20b55ec01",
+          "rising_minus_falling": {
+            "stock_volume": -0.12220209987313846,
+            "stock_mass": -0.07795272503790508,
+            "global_volume": 0.18924293377803753,
+            "global_mass": 0.19720318759763497,
+            "emitted_per_atom": -0.19720386724799088
+          }
+        },
+        {
+          "seed": 107097,
+          "initial_density_sha256": "3a515839301ab9f9ecb994dd140b7314432394b8b099c245b55b0645cbfd01ed",
+          "rising_minus_falling": {
+            "stock_volume": -0.16149245769861514,
+            "stock_mass": -0.11023022915683271,
+            "global_volume": 0.1697973656340439,
+            "global_mass": 0.18234168554607105,
+            "emitted_per_atom": -0.18234147189221805
+          }
+        },
+        {
+          "seed": 107137,
+          "initial_density_sha256": "3859832f77fae2bbbbe878423789b6d2637b56e0f1be7aeeda6c0f00d0a27151",
+          "rising_minus_falling": {
+            "stock_volume": -0.12344660070836311,
+            "stock_mass": -0.07778000967267018,
+            "global_volume": 0.1909497024445149,
+            "global_mass": 0.198753308957064,
+            "emitted_per_atom": -0.19875377228262403
+          }
+        }
+      ]
+    },
+    {
+      "grid": 128,
+      "DIM": 384,
+      "z": 7.5,
+      "arm": "matched",
+      "mean_delta": {
+        "stock_volume": -0.2713396932370076,
+        "stock_mass": -0.22376362216485787,
+        "global_volume": -0.0352362247129732,
+        "global_mass": -2.659645903513308e-08,
+        "emitted_per_atom": -2.0431222454616225e-09
+      },
+      "maximum_independent_abs_ledger": 3.7676115534638484e-14,
+      "maximum_gap_below_available_ionizations_relative_to_emitted": 8.623716240116494e-07,
+      "status_counts": {
+        "1": 6,
+        "2": 0,
+        "3": 0
+      },
+      "seed_results": [
+        {
+          "seed": 107031,
+          "initial_density_sha256": "fa08e4a251386db9998ab6761903a10a83f560bb946a07fb892446a20b55ec01",
+          "rising_minus_falling": {
+            "stock_volume": -0.26101870348989553,
+            "stock_mass": -0.21643496864712491,
+            "global_volume": -0.033454658376029234,
+            "global_mass": 1.873543746810924e-07,
+            "emitted_per_atom": 2.0526780830643077e-09
+          }
+        },
+        {
+          "seed": 107097,
+          "initial_density_sha256": "3a515839301ab9f9ecb994dd140b7314432394b8b099c245b55b0645cbfd01ed",
+          "rising_minus_falling": {
+            "stock_volume": -0.2914808772604071,
+            "stock_mass": -0.23976710018051223,
+            "global_volume": -0.03766127256206997,
+            "global_mass": -2.6205331526973907e-07,
+            "emitted_per_atom": -5.14155690245488e-09
+          }
+        },
+        {
+          "seed": 107137,
+          "initial_density_sha256": "3859832f77fae2bbbbe878423789b6d2637b56e0f1be7aeeda6c0f00d0a27151",
+          "rising_minus_falling": {
+            "stock_volume": -0.2615194989607201,
+            "stock_mass": -0.2150887976669365,
+            "global_volume": -0.0345927432008204,
+            "global_mass": -5.090436516752561e-09,
+            "emitted_per_atom": -3.0404879169942944e-09
+          }
+        }
+      ]
+    },
+    {
+      "grid": 128,
+      "DIM": 384,
+      "z": 8.5,
+      "arm": "original",
+      "mean_delta": {
+        "stock_volume": 0.22749909672877278,
+        "stock_mass": 0.2569427049144254,
+        "global_volume": 0.29612896930139654,
+        "global_mass": 0.3265019294140997,
+        "emitted_per_atom": -0.32650220679355846
+      },
+      "maximum_independent_abs_ledger": 9.459268496717201e-14,
+      "maximum_gap_below_available_ionizations_relative_to_emitted": 8.961491376069441e-07,
+      "status_counts": {
+        "1": 6,
+        "2": 0,
+        "3": 0
+      },
+      "seed_results": [
+        {
+          "seed": 107031,
+          "initial_density_sha256": "fa08e4a251386db9998ab6761903a10a83f560bb946a07fb892446a20b55ec01",
+          "rising_minus_falling": {
+            "stock_volume": 0.23281026916023373,
+            "stock_mass": 0.2618281481261844,
+            "global_volume": 0.29715846334599194,
+            "global_mass": 0.3271065078372282,
+            "emitted_per_atom": -0.32710676011100115
+          }
+        },
+        {
+          "seed": 107097,
+          "initial_density_sha256": "3a515839301ab9f9ecb994dd140b7314432394b8b099c245b55b0645cbfd01ed",
+          "rising_minus_falling": {
+            "stock_volume": 0.21188381626781272,
+            "stock_mass": 0.24226996378831073,
+            "global_volume": 0.29115360555012393,
+            "global_mass": 0.3225526989278835,
+            "emitted_per_atom": -0.32255291659005375
+          }
+        },
+        {
+          "seed": 107137,
+          "initial_density_sha256": "3859832f77fae2bbbbe878423789b6d2637b56e0f1be7aeeda6c0f00d0a27151",
+          "rising_minus_falling": {
+            "stock_volume": 0.23780320475827188,
+            "stock_mass": 0.26673000282878107,
+            "global_volume": 0.30007483900807375,
+            "global_mass": 0.32984658147718743,
+            "emitted_per_atom": -0.3298469436796205
+          }
+        }
+      ]
+    },
+    {
+      "grid": 128,
+      "DIM": 384,
+      "z": 8.5,
+      "arm": "matched",
+      "mean_delta": {
+        "stock_volume": -0.03611681839035189,
+        "stock_mass": -0.03670694488713747,
+        "global_volume": -0.0019688295985271407,
+        "global_mass": 1.4201679054970384e-08,
+        "emitted_per_atom": -1.992777554082892e-09
+      },
+      "maximum_independent_abs_ledger": 6.324256820427163e-14,
+      "maximum_gap_below_available_ionizations_relative_to_emitted": 7.789022878802545e-07,
+      "status_counts": {
+        "1": 6,
+        "2": 0,
+        "3": 0
+      },
+      "seed_results": [
+        {
+          "seed": 107031,
+          "initial_density_sha256": "fa08e4a251386db9998ab6761903a10a83f560bb946a07fb892446a20b55ec01",
+          "rising_minus_falling": {
+            "stock_volume": -0.03252915963999825,
+            "stock_mass": -0.03346037689081949,
+            "global_volume": -0.0015471249973153522,
+            "global_mass": -9.310948001495234e-08,
+            "emitted_per_atom": -3.8829861548350664e-10
+          }
+        },
+        {
+          "seed": 107097,
+          "initial_density_sha256": "3a515839301ab9f9ecb994dd140b7314432394b8b099c245b55b0645cbfd01ed",
+          "rising_minus_falling": {
+            "stock_volume": -0.04604791215929149,
+            "stock_mass": -0.04533322020199315,
+            "global_volume": -0.0034035401798008236,
+            "global_mass": 2.6678082409858916e-08,
+            "emitted_per_atom": -3.869038478487852e-09
+          }
+        },
+        {
+          "seed": 107137,
+          "initial_density_sha256": "3859832f77fae2bbbbe878423789b6d2637b56e0f1be7aeeda6c0f00d0a27151",
+          "rising_minus_falling": {
+            "stock_volume": -0.029773383371765938,
+            "stock_mass": -0.031327237568599786,
+            "global_volume": -0.0009558236184652458,
+            "global_mass": 1.0903643477000458e-07,
+            "emitted_per_atom": -1.720995568277317e-09
+          }
+        }
+      ]
+    },
+    {
+      "grid": 128,
+      "DIM": 384,
+      "z": 6.4,
+      "arm": "original",
+      "mean_delta": {
+        "stock_volume": -0.03184728882197355,
+        "stock_mass": -0.020198159894413453,
+        "global_volume": 0.0,
+        "global_mass": 0.0,
+        "emitted_per_atom": 0.6266699968634614
+      },
+      "maximum_independent_abs_ledger": 5.295509596324803e-17,
+      "maximum_gap_below_available_ionizations_relative_to_emitted": 0.0,
+      "status_counts": {
+        "1": 0,
+        "2": 6,
+        "3": 0
+      },
+      "seed_results": [
+        {
+          "seed": 107031,
+          "initial_density_sha256": "fa08e4a251386db9998ab6761903a10a83f560bb946a07fb892446a20b55ec01",
+          "rising_minus_falling": {
+            "stock_volume": -0.03299002742438656,
+            "stock_mass": -0.020973984921222433,
+            "global_volume": 0.0,
+            "global_mass": 0.0,
+            "emitted_per_atom": 0.6130859440908629
+          }
+        },
+        {
+          "seed": 107097,
+          "initial_density_sha256": "3a515839301ab9f9ecb994dd140b7314432394b8b099c245b55b0645cbfd01ed",
+          "rising_minus_falling": {
+            "stock_volume": -0.029977176697818436,
+            "stock_mass": -0.019005012215157314,
+            "global_volume": 0.0,
+            "global_mass": 0.0,
+            "emitted_per_atom": 0.6432577334694363
+          }
+        },
+        {
+          "seed": 107137,
+          "initial_density_sha256": "3859832f77fae2bbbbe878423789b6d2637b56e0f1be7aeeda6c0f00d0a27151",
+          "rising_minus_falling": {
+            "stock_volume": -0.03257466234371567,
+            "stock_mass": -0.020615482546860617,
+            "global_volume": 0.0,
+            "global_mass": 0.0,
+            "emitted_per_atom": 0.623666313030085
+          }
+        }
+      ]
+    },
+    {
+      "grid": 128,
+      "DIM": 384,
+      "z": 6.4,
+      "arm": "matched",
+      "mean_delta": {
+        "stock_volume": -0.12019353847349462,
+        "stock_mass": -0.08067636351373297,
+        "global_volume": 0.0,
+        "global_mass": 0.0,
+        "emitted_per_atom": -1.195179059424826e-08
+      },
+      "maximum_independent_abs_ledger": 1.3109652346593766e-16,
+      "maximum_gap_below_available_ionizations_relative_to_emitted": 0.0,
+      "status_counts": {
+        "1": 0,
+        "2": 6,
+        "3": 0
+      },
+      "seed_results": [
+        {
+          "seed": 107031,
+          "initial_density_sha256": "fa08e4a251386db9998ab6761903a10a83f560bb946a07fb892446a20b55ec01",
+          "rising_minus_falling": {
+            "stock_volume": -0.12197285148253845,
+            "stock_mass": -0.08215743718423507,
+            "global_volume": 0.0,
+            "global_mass": 0.0,
+            "emitted_per_atom": 3.0312026444434537e-08
+          }
+        },
+        {
+          "seed": 107097,
+          "initial_density_sha256": "3a515839301ab9f9ecb994dd140b7314432394b8b099c245b55b0645cbfd01ed",
+          "rising_minus_falling": {
+            "stock_volume": -0.11897150795588368,
+            "stock_mass": -0.07990378822978324,
+            "global_volume": 0.0,
+            "global_mass": 0.0,
+            "emitted_per_atom": -1.5214270510099936e-08
+          }
+        },
+        {
+          "seed": 107137,
+          "initial_density_sha256": "3859832f77fae2bbbbe878423789b6d2637b56e0f1be7aeeda6c0f00d0a27151",
+          "rising_minus_falling": {
+            "stock_volume": -0.11963625598206173,
+            "stock_mass": -0.07996786512718061,
+            "global_volume": 0.0,
+            "global_mass": 0.0,
+            "emitted_per_atom": -5.095312771707938e-08
+          }
+        }
+      ]
+    }
+  ]
+}

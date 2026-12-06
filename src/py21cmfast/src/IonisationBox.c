@@ -397,14 +397,29 @@ static void pc_finalize_state(struct PhotonBudgetCache *pc, IonizedBox *box,
     }
 }
 
+/* The Lagrangian n_ion grid is already in escaped photons per mean-density
+ * cell. Its sum is the realized budget, before filtering or clipping. */
+static double pc_count_lagrangian_photons(const EmissivityFields *fields) {
+    if (!fields || !fields->n_ion) Throw(ValueError);
+    long double count = 0.;
+    for (size_t j = 0; j < (size_t)HII_TOT_NUM_PIXELS; ++j) {
+        double s = fields->n_ion[j];
+        if (!isfinite(s) || s < 0.) {
+            LOG_ERROR("Invalid escaped-photon source at cell %zu: %.17g", j, s);
+            Throw(ValueError);
+        }
+        count += s;
+    }
+    return (double)count;
+}
+
 static void pc_calibrate(struct PhotonBudgetCache *pc, IonizedBox *box,
                           IonizedBox *previous, PerturbedField *density, TsBox *spin_temp,
-                          struct IonBoxConstants *consts) {
+                          struct IonBoxConstants *consts, double photons) {
     if (!pc->have_local || pc->invalid) {
         LOG_ERROR("global-budget did not obtain valid smallest-scale ES statistics");
         Throw(PhotonConsError);
     }
-    double photons = pc->ncell * (box->nion_unconditional_acg + box->nion_unconditional_mcg);
     if (!isfinite(photons) || photons < 0) Throw(PhotonConsError);
     box->pc_photons = photons;
     box->pc_evaluations = 0;
@@ -1773,12 +1788,27 @@ int ComputeIonizedBox(float redshift, float prev_redshift, PerturbedField *pertu
             for (index_huge j = 0; j < HII_TOT_NUM_PIXELS; ++j)
                 box->es_crossing_radius[j] = 0.f;
         }
-        if (astro_options_global->PHOTON_CONS_TYPE == PHOTON_CONS_GLOBAL_BUDGET &&
-            (matter_options_global->SOURCE_MODEL != SOURCE_MODEL_E_INTEGRAL ||
-             astro_options_global->IONISE_ENTIRE_SPHERE || astro_options_global->USE_EXP_FILTER ||
-             simulation_options_global->HII_DIM <= 1 || HII_D_PARA <= 1)) {
-            LOG_ERROR("global-budget requires E-INTEGRAL, centre-cell ES, no exponential filter, and a three-dimensional grid");
-            Throw(ValueError);
+        bool use_global_budget =
+            astro_options_global->PHOTON_CONS_TYPE == PHOTON_CONS_GLOBAL_BUDGET;
+        bool use_source_grid_budget =
+            use_global_budget && matter_options_global->SOURCE_MODEL == SOURCE_MODEL_L_INTEGRAL;
+        double source_grid_photons = 0.;
+        if (use_global_budget) {
+            if ((!use_source_grid_budget && matter_options_global->SOURCE_MODEL != SOURCE_MODEL_E_INTEGRAL) ||
+                astro_options_global->IONISE_ENTIRE_SPHERE || astro_options_global->USE_EXP_FILTER ||
+                simulation_options_global->HII_DIM <= 1 || HII_D_PARA <= 1) {
+                LOG_ERROR("global-budget requires E-INTEGRAL or L-INTEGRAL, centre-cell ES, no exponential filter, and a three-dimensional grid");
+                Throw(ValueError);
+            }
+            if (use_source_grid_budget) {
+                if (astro_options_global->USE_MCGS || astro_options_global->USE_TS_FLUCT ||
+                    astro_options_global->USE_REIONIZATION_PHOTOHEATING_FEEDBACK ||
+                    uses_recombination(astro_options_global->RECOMB_MODEL)) {
+                    LOG_ERROR("L-INTEGRAL global-budget supports coeval ACG sources without Ts fluctuations, recombinations or reionization feedback");
+                    Throw(ValueError);
+                }
+                source_grid_photons = pc_count_lagrangian_photons(emissivity_fields);
+            }
         }
         LOG_DEBUG("input values:");
         LOG_DEBUG("redshift=%f, prev_redshift=%f", redshift, prev_redshift);
@@ -1843,8 +1873,6 @@ int ComputeIonizedBox(float redshift, float prev_redshift, PerturbedField *pertu
         struct RadiusSpec *radii_spec;
         int n_radii;
         n_radii = setup_radii(&radii_spec, &ionbox_constants);
-        bool use_global_budget =
-            astro_options_global->PHOTON_CONS_TYPE == PHOTON_CONS_GLOBAL_BUDGET;
         if (use_global_budget) pc_cache = pc_allocate_cache(n_radii, radii_spec, spin_temp);
 
         // CONSTRUCT GRIDS OUTSIDE R LOOP HERE
@@ -2018,8 +2046,10 @@ int ComputeIonizedBox(float redshift, float prev_redshift, PerturbedField *pertu
 #endif
             }
             if (pc_cache) {
+                double photons = use_source_grid_budget ? source_grid_photons :
+                    pc_cache->ncell * (box->nion_unconditional_acg + box->nion_unconditional_mcg);
                 pc_calibrate(pc_cache, box, previous_ionize_box, perturbed_field, spin_temp,
-                             &ionbox_constants);
+                             &ionbox_constants, photons);
             }
             if (!matter_options_global->MINIMIZE_MEMORY) {
                 set_ionized_temperatures(box, perturbed_field, spin_temp, &ionbox_constants);
@@ -2055,7 +2085,10 @@ int ComputeIonizedBox(float redshift, float prev_redshift, PerturbedField *pertu
                                         &ionbox_constants, global_xH, global_photoionization_rate);
             }
 
-            if (!ionbox_constants.fix_mean) {
+            if (use_source_grid_budget) {
+                box->nion_unconditional_acg = source_grid_photons / HII_TOT_NUM_PIXELS;
+                box->nion_unconditional_mcg = 0.;
+            } else if (!ionbox_constants.fix_mean) {
                 // if we don't fix the mean, make the nion_unconditional in the output reflect the
                 // box since currently it is the global expected mean from the Unconditional MF
                 box->nion_unconditional_acg = curr_radius.nion_conditional_ave_acg;

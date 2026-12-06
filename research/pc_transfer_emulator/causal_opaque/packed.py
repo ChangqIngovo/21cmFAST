@@ -32,7 +32,7 @@ def compile_kernel(source, knot_values=()):
     return kernel
 
 
-def propagate(source, capacity, kernel, *, opacity=1., threads):
+def propagate(source, capacity, kernel, *, opacity=1., threads, audit=None):
     if type(threads) is not int or not 1 <= threads <= 32:
         raise ValueError("Use one to 32 threads")
     s,c=(np.ascontiguousarray(a, dtype=np.float64) for a in (source,capacity))
@@ -53,6 +53,15 @@ def propagate(source, capacity, kernel, *, opacity=1., threads):
     signed=(emitted-np.sum(absorbed,dtype=np.longdouble)-reserve)/(emitted or 1.)
     if rc or not np.isfinite(signed) or abs(signed)>1.e-10 or np.any(absorbed<0.) or np.any(absorbed>c):
         raise ValueError(f"Packed propagation returned code {rc}, residual {signed}")
+    if audit is not None:
+        if (not np.isfinite(retained[0]) or retained[0] < 0.
+                or not np.isfinite(escaped).all() or np.any(escaped < 0.)):
+            raise ValueError("Invalid unprocessed or escaped photon count")
+        audit.update(unprocessed=float(retained[0]), escaped=float(np.sum(escaped, dtype=np.longdouble)),
+                     crossings=events.value)
+        # A surviving cell can be small compared to the full box even when its
+        # local deficit is representable exactly in the transported inventory.
+        return (c-absorbed)/c, float(reserve), float(signed)
     return 1.-absorbed/c, float(reserve), float(signed)
 
 

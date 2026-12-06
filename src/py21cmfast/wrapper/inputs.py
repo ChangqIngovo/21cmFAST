@@ -1335,8 +1335,9 @@ class AstroOptions(InputStruct):
           ``f'/f = xH_global/xH_calibration``
         * global-budget: Coeval native ES amplitude selection with a global UV
           budget, the current X-ray electron baseline, and current-step recombinations.
-          Supports E-INTEGRAL centre-cell models, including Qin20; does not perform
-          a separate calibration simulation or change escape-fraction parameters.
+          Supports E-INTEGRAL centre-cell models, including Qin20. Coeval L-INTEGRAL
+          ACG-only models without recombinations, spin-temperature fluctuations or
+          reionization feedback use the realized sum of the cumulative photon grid.
     USE_REIONIZATION_PHOTOHEATING_FEEDBACK: bool, optional
         Whether to apply the reionization photoheating feedback on the turnover mass, see Sobacchi and Mesinger 2013 (https://arxiv.org/pdf/1301.6776).
     FIX_VCB_AVG: bool or None, optional
@@ -2635,9 +2636,20 @@ class InputParameters:
 
     def _validate_global_budget_options(self, options):
         """Reject configurations outside the native count solver's support."""
-        if self.matter_options.SOURCE_MODEL != "E-INTEGRAL":
+        model = self.matter_options.SOURCE_MODEL
+        if model not in ("E-INTEGRAL", "L-INTEGRAL"):
             raise ValueError(
-                "global-budget currently requires SOURCE_MODEL='E-INTEGRAL'"
+                "global-budget requires SOURCE_MODEL='E-INTEGRAL' or 'L-INTEGRAL'"
+            )
+        if model == "L-INTEGRAL" and (
+            options.USE_MCGS
+            or options.USE_TS_FLUCT
+            or options.USE_REIONIZATION_PHOTOHEATING_FEEDBACK
+            or options.RECOMB_MODEL != "none"
+        ):
+            raise ValueError(
+                "L-INTEGRAL global-budget requires coeval ACG sources without "
+                "spin-temperature fluctuations, recombinations or reionization feedback"
             )
         if options.IONISE_ENTIRE_SPHERE or options.USE_EXP_FILTER:
             raise ValueError(

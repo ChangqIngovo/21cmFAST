@@ -127,3 +127,55 @@ def test_native_global_budget_source_limits(qin20_inputs, escape_log10):
         assert pending > 0
         assert np.all(box.get("ionisation_rate_G12") > 0)
         assert np.all(box.get("z_reion") == 8)
+
+
+@pytest.fixture
+def lagrangian_inputs(qin20_inputs):
+    return qin20_inputs.evolve_input_structs(
+        SOURCE_MODEL="L-INTEGRAL",
+        PHOTON_CONS_TYPE="global-budget",
+        USE_MCGS=False,
+        USE_TS_FLUCT=False,
+        RECOMB_MODEL="none",
+        USE_REIONIZATION_PHOTOHEATING_FEEDBACK=False,
+        BOX_LEN=50,
+        R_BUBBLE_MAX=16.666666666666668,
+        V_CB_MODEL="NONE",
+    ).clone(node_redshifts=())
+
+
+@pytest.mark.parametrize("alpha", [-0.5, 0.5])
+def test_lagrangian_ledger_uses_realized_escaped_photons(lagrangian_inputs, alpha):
+    from py21cmfast import run_coeval
+
+    inputs = lagrangian_inputs.evolve_input_structs(ALPHA_ESC=alpha, F_ESC10_ACG=-1.22)
+    coeval = run_coeval(inputs=inputs, out_redshifts=8, write=False, regenerate=True)[0]
+    box = coeval.ionized_box
+    source = coeval.emissivity_fields.get("n_ion").astype(np.longdouble)
+    capacity = 1 + coeval.perturbed_field.get("density").astype(np.longdouble)
+    xhi = box.get("neutral_fraction").astype(np.longdouble)
+    photons = source.sum()
+    ions = np.sum(capacity * (1 - xhi))
+    assert photons > 0
+    assert ((xhi >= 0) & (xhi <= 1)).all()
+    np.testing.assert_allclose(box.pc_photons, photons, rtol=1e-13)
+    np.testing.assert_allclose(box.nion_unconditional_acg, photons / source.size, rtol=1e-7)
+    np.testing.assert_allclose(box.pc_ionized_atoms, ions, rtol=1e-12)
+    assert box.pc_ionized_atoms <= photons + 1e-12 * photons
+    assert box.pc_remaining_photons >= 0
+    assert abs(photons - ions - box.pc_remaining_photons) < 1e-12 * photons
+    assert abs(min(photons, capacity.sum()) - ions) <= box.pc_count_tolerance
+
+
+@pytest.mark.parametrize(
+    "setting",
+    [
+        {"USE_MCGS": True, "USE_TS_FLUCT": True, "RECOMB_MODEL": "inhomogeneous"},
+        {"USE_TS_FLUCT": True},
+        {"USE_REIONIZATION_PHOTOHEATING_FEEDBACK": True},
+        {"RECOMB_MODEL": "inhomogeneous"},
+    ],
+)
+def test_lagrangian_global_budget_validates_supported_physics(lagrangian_inputs, setting):
+    with pytest.raises(ValueError, match="L-INTEGRAL global-budget"):
+        lagrangian_inputs.evolve_input_structs(**setting)
