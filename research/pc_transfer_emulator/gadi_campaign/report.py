@@ -51,9 +51,9 @@ def _configuration(config, seed, epochs):
         raise ValueError("missing implementation digest")
 
 
-def _score_row(row, seed, z):
+def _score_row(row, seed, z, *, model_sha256=MODEL_SHA256):
     if (row.get("seed"), row.get("z"), row.get("model"), row.get("configuration")) != (
-            seed, z, METHOD, MODEL_SHA256):
+            seed, z, METHOD, model_sha256):
         raise ValueError("row seed, redshift, model or weights mismatch")
     inputs = row.get("input_sha256")
     if not isinstance(inputs, dict) or not _sha(inputs.get("native")) or inputs.get("reference", 1) is not None:

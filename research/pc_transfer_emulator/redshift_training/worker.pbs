@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+#PBS -P qp00
+#PBS -q normal
+#PBS -l ncpus=32,mem=128GB,jobfs=8GB,walltime=24:00:00
+#PBS -l storage=gdata/qp00+scratch/qp00
+#PBS -j oe
+set -euo pipefail
+
+work=${PC_Z_WORK:?}
+task=${PC_Z_TASK:?}
+parent=${PC_Z_PARENT:?}
+training_seed=${PC_Z_TRAIN_SEED:?}
+native=${PC_Z_NATIVE:?}
+threads=${PBS_NCPUS:?}
+repo=$(git -C "${PBS_O_WORKDIR:?}" rev-parse --show-toplevel)
+commit=$(basename "$work")
+
+require() { [[ -s "$1" ]] || { echo "Missing prerequisite: $1" >&2; exit 1; }; }
+case "$task" in
+    native) ;;
+    collect[0-9]) require "$work/done/native" ;;
+    fit)
+        for ((i=0; i<PC_Z_SHARDS; i++)); do require "$work/done/collect$i"; done ;;
+    eval[0-9]*) require "$work/fits/training.json" ;;
+    report) ;; # The reporter checks the complete evaluation ensemble.
+    *) echo "Unexpected experiment task $task" >&2; exit 2 ;;
+esac
+if ! type module >/dev/null 2>&1; then source /etc/profile.d/modules.sh; fi
+PC_MODULES=()
+source "$parent/runtime.env"
+module --force purge
+module load "${PC_MODULES[@]}"
+pc_python=$(<"$parent/python_path.txt")
+export CXX
+CXX=$(<"$parent/compiler_path.txt")
+src=$(mktemp -d "${PBS_JOBFS:?}/pc-redshift.XXXXXXXX")
+git -C "$repo" archive "$commit" research | tar -x -C "$src"
+cd "$src"
+export PYTHONPATH="$src:$(<"$parent/native_source_path.txt")"
+unset PYTHONHOME GOMP_CPU_AFFINITY OMP_PLACES
+export OMP_NUM_THREADS="$threads" OMP_THREAD_LIMIT="$threads" OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+export PYTHONUNBUFFERED=1
+experiment=research.pc_transfer_emulator.redshift_training
+echo "task=$task commit=$commit work=$work threads=$threads"
+
+case "$task" in
+    native)
+        "$pc_python" -m research.pc_transfer_emulator.native_replay.replay \
+            --seed "$training_seed" --output "$native" --dimension 128 --hires 384 --box 256 ;;
+    collect[0-9])
+        slice=$("$pc_python" -c 'from research.pc_transfer_emulator.gadi_campaign.protocol import redshifts
+import sys
+print(*redshifts()[int(sys.argv[1])::int(sys.argv[2])])' "${task#collect}" "$PC_Z_SHARDS")
+        read -r -a epochs <<< "$slice"
+        (( ${#epochs[@]} > 0 ))
+        "$pc_python" -m "$experiment.collect" --native "$native" \
+            --output "$work/samples/seed$training_seed" --seed "$training_seed" \
+            --threads "$threads" --redshifts "${epochs[@]}" ;;
+    fit)
+        "$pc_python" -m "$experiment.train" --seed "$training_seed" --samples "$work/samples" \
+            --output "$work/fits" ;;
+    eval[0-9]*)
+        seed=${task#eval}
+        "$pc_python" -m "$experiment.evaluate" --seed "$seed" --threads "$threads" \
+            --native "$PC_Z_PRIOR/native/seed$seed" --fits "$work/fits" --output "$work/evaluation" ;;
+    report)
+        "$pc_python" -m "$experiment.report" --evaluation "$work/evaluation" --fits "$work/fits" \
+            --output "$work/reports" ;;
+esac
+if [[ "$task" == native || "$task" == collect* ]]; then
+    echo "$PBS_JOBID" > "$work/done/$task.$PBS_JOBID.tmp"
+    mv "$work/done/$task.$PBS_JOBID.tmp" "$work/done/$task"
+fi
