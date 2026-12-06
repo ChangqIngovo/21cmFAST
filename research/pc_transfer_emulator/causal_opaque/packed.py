@@ -32,7 +32,12 @@ def compile_kernel(source, knot_values=()):
     return kernel
 
 
-def propagate(source, capacity, kernel, *, opacity=1., threads, audit=None):
+def propagate(source, capacity, kernel, *, opacity=1., threads, audit=None, inventory=None):
+    """Return xHI, reserve and signed ledger.
+
+    The audit exposes the escape and unprocessed photon counters. An optional
+    inventory dictionary receives the ionized-atom grid from this traversal.
+    """
     if type(threads) is not int or not 1 <= threads <= 32:
         raise ValueError("Use one to 32 threads")
     s,c=(np.ascontiguousarray(a, dtype=np.float64) for a in (source,capacity))
@@ -59,9 +64,10 @@ def propagate(source, capacity, kernel, *, opacity=1., threads, audit=None):
             raise ValueError("Invalid unprocessed or escaped photon count")
         audit.update(unprocessed=float(retained[0]), escaped=float(np.sum(escaped, dtype=np.longdouble)),
                      crossings=events.value)
-        # A surviving cell can be small compared to the full box even when its
-        # local deficit is representable exactly in the transported inventory.
-        return (c-absorbed)/c, float(reserve), float(signed)
+    if inventory is not None:
+        inventory["absorbed"] = absorbed
+    # Report the same stored observable as the finite teacher. Rounding the
+    # ionized fraction before taking its complement matters near saturation.
     return 1.-absorbed/c, float(reserve), float(signed)
 
 

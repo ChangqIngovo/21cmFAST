@@ -16,6 +16,29 @@ from research.pc_analytic.packed_reference import solve as solve_reference
 from .threshold_scan import total
 
 
+def solver_manifest(include_learned):
+    from research.pc_analytic import packed_reference
+
+    root = Path(packed_reference.__file__).parents[2]
+    paths = [
+        "research/pc_analytic/packed_reference.py", "research/pc_analytic/packed_reference.cpp",
+        "research/pc_analytic/transport_kernel.cpp", "research/pc_analytic/solver.py",
+        "research/pc_matched/rt.py",
+    ]
+    if include_learned:
+        paths += [
+            "research/pc_analytic/sparse_reference.cpp", "research/pc_analytic/packed_saturated.cpp",
+            "research/pc_transfer_emulator/opacity_network/hybrid.py",
+            "research/pc_transfer_emulator/opacity_network/run.py",
+            "research/pc_transfer_emulator/opacity_network/hybrid.cpp",
+            "research/pc_transfer_emulator/opacity_network/packed.cpp",
+            "research/pc_transfer_emulator/causal_opaque/packed.py",
+            "research/pc_transfer_emulator/source_limited.py",
+            "research/pc_transfer_emulator/photon_accounting/finite_learned.py",
+        ]
+    return {rel: sha(root/rel) for rel in paths}
+
+
 def endpoints(row, depth):
     """A parent bracket in the original nine-point uniform native scan."""
     if depth == row["bisections"]:
@@ -54,7 +77,10 @@ def run(args):
         raise ValueError("Use the native build and settings that generated the input brackets")
     box, z = archive["box_cMpc"], archive["z"]
     report = dict(source_brackets_sha256=sha(args.brackets), box_cMpc=box, grid=archive["dimension"],
-                  z=z, model_sha256=None, threads=args.threads, measurements=[])
+                  z=z, model_sha256=None, threads=args.threads, native_library_sha256=sha(args.shared_library),
+                  frozen_input_sha256=sha(args.template), solver_files_sha256=solver_manifest(args.model is not None),
+                  xHI_readout="1 - absorbed / capacity, float64, cell by cell before any global projection",
+                  measurements=[])
     if args.model is not None:
         from .finite_learned import solve_frozen
         report["model_sha256"] = sha(args.model)

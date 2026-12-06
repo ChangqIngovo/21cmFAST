@@ -9,7 +9,8 @@ from research.pc_transfer_emulator import source_limited
 from . import run
 
 
-def predict(model,source,capacity,z,*,box,threads=1,prefix=None,finite_readout=False):
+def predict(model,source,capacity,z,*,box,threads=1,prefix=None,finite_readout=False,inventory=None):
+    """Apply the frozen transport fit. The finite readout returns its delivered grid and counters."""
     if prefix is not None and (type(prefix) is not int or not 0<=prefix<=32):
         raise ValueError("The sparse prefix must contain between zero and 32 complete doses")
     if type(threads) is not int or not 1<=threads<=32:
@@ -30,7 +31,8 @@ def predict(model,source,capacity,z,*,box,threads=1,prefix=None,finite_readout=F
         audit = dict(local=True,prefix=32,signed_raw_ledger=float(signed))
         if finite_readout:
             audit.update(escaped=0., unprocessed=0., crossings=0)
-            return (c-s)/c, r, audit
+        if inventory is not None:
+            inventory["absorbed"] = s.copy()
         return y,r,audit
     lib=packed.compile_kernel(Path(__file__).with_suffix(".cpp"),values)
     lib.set_prefix_override.argtypes=[ctypes.c_int]
@@ -38,7 +40,8 @@ def predict(model,source,capacity,z,*,box,threads=1,prefix=None,finite_readout=F
     lib.set_prefix_override(-1 if prefix is None else prefix)
     k=run.CAMPAIGN_NH*run.CAMPAIGN_SIGMA*(1.+z)**2*box/len(c)*run.MPC_CM
     split = {} if finite_readout else None
-    front,r,signed=packed.propagate(s,c,lib,opacity=k,threads=threads,audit=split)
+    capture = {"inventory": inventory} if inventory is not None else {}
+    front,r,signed=packed.propagate(s,c,lib,opacity=k,threads=threads,audit=split,**capture)
     audit=dict(local=False,prefix=lib.last_prefix_count(),signed_raw_ledger=signed)
     if finite_readout:
         return front, r, dict(audit, **split)

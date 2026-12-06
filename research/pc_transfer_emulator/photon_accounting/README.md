@@ -35,7 +35,12 @@ The production transport uses a finite path in a periodic density field.
   interaction. It returns the remaining neutral fraction cell by cell, exposes
   escaped and unprocessed photons separately, and recounts absorbed photons
   from the delivered map. This avoids reconstructing a tiny neutral remainder
-  by subtracting two box totals. Neither the source slope nor a teacher output
+  by subtracting two box totals. The stored observable uses the same local
+  double-precision expression as the finite teacher, `1 - absorbed/capacity`.
+  In a nearly ionized matched control at $z=6.1$, the two transport kernels
+  returned identical absorbed counts in every cell. Reading the field as
+  `(capacity - absorbed)/capacity` gave a 5.239% difference in raw power.
+  With the same local readout the fields and spectra agree bit for bit. Neither the source slope nor a teacher output
   is required at inference. The original projection is available via the
   historical interface.
 * The periodic comparison moves each excess photon through a sequence of
@@ -89,6 +94,15 @@ tolerance limits the interpretation of narrower numerical derivatives. The
 finite teacher and the independent periodic control have different absorption
 laws at box saturation.
 
+The historical seed 105242 at $z=6$ is a separate endpoint regression. In the
+independently generated $128^3$ box, finite transport leaves one neutral grid
+cell at $(99,81,23)$ with $x_{\rm HI}=7.66054\times10^{-15}$. The old
+projected model returns zero everywhere. The finite model with the local
+`1 - absorbed/capacity` readout recovers the same cell with zero field MAE
+and zero raw and normalized shell error. The independently measured ledger
+is $1.45\times10^{-16}$. The Gadi pilot can repeat the same comparison on
+the original stored input and production checkpoint.
+
 ## Reproduce on Gadi
 
 From the project checkout, with the original budget-match campaign and its
@@ -123,6 +137,9 @@ saturation we compare the endpoint and any remaining strong neutral cells.
 * [14 archived source-field controls](archived_controls_results.json)
 * [Nested native yield perturbations](observed_threshold_scan.json)
 * [Direct finite-transport and learned perturbations](observed_finite_thresholds.json)
+* [Paired floating-point readouts at the $z=6.1$ endpoint](observed_roundoff.json)
+* [Seed 105242 endpoint reproduction](observed_endpoint.json)
+* [Coarse and science-resolution coeval scores](verification/summary.json)
 
 The default PBS path checks full coeval regeneration first. If the regenerated
 initial density, escaped source, absorber capacity or stock neutral fraction has

@@ -9,14 +9,16 @@ from research.pc_transfer_emulator.fesc_validation.protocol import MODEL_SHA256
 from research.pc_transfer_emulator.opacity_network import hybrid
 
 
-def solve_frozen(source, capacity, *, redshift, box_len, threads, model_path, expected_sha256=MODEL_SHA256):
+def solve_frozen(source, capacity, *, redshift, box_len, threads, model_path, expected_sha256=MODEL_SHA256,
+                 inventory=None):
     """Read the surviving neutral inventory directly. Counts use native mean-cell units."""
     raw_model = Path(model_path).read_bytes()
     model_sha = hashlib.sha256(raw_model).hexdigest()
     if model_sha != expected_sha256:
         raise ValueError(f"Unexpected finite opacity checkpoint {model_sha}")
+    capture = {"inventory": inventory} if inventory is not None else {}
     y, reserve, audit = hybrid.predict(json.loads(raw_model), source, capacity, redshift, box=box_len,
-                                       threads=threads, finite_readout=True)
+                                       threads=threads, finite_readout=True, **capture)
     if not np.isfinite(y).all() or np.any((y < 0.) | (y > 1.)):
         raise ValueError("Invalid transported neutral fraction")
 

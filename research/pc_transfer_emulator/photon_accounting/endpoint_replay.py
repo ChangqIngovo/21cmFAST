@@ -68,16 +68,18 @@ def evaluate(fields, provenance, model_path, expected_sha256, threads):
     x, s, c = (fields[key] for key in ("x", "s", "c"))
     t, ta = packed_reference.solve(s, c, box_len=BOX, redshift=Z, threads=threads)
     b, reserve, ba = hybrid.predict(json.loads(model_path.read_text()), s, c, Z, box=BOX, threads=threads)
+    inventory = {}
     f, fa = solve_frozen(s, c, redshift=Z, box_len=BOX, threads=threads,
-                         model_path=model_path, expected_sha256=expected_sha256)
-    return summarize(fields, provenance, expected_sha256, t, ta, b, reserve, ba, f, fa)
+                         model_path=model_path, expected_sha256=expected_sha256, inventory=inventory)
+    return summarize(fields, provenance, expected_sha256, t, ta, b, reserve, ba, f, fa, inventory["absorbed"])
 
 
 def summarize(fields, provenance, model_sha, teacher, teacher_audit, baseline, reserve,
-              baseline_audit, finite, finite_audit):
+              baseline_audit, finite, finite_audit, absorbed_inventory):
     x, s, c = (fields[key] for key in ("x", "s", "c"))
     out = dict(seed=SEED, z=Z, box_cMpc=BOX, side=128, highres_side=384,
                model_sha256=model_sha, campaign_model=model_sha == MODEL_SHA256,
+               finite_readout_convention="1 - absorbed / capacity",
                native=dict(provenance, array_sha256=fingerprint(fields)), historical=HISTORICAL)
     comparison = dict(teacher_mass=float(np.average(teacher, weights=c)),
                       teacher_volume=float(teacher.mean()), native_MAE=float(np.abs(x-teacher).mean()))
@@ -85,14 +87,23 @@ def summarize(fields, provenance, model_sha, teacher, teacher_audit, baseline, r
                           maximum_xHI=float(teacher.max()), ledger=teacher_audit["relative_photon_residual"],
                           emitted=teacher_audit["emitted"], absorbed=teacher_audit["absorbed"],
                           escaped=teacher_audit["escaped_photons"], unprocessed=teacher_audit["unresolved_photons"])
+    if 0 < out["teacher"]["positive_cells"] <= 8:
+        out["teacher"]["positive_grid_cells"] = [
+            {"index": loc.tolist(), "xhi": float(teacher[tuple(loc)])} for loc in np.argwhere(teacher > 0)
+        ]
     out["reproduces_historical_teacher_scalars"] = all(
         math.isclose(number, HISTORICAL[key], rel_tol=1.e-8, abs_tol=0.) for key, number in comparison.items())
     keep = ("strict_pass", "strict_failures", "MAE", "predicted_mass", "core_fp", "core_fn", "false_saturation",
             "missed_saturation", "worst_low_k_fractional_error", "worst_normalized_low_k_fractional_error",
             "both_power_pass", "relative_ledger")
+    if not np.array_equal(1. - absorbed_inventory / c, finite):
+        raise ValueError("Observable differs from the canonical finite-transport readout")
+    alternative = (c - absorbed_inventory) / c
+    finite_reserve = finite_audit["escaped"] + finite_audit["unprocessed"]
     for name, pred, reservoir, audit in (
         ("baseline_projection", baseline, reserve, baseline_audit),
-        ("finite_readout", finite, finite_audit["escaped"] + finite_audit["unprocessed"], finite_audit),
+        ("finite_readout", finite, finite_reserve, finite_audit),
+        ("alternative_deficit_over_capacity", alternative, finite_reserve, finite_audit),
     ):
         metrics = series.score_field(SEED, Z, BOX, x, s, c, teacher, pred, reservoir)
         row = {key: metrics[key] for key in keep}
@@ -101,6 +112,10 @@ def summarize(fields, provenance, model_sha, teacher, teacher_audit, baseline, r
         if abs(row["signed_raw_ledger"]) > 1.e-10 or out["teacher"]["ledger"] > 1.e-10:
             row["strict_failures"] = row["strict_failures"] + ["transport_ledger"]
             row["strict_pass"] = False
+        if name == "baseline_projection":
+            total_s = s.sum(dtype=np.longdouble)
+            total_c = c.sum(dtype=np.longdouble)
+            row["unclipped_global_target_mass"] = float(1. - (total_s - reserve) / total_c)
         if name == "finite_readout":
             row.update({k: audit[k] for k in ("emitted", "absorbed", "escaped", "unprocessed")})
         out[name] = row

@@ -219,7 +219,7 @@ def run(coarse, fine, output, archive, fine_seeds):
         with (stage / "per_coeval.csv.gz").open("wb") as raw:
             with gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as zipped:
                 with io.TextIOWrapper(zipped, encoding="utf8", newline="") as stream:
-                    writer=csv.DictWriter(stream, fieldnames=list(cases[0]))
+                    writer=csv.DictWriter(stream, fieldnames=list(dict.fromkeys(k for r in cases for k in r)))
                     writer.writeheader()
                     writer.writerows(cases)
         save_csv(stage/"by_redshift.csv",metrics)

@@ -27,9 +27,12 @@ class FiniteLearnedTests(TestCase):
                 array[:] = ions.ravel()
                 ctypes.c_longdouble.from_address(ua).value = gap
                 return 0
-        audit = {}
-        field, reserve, _ = packed.propagate(s, c, Kernel(), threads=1, audit=audit)
-        self.assertEqual(field.flat[7], gap/c.flat[7])
+        audit, inventory = {}, {}
+        field, reserve, _ = packed.propagate(s, c, Kernel(), threads=1, audit=audit, inventory=inventory)
+        np.testing.assert_array_equal(inventory["absorbed"], ions)
+        self.assertEqual(field.flat[7], 1. - ions.flat[7]/c.flat[7])
+        self.assertGreater(field.flat[7], 0.)
+        self.assertNotEqual(field.flat[7], gap/c.flat[7])
         self.assertGreater(audit["unprocessed"], 0)
         self.assertEqual(audit["escaped"], 0)
         self.assertEqual(len(packed.propagate(s, c, Kernel(), threads=1)), 3)
@@ -47,7 +50,7 @@ class FiniteLearnedTests(TestCase):
                                      expected_sha256=PUBLIC_SHA)
         self.assertEqual(old.max(), 0.)
         self.assertEqual(raw.flat[7], field.flat[7])
-        self.assertAlmostEqual(data["neutral_atoms"]/gap, 1.)
+        self.assertEqual(data["neutral_atoms"], c.flat[7]*field.flat[7])
         self.assertLess(data["relative_ledger"], 1.e-10)
 
     def test_direct_and_wrong_model_identity(self):

@@ -22,7 +22,17 @@ def score(fields, teacher, prediction, *, box):
     return row
 
 
-def compare(fields, model, output, threads, model_sha, grid, truth_dir=None):
+def recount(field, source, capacity, audit):
+    """Recount a particular published floating-point fraction, retaining the native transport counters."""
+    c = np.asarray(capacity, dtype=np.longdouble)
+    photons = np.sum(source, dtype=np.longdouble)
+    absorbed = np.sum(c*(1 - np.asarray(field, dtype=np.longdouble)))
+    residual = abs(photons - absorbed - audit["escaped"] - audit["unprocessed"]) / (photons or 1.)
+    return dict(audit,absorbed=float(absorbed),neutral_atoms=float(np.sum(c*field)),relative_ledger=float(residual))
+
+
+def compare(fields, model, output, threads, model_sha, grid, truth_dir=None, readout="canonical"):
+    formula = {"canonical":"1 - absorbed / capacity","remaining":"(capacity - absorbed) / capacity"}[readout]
     for folder in sorted((fields / f"N{grid}").glob("seed*/z*/*")):
         ident = json.loads((folder / "identity.json").read_bytes())
         alpha = ident["alpha_esc"]
@@ -39,7 +49,8 @@ def compare(fields, model, output, threads, model_sha, grid, truth_dir=None):
         dest = output / rel / "finite.json"
         if dest.exists():
             old = json.loads(dest.read_bytes())
-            if old["fields_sha256"] != sha or old["model_sha256"] != model_sha:
+            if (old["fields_sha256"] != sha or old["model_sha256"] != model_sha
+                    or old.get("readout_convention") != formula):
                 raise ValueError(f"Existing score belongs to different inputs: {dest}")
             continue
         with np.load(path,allow_pickle=False) as f:
@@ -62,10 +73,15 @@ def compare(fields, model, output, threads, model_sha, grid, truth_dir=None):
             if receipt["npz_sha256"] != sha or receipt["finite_xHI_raw_sha256"] != hashlib.sha256(np.ascontiguousarray(t)).hexdigest():
                 raise ValueError(f"Finite reference differs from its coeval receipt: {saved}")
             ta = receipt["finite_audit"]
+        inventory = {} if readout == "remaining" else None
         y, audit = solve_frozen(data["s"],data["c"],model_path=model,expected_sha256=model_sha,
-                                box_len=box,redshift=z,threads=threads)
+                                box_len=box,redshift=z,threads=threads,inventory=inventory)
+        if inventory is not None:
+            y = (data["c"]-inventory["absorbed"])/data["c"]
+            audit = recount(y,data["s"],data["c"],audit)
         row = dict(grid=grid,seed=ident["seed"],z=z,box_len=box,arm=ident["arm"],
                    alpha_esc=ident["alpha_esc"],fields_sha256=sha,model_sha256=model_sha,
+                   readout_convention=formula,
                    teacher_xHI_volume=float(np.mean(t)),teacher_xHI_mass=float(np.average(t,weights=data["c"])),
                    xhi_sha256=hashlib.sha256(np.ascontiguousarray(y)).hexdigest(),
                    teacher_xhi_sha256=hashlib.sha256(np.ascontiguousarray(t)).hexdigest(),
@@ -89,9 +105,11 @@ def summarize(output, grid):
         contrasts.append(dict(seed=seed,z=z,arm=arm,**{k: rise[k]-fall[k] for k in (
             "teacher_xHI_mass","teacher_xHI_volume","xHI_mass","xHI_volume")}))
     models = {r["model_sha256"] for r in rows}
-    if len(models) != 1:
-        raise ValueError("Zero or multiple checkpoints in score collection")
-    return dict(grid=grid,cubes=len(rows),checkpoint=models.pop(),core_fp=sum(r["core_fp"] for r in rows),
+    formulas = {r["readout_convention"] for r in rows}
+    if len(models) != 1 or len(formulas) != 1:
+        raise ValueError("Incomplete or mixed checkpoint/readout identities")
+    return dict(grid=grid,cubes=len(rows),checkpoint=models.pop(),readout_convention=formulas.pop(),
+                field_origin="actual_forward_run",core_fp=sum(r["core_fp"] for r in rows),
                 core_fn=sum(r["core_fn"] for r in rows),max_MAE=max(r["MAE_vs_finite"] for r in rows),
                 max_ledger=max(r["learned_audit"]["relative_ledger"] for r in rows),
                 both_power_pass=sum(r["both_primary_power_pass_5pct"] is True for r in rows),
@@ -109,6 +127,7 @@ if __name__ == "__main__":
     cli.add_argument("--model-sha",default=MODEL_SHA256)
     cli.add_argument("--threads",default=1,type=int)
     cli.add_argument("--grid",choices=(32,128),type=int,required=True)
+    cli.add_argument("--readout",choices=("canonical","remaining"),default="canonical")
     cli.add_argument("--truth-dir",type=Path)
     args = cli.parse_args()
     compare(**vars(args))

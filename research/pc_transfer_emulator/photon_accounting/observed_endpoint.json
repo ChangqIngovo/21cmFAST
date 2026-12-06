@@ -1,0 +1,124 @@
+{
+  "seed": 105242,
+  "z": 6.0,
+  "box_cMpc": 256.0,
+  "side": 128,
+  "highres_side": 384,
+  "model_sha256": "bfdabecce25ccf41646ab6406e587fcd11c687390af6d16c203992f35627d648",
+  "campaign_model": false,
+  "finite_readout_convention": "1 - absorbed / capacity",
+  "native": {
+    "source": "native_c_abi_regeneration",
+    "template_sha256": "7c93405fa21ba7a8f4f5555a6c34c5eb07f44744f26ce8300d5cc9546cfe7740",
+    "binary_sha256": "a74a530ae42fde30293319d871249266a5b58d124883e2d7a930e0dcc74dd67c",
+    "initial_density_sha256": "3b49649af45f9e41b576a40d672aba3ac5162f1520ef1ff62e5c13851d4f8be8",
+    "log10_fesc10": -1.22,
+    "alpha_esc": 0.0,
+    "POP2_ION": 5000.0,
+    "array_sha256": {
+      "x": "0adb2709c349c2dc612f0c8fb3c1d0aa6b74537416423e3ae945dc7b45574c66",
+      "s": "d85d2cf93ac7606cd31a39e631154471bea85dccf3084e195a3213c5a6ed3df5",
+      "c": "dada4e97f75199baa67fe233c3d3fa59a81213eb2700bd8c49d4c15553da7afc"
+    }
+  },
+  "historical": {
+    "teacher_mass": 2.6124453939229452e-21,
+    "teacher_volume": 3.65282958503417e-21,
+    "native_MAE": 0.00955979656626127,
+    "baseline_predicted_mass": 0.0
+  },
+  "teacher": {
+    "teacher_mass": 2.6124450680521752e-21,
+    "teacher_volume": 3.65282958503417e-21,
+    "native_MAE": 0.009559797131050818,
+    "positive_cells": 1,
+    "maximum_xHI": 7.66053886991358e-15,
+    "ledger": 1.3427686193142836e-16,
+    "emitted": 2835464.085570636,
+    "absorbed": 2097151.9996329504,
+    "escaped": 738312.0516762454,
+    "unprocessed": 0.03426143994091023,
+    "positive_grid_cells": [
+      {
+        "index": [
+          99,
+          81,
+          23
+        ],
+        "xhi": 7.66053886991358e-15
+      }
+    ]
+  },
+  "reproduces_historical_teacher_scalars": false,
+  "baseline_projection": {
+    "strict_pass": false,
+    "strict_failures": [
+      "endpoint",
+      "raw_low_k",
+      "normalized_low_k"
+    ],
+    "MAE": 3.65282958503417e-21,
+    "predicted_mass": 0.0,
+    "core_fp": 0,
+    "core_fn": 0,
+    "false_saturation": true,
+    "missed_saturation": false,
+    "worst_low_k_fractional_error": 1.0,
+    "worst_normalized_low_k_fractional_error": null,
+    "both_power_pass": false,
+    "relative_ledger": 1.4498212384116003e-16,
+    "positive_cells": 0,
+    "maximum_xHI": 0.0,
+    "signed_raw_ledger": 1.272603044999563e-16,
+    "unclipped_global_target_mass": -1.960237527853792e-16
+  },
+  "finite_readout": {
+    "strict_pass": true,
+    "strict_failures": [],
+    "MAE": 0.0,
+    "predicted_mass": 2.6124450680521752e-21,
+    "core_fp": 0,
+    "core_fn": 0,
+    "false_saturation": false,
+    "missed_saturation": false,
+    "worst_low_k_fractional_error": 0.0,
+    "worst_normalized_low_k_fractional_error": 0.0,
+    "both_power_pass": true,
+    "relative_ledger": 1.4498212384116003e-16,
+    "positive_cells": 1,
+    "maximum_xHI": 7.66053886991358e-15,
+    "signed_raw_ledger": 1.272603044999563e-16,
+    "emitted": 2835464.085570636,
+    "absorbed": 2097151.9996329504,
+    "escaped": 738312.0516762105,
+    "unprocessed": 0.03426147486991706
+  },
+  "alternative_deficit_over_capacity": {
+    "strict_pass": true,
+    "strict_failures": [],
+    "MAE": 2.5736968503941e-23,
+    "predicted_mass": 2.594038401420311e-21,
+    "core_fp": 0,
+    "core_fn": 0,
+    "false_saturation": false,
+    "missed_saturation": false,
+    "worst_low_k_fractional_error": 0.014041881575581505,
+    "worst_normalized_low_k_fractional_error": 1.7763568394002505e-15,
+    "both_power_pass": true,
+    "relative_ledger": 1.4498212384116003e-16,
+    "positive_cells": 1,
+    "maximum_xHI": 7.606564534941603e-15,
+    "signed_raw_ledger": 1.272603044999563e-16
+  },
+  "finite_readout_verification": {
+    "method": "Reconstructed absorbed cells from native (capacity-absorbed)/capacity output and evaluated canonical 1-absorbed/capacity.",
+    "every_cell_roundtrip_identical": true,
+    "neighboring_representable_absorptions_excluded_for_every_cell": true,
+    "max_abs_difference_from_alternative": 5.3974334971976876e-17,
+    "current_solve_frozen_readout_matches": true,
+    "transport_replay": "Cached native absorption and aggregate counters, with unique absorption verified at every cell.",
+    "packed_wrapper_sha256": "173b7a61e155e6cfca0d0cb3ad94459b4af9aea478eedf56ef0538d974bbb461",
+    "hybrid_wrapper_sha256": "10f84879eae94cf1f616663a9a2f94be22d569e238a5efbde25c97e0d383816d",
+    "finite_wrapper_sha256": "a541274c4c32ed6a8d61f733ccd10cfcf1c88d03299e5c75a53a5a4017c0ae2a"
+  }
+}

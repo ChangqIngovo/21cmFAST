@@ -4,6 +4,7 @@
   "core_fn": 0,
   "core_fp": 0,
   "cubes": 12,
+  "field_origin": "actual_forward_run",
   "fields": [
     {
       "MAE_vs_finite": 2.1194924317226252e-10,
@@ -155,6 +156,7 @@
   "max_ledger": 5.590442046725389e-17,
   "max_normalized_power_fraction": 9.732092909331413e-10,
   "max_raw_power_fraction": 9.752683105546112e-10,
+  "readout_convention": "(capacity - absorbed) / capacity",
   "rising_minus_falling": [
     {
       "arm": "matched",
