@@ -1,0 +1,300 @@
+{
+  "comparisons": [
+    {
+      "IC_sha256": "6364e243585032cc931f78065d8aa50ffb13e82273b57a44dda2d3b20c4180ff",
+      "box_cMpc": 256.0,
+      "cases": {
+        "falling": {
+          "alpha_esc": -0.5,
+          "emitted_per_H": 1.0593133726555897,
+          "file_sha256": "f7eb7267aad7fcac61dafdf178d769cadd9ac5e76ba08f15f99d27c64d9317bf",
+          "trace_1_periods": {
+            "absorbed": 32562.4651478296,
+            "atom_total": 32767.999999453314,
+            "emitted": 34711.580594599254,
+            "escaped_per_H": 0.06558579522799833,
+            "escaped_photons": 2149.1153379951943,
+            "neutral_core_cells_per_original_box": 0,
+            "relative_photon_residual": 1.1687675718277345e-16,
+            "remaining_photons": 0.00010877445479836436,
+            "tile_translation_max_abs_error": 0.0,
+            "xHI_mass": 0.006272425891941579,
+            "xHI_volume": 0.008319689390310706
+          },
+          "trace_2_periods": {
+            "absorbed": 262105.5237378753,
+            "atom_total": 262143.9999956265,
+            "emitted": 277692.64475679403,
+            "escaped_per_H": 0.05946014251095117,
+            "escaped_photons": 15587.119598130736,
+            "neutral_core_cells_per_original_box": 0,
+            "relative_photon_residual": 1.2261152883262056e-16,
+            "remaining_photons": 0.0014207879524838337,
+            "tile_translation_max_abs_error": 0.0,
+            "xHI_mass": 0.00014677527523742088,
+            "xHI_volume": 0.00020070410706371676
+          }
+        },
+        "rising": {
+          "alpha_esc": 0.5,
+          "emitted_per_H": 1.0593133659577367,
+          "file_sha256": "e7853ebf7df9a113eeeae640fde0b158158f57ac4cb1c92c195c69de652b31d2",
+          "trace_1_periods": {
+            "absorbed": 31695.459156275923,
+            "atom_total": 32767.999999453314,
+            "emitted": 34711.58037512401,
+            "escaped_per_H": 0.0920447149321932,
+            "escaped_photons": 3016.121218847787,
+            "neutral_core_cells_per_original_box": 177,
+            "relative_photon_residual": 1.1106842251631553e-16,
+            "remaining_photons": 2.956740201864893e-10,
+            "tile_translation_max_abs_error": 0.0,
+            "xHI_mass": 0.03273134897446548,
+            "xHI_volume": 0.039471509278032973
+          },
+          "trace_2_periods": {
+            "absorbed": 260501.53549353537,
+            "atom_total": 262143.9999956265,
+            "emitted": 277692.6430009921,
+            "escaped_per_H": 0.0655788708028455,
+            "escaped_photons": 17191.107507454322,
+            "neutral_core_cells_per_original_box": 27,
+            "relative_photon_residual": 1.1603237436062013e-16,
+            "remaining_photons": 2.3653921614919145e-09,
+            "tile_translation_max_abs_error": 0.0,
+            "xHI_mass": 0.006265504845117788,
+            "xHI_volume": 0.007632180066310905
+          }
+        }
+      },
+      "directions": 24,
+      "doses": 8,
+      "exhaustion_tolerance": 1e-07,
+      "grid": 32,
+      "method": "characteristic",
+      "rising_minus_falling": {
+        "trace_1_periods": {
+          "xHI_mass": 0.026458923082523903,
+          "xHI_volume": 0.031151819887722268
+        },
+        "trace_2_periods": {
+          "xHI_mass": 0.0061187295698803676,
+          "xHI_volume": 0.0074314759592471885
+        }
+      },
+      "seed": 107031,
+      "source_kernel": {
+        "compiler": "/usr/bin/g++",
+        "compiler_version": "g++ (Debian 14.2.0-19) 14.2.0\nCopyright (C) 2024 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+        "flags": [
+          "-O3",
+          "-std=c++17",
+          "-shared",
+          "-fPIC",
+          "-fopenmp"
+        ],
+        "source_sha256": "05e067f72f8f2c78ed6f6297bc13d9e72324dd5c25140a38f023a43de0b29a52"
+      },
+      "z": 6.4
+    },
+    {
+      "IC_sha256": "8d7fab5fc06b7d86352c9ee0fafa1bff8df890b30f44f39442914b5d0478422d",
+      "box_cMpc": 256.0,
+      "cases": {
+        "falling": {
+          "alpha_esc": -0.5,
+          "emitted_per_H": 1.066729425779843,
+          "file_sha256": "a5b3a43115de418e38b35abe060ed4826570f283ecda8482ad47ff4afb179edd",
+          "trace_1_periods": {
+            "absorbed": 32542.58301122031,
+            "atom_total": 32768.00000256323,
+            "emitted": 34954.58982668818,
+            "escaped_per_H": 0.07360860642331507,
+            "escaped_photons": 2412.0068154678643,
+            "neutral_core_cells_per_original_box": 1,
+            "relative_photon_residual": 1.1490172918056813e-16,
+            "remaining_photons": 1.4107808785673957e-17,
+            "tile_translation_max_abs_error": 0.0,
+            "xHI_mass": 0.006879180643471992,
+            "xHI_volume": 0.009137469317120839
+          },
+          "trace_2_periods": {
+            "absorbed": 261798.43075410154,
+            "atom_total": 262144.00002050586,
+            "emitted": 279636.7186135054,
+            "escaped_per_H": 0.06804766791537649,
+            "escaped_photons": 17838.28785940383,
+            "neutral_core_cells_per_original_box": 1,
+            "relative_photon_residual": 1.2135574050561553e-16,
+            "remaining_photons": 1.1286247028539166e-16,
+            "tile_translation_max_abs_error": 0.0,
+            "xHI_mass": 0.0013182421355334183,
+            "xHI_volume": 0.001896266723124954
+          }
+        },
+        "rising": {
+          "alpha_esc": 0.5,
+          "emitted_per_H": 1.066729420938354,
+          "file_sha256": "f9582b12c8fdeb6234e6644b9af80e0d7a24fb5d2c0cd575d1fa277bcd69b11b",
+          "trace_1_periods": {
+            "absorbed": 31707.798473696825,
+            "atom_total": 32768.00000256323,
+            "emitted": 34954.58966804227,
+            "escaped_per_H": 0.09908420392124821,
+            "escaped_photons": 3246.7911943454374,
+            "neutral_core_cells_per_original_box": 235,
+            "relative_photon_residual": 1.1078539175165878e-16,
+            "remaining_photons": 0.0,
+            "tile_translation_max_abs_error": 0.0,
+            "xHI_mass": 0.03235478298289411,
+            "xHI_volume": 0.03894508637598462
+          },
+          "trace_2_periods": {
+            "absorbed": 259636.14387100082,
+            "atom_total": 262144.00002050586,
+            "emitted": 279636.71734433813,
+            "escaped_per_H": 0.0762961329337035,
+            "escaped_photons": 20000.57347333729,
+            "neutral_core_cells_per_original_box": 94,
+            "relative_photon_residual": 1.1403780692234968e-16,
+            "remaining_photons": 3.8398826945350394e-20,
+            "tile_translation_max_abs_error": 0.0,
+            "xHI_mass": 0.009566711995349402,
+            "xHI_volume": 0.01170467722690272
+          }
+        }
+      },
+      "directions": 24,
+      "doses": 8,
+      "exhaustion_tolerance": 1e-07,
+      "grid": 32,
+      "method": "characteristic",
+      "rising_minus_falling": {
+        "trace_1_periods": {
+          "xHI_mass": 0.02547560233942212,
+          "xHI_volume": 0.029807617058863783
+        },
+        "trace_2_periods": {
+          "xHI_mass": 0.008248469859815984,
+          "xHI_volume": 0.009808410503777766
+        }
+      },
+      "seed": 107097,
+      "source_kernel": {
+        "compiler": "/usr/bin/g++",
+        "compiler_version": "g++ (Debian 14.2.0-19) 14.2.0\nCopyright (C) 2024 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+        "flags": [
+          "-O3",
+          "-std=c++17",
+          "-shared",
+          "-fPIC",
+          "-fopenmp"
+        ],
+        "source_sha256": "05e067f72f8f2c78ed6f6297bc13d9e72324dd5c25140a38f023a43de0b29a52"
+      },
+      "z": 6.4
+    },
+    {
+      "IC_sha256": "b09bce2ebf382b0549dacf0241f6f081aba63beb9ee6adf9acbdfb04959e8576",
+      "box_cMpc": 256.0,
+      "cases": {
+        "falling": {
+          "alpha_esc": -0.5,
+          "emitted_per_H": 1.059450826370387,
+          "file_sha256": "cfbe09b810658c2f44db6e5ceb4893e3f945cf3ec6c11ee1a3a9637437bf1946",
+          "trace_1_periods": {
+            "absorbed": 32545.733242169998,
+            "atom_total": 32767.999975628685,
+            "emitted": 34716.084652684636,
+            "escaped_per_H": 0.06623386877820511,
+            "escaped_photons": 2170.3514105100185,
+            "neutral_core_cells_per_original_box": 1,
+            "relative_photon_residual": 1.15473658317817e-16,
+            "remaining_photons": 4.616938461980486e-09,
+            "tile_translation_max_abs_error": 0.0,
+            "xHI_mass": 0.006783042407958988,
+            "xHI_volume": 0.00902271115405375
+          },
+          "trace_2_periods": {
+            "absorbed": 261989.35515915442,
+            "atom_total": 262143.99980502948,
+            "emitted": 277728.6772214771,
+            "escaped_per_H": 0.060040748878447986,
+            "escaped_photons": 15739.322062285693,
+            "neutral_core_cells_per_original_box": 0,
+            "relative_photon_residual": 1.1854054760348184e-16,
+            "remaining_photons": 3.6935507697458336e-08,
+            "tile_translation_max_abs_error": 0.0,
+            "xHI_mass": 0.0005899225082018687,
+            "xHI_volume": 0.0008147259689917497
+          }
+        },
+        "rising": {
+          "alpha_esc": 0.5,
+          "emitted_per_H": 1.0594508206900384,
+          "file_sha256": "47300a1f7eefa28ea3611580fc33a0ccc9376d6fe6bd6b321dc4c4f8e8d1f194",
+          "trace_1_periods": {
+            "absorbed": 31791.066838307466,
+            "atom_total": 32767.999975628685,
+            "emitted": 34716.08446655097,
+            "escaped_per_H": 0.08926445405331404,
+            "escaped_photons": 2925.0176282435023,
+            "neutral_core_cells_per_original_box": 199,
+            "relative_photon_residual": 1.115976737084155e-16,
+            "remaining_photons": 0.0,
+            "tile_translation_max_abs_error": 0.0,
+            "xHI_mass": 0.02981363336327565,
+            "xHI_volume": 0.036485897395369074
+          },
+          "trace_2_periods": {
+            "absorbed": 260670.50743138551,
+            "atom_total": 262143.99980502948,
+            "emitted": 277728.6757324078,
+            "escaped_per_H": 0.06507173732977695,
+            "escaped_photons": 17058.16549788998,
+            "neutral_core_cells_per_original_box": 28,
+            "relative_photon_residual": 1.1473172117042396e-16,
+            "remaining_photons": 0.0028031322551627636,
+            "tile_translation_max_abs_error": 0.0,
+            "xHI_mass": 0.005620927332839533,
+            "xHI_volume": 0.006960154465195423
+          }
+        }
+      },
+      "directions": 24,
+      "doses": 8,
+      "exhaustion_tolerance": 1e-07,
+      "grid": 32,
+      "method": "characteristic",
+      "rising_minus_falling": {
+        "trace_1_periods": {
+          "xHI_mass": 0.023030590955316663,
+          "xHI_volume": 0.027463186241315322
+        },
+        "trace_2_periods": {
+          "xHI_mass": 0.005031004824637664,
+          "xHI_volume": 0.006145428496203673
+        }
+      },
+      "seed": 107137,
+      "source_kernel": {
+        "compiler": "/usr/bin/g++",
+        "compiler_version": "g++ (Debian 14.2.0-19) 14.2.0\nCopyright (C) 2024 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+        "flags": [
+          "-O3",
+          "-std=c++17",
+          "-shared",
+          "-fPIC",
+          "-fopenmp"
+        ],
+        "source_sha256": "05e067f72f8f2c78ed6f6297bc13d9e72324dd5c25140a38f023a43de0b29a52"
+      },
+      "z": 6.4
+    }
+  ],
+  "seeds": [
+    107031,
+    107097,
+    107137
+  ]
+}

@@ -35,6 +35,7 @@ class AccountingCampaignTests(unittest.TestCase):
                     methods = campaign.measure({"c": c, "s": s, "x": x}, {
                         "periodic": (closed, audit, .1),
                         "global_budget_ES": (closed, native_audit, .1),
+                        "continuous_budget_ES": (closed, native_audit, .1),
                         "finite_learned": (shifted, mock_audit, .1)}, z, 1)
                     self.assertTrue(methods["periodic"]["closed_mass_within_tolerance"])
                     self.assertFalse(methods["stock_ES"]["closed_mass_within_tolerance"])
@@ -52,9 +53,15 @@ class AccountingCampaignTests(unittest.TestCase):
             self.assertEqual(shifted["finite_power_applicable"], 10)
             self.assertEqual(shifted["finite_power_passes"], 10)
             self.assertEqual(shifted["finite_both_power_passes"], 0)
+            self.assertEqual(shifted["finite_both_power_passes_1pct"], 0)
             self.assertEqual(shifted["finite_core_passes"], 10)
             self.assertFalse(shifted["retains_finite_reference_metrics"])
             self.assertEqual(shifted["ledger_passes"], 0)
+            production = result["production_finite_validation"]
+            self.assertFalse(production["passed"])
+            for check in ("verified_archives_and_production_weights", "full_seed_and_redshift_matrix",
+                          "historical_endpoint", "finite_learned_field_power_ledger_and_slope"):
+                self.assertFalse(production["checks"][check])
             with (work/"reports"/"matched_power.csv").open() as f:
                 read = list(csv.DictReader(f))
             self.assertTrue(any(row["periodic_status"] == "interpolated" for row in read))
@@ -78,6 +85,18 @@ class AccountingCampaignTests(unittest.TestCase):
         partial = campaign.primary_power([1,0,0], [1,0,0], primary, .1, .1)
         self.assertEqual(partial["primary_undefined"], 1)
         self.assertFalse(partial["primary_normalized_power_pass_5pct"])
+        self.assertIsNone(campaign._strict_primary_power(both_zero))
+        self.assertFalse(campaign._strict_primary_power(partial))
+        self.assertFalse(campaign._strict_primary_power(miss))
+        same = campaign.primary_power([1.009, 2, 0], [1, 2, 0], primary, .1, .1)
+        self.assertTrue(campaign._strict_primary_power(same))
+        # The archived 5% booleans pass, but every shell must meet 1% independently.
+        outside = campaign.primary_power([1, 2.04, 0], [1, 2, 0], primary, .1, .1)
+        self.assertTrue(outside["both_primary_power_pass_5pct"])
+        self.assertFalse(campaign._strict_primary_power(outside))
+        normalized_only = campaign.primary_power([1, 2, 0], [1, 2, 0], primary, .099, .1)
+        self.assertTrue(normalized_only["both_primary_power_pass_5pct"])
+        self.assertFalse(campaign._strict_primary_power(normalized_only))
 
     def test_slope_resolution_distinguishes_missing_and_reversed_responses(self):
         group = {n: {m: {"xHI_volume": .3, "xHI_mass": .3} for m in campaign.METHODS} for n in campaign.CASES}
@@ -90,6 +109,16 @@ class AccountingCampaignTests(unittest.TestCase):
         self.assertTrue(a["global_budget_ES"]["finite_order_resolved"])
         self.assertFalse(a["global_budget_ES"]["candidate_order_resolved"])
         self.assertIsNone(a["global_budget_ES"]["opposite_volume_order_if_resolved"])
+        self.assertFalse(a["global_budget_ES"]["reproduces_resolved_reference_order"])
+        self.assertFalse(a["global_budget_ES"]["slope_response_pass"])
+        self.assertFalse(a["periodic"]["slope_response_pass"])
+        self.assertTrue(a["finite_PC"]["slope_response_pass"])
+        # Equal signs alone would accept an incorrect response amplitude.
+        group["matched_rising"]["finite_learned"]["xHI_volume"] = .7
+        slope = next(r for r in campaign.slope_rows({(123,7.5):group})
+                     if r["method"] == "finite_learned" and r["arm"] == "matched")
+        self.assertTrue(slope["reproduces_resolved_reference_order"])
+        self.assertFalse(slope["slope_response_pass"])
 
     def test_optional_endpoint_reports_missing_and_preserves_scientific_failures(self):
         from . import endpoint_replay

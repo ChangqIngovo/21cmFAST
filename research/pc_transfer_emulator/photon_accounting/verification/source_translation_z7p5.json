@@ -1,0 +1,549 @@
+{
+  "comparisons": [
+    {
+      "DIM": 96,
+      "L": 256.0,
+      "N": 32,
+      "gas_sha256": "af02d4197082a63a15bd8b3416ed04555f6b3b48d1c53a2bd33bdc1a20dd0c93",
+      "hires_density_sha256": "6364e243585032cc931f78065d8aa50ffb13e82273b57a44dda2d3b20c4180ff",
+      "native": {
+        "falling": {
+          "archive_sha256": "6511e00f06c5d7800988386b0a4aabd4ed2ab66782a4ad66cad411d989ef4112",
+          "emitted_per_H": 0.4942971081461065,
+          "source_sha256": "525bc1160a90c4183af3e4f8bd16d8e6e25f696f9e30380f8531d08efe4cd96c"
+        },
+        "rising": {
+          "archive_sha256": "f90570e893ae16829b283fca7b914d7729bcd3a83a13cbd6bdca4c7fec867070",
+          "emitted_per_H": 0.49429710952797,
+          "source_sha256": "d04d413e37fcf09614ff0cf0759c080fb31a4dff79bb31cddd541c146ec376f3"
+        }
+      },
+      "seed": 107031,
+      "translations": {
+        "native": {
+          "cases": {
+            "falling": {
+              "cov_source_delta": 0.08473295796113137,
+              "cov_xHI_delta": -0.028665288914613132,
+              "escaped_per_H": 0.0,
+              "ledger": 5.719457675892454e-17,
+              "moved_sha256": "525bc1160a90c4183af3e4f8bd16d8e6e25f696f9e30380f8531d08efe4cd96c",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 1.1879777407136681e-11,
+              "xHI_mass": 0.5057028918657733,
+              "xHI_volume": 0.5343681807803864
+            },
+            "rising": {
+              "cov_source_delta": 0.17440265159211782,
+              "cov_xHI_delta": -0.03967807325958959,
+              "escaped_per_H": 6.24950934647855e-07,
+              "ledger": 5.435673532596919e-17,
+              "moved_sha256": "d04d413e37fcf09614ff0cf0759c080fb31a4dff79bb31cddd541c146ec376f3",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 1.7616586148566831e-09,
+              "xHI_mass": 0.5057035171846234,
+              "xHI_volume": 0.5453815904442127
+            }
+          },
+          "rising_minus_falling": {
+            "cov_source_delta": 0.08966969363098645,
+            "cov_xHI_delta": -0.011012784344976455,
+            "escaped_per_H": 6.24950934647855e-07,
+            "remaining_per_H": 1.7497788374495465e-09,
+            "xHI_mass": 6.253188500338069e-07,
+            "xHI_volume": 0.011013409663826357
+          }
+        },
+        "x": {
+          "cases": {
+            "falling": {
+              "cov_source_delta": -0.002128321938643767,
+              "cov_xHI_delta": 0.008933422162814925,
+              "escaped_per_H": 0.0,
+              "ledger": 6.087151879851188e-17,
+              "moved_sha256": "2a00dd29d27e724fff8425b7d36192ac408077d80e774af9c09f84f299621a68",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 1.0240188078070146e-09,
+              "xHI_mass": 0.5057028928779124,
+              "xHI_volume": 0.49676947071509736
+            },
+            "rising": {
+              "cov_source_delta": -0.0036200655622426964,
+              "cov_xHI_delta": 0.007449937464565565,
+              "escaped_per_H": 1.2957746793907106e-05,
+              "ledger": 5.759831850995086e-17,
+              "moved_sha256": "c424730d3d56af9d38a5990097b648e12079865ecfbdbaf000d261ef52d83a1a",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 4.788470760726691e-10,
+              "xHI_mass": 0.5057158486976709,
+              "xHI_volume": 0.49826591123310543
+            }
+          },
+          "rising_minus_falling": {
+            "cov_source_delta": -0.0014917436235989292,
+            "cov_xHI_delta": -0.0014834846982493596,
+            "escaped_per_H": 1.2957746793907106e-05,
+            "remaining_per_H": -5.451717317343455e-10,
+            "xHI_mass": 1.2955819758575515e-05,
+            "xHI_volume": 0.0014964405180080687
+          }
+        },
+        "y": {
+          "cases": {
+            "falling": {
+              "cov_source_delta": -0.002267352166057427,
+              "cov_xHI_delta": 0.008682052606461786,
+              "escaped_per_H": 3.62543809437409e-08,
+              "ledger": -5.173583681585645e-17,
+              "moved_sha256": "d5c70eb788ac3eb263cbb3ff268dad4824e037c58283c26ce1bd14254e153e97",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 1.7269872273497265e-09,
+              "xHI_mass": 0.5057029298352618,
+              "xHI_volume": 0.49702087722879995
+            },
+            "rising": {
+              "cov_source_delta": -0.0067867320002101906,
+              "cov_xHI_delta": 0.007389428312359615,
+              "escaped_per_H": 2.0822636248925007e-05,
+              "ledger": 6.18929237904435e-17,
+              "moved_sha256": "48a31796b4178cdabd55d772a4bb44dc0d0bba79ec815e3549e86291e98e057e",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 2.1844445912491498e-09,
+              "xHI_mass": 0.5057237152927235,
+              "xHI_volume": 0.4983342869803639
+            }
+          },
+          "rising_minus_falling": {
+            "cov_source_delta": -0.004519379834152763,
+            "cov_xHI_delta": -0.0012926242941021715,
+            "escaped_per_H": 2.0786381867981267e-05,
+            "remaining_per_H": 4.574573638994233e-10,
+            "xHI_mass": 2.0785457461758305e-05,
+            "xHI_volume": 0.0013134097515639653
+          }
+        },
+        "z": {
+          "cases": {
+            "falling": {
+              "cov_source_delta": -0.0036497717948604964,
+              "cov_xHI_delta": 0.009655380233909988,
+              "escaped_per_H": 8.199873517374385e-17,
+              "ledger": 6.197785149099579e-17,
+              "moved_sha256": "cd27ca4b2b9272f104e2497149b836463fc8436904402d9baff10112debdaf95",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 4.173597198900954e-10,
+              "xHI_mass": 0.5057028922712534,
+              "xHI_volume": 0.4960475120373433
+            },
+            "rising": {
+              "cov_source_delta": -0.007925884228088913,
+              "cov_xHI_delta": 0.009414314036930979,
+              "escaped_per_H": 3.0411511308371274e-05,
+              "ledger": 6.147521103616439e-17,
+              "moved_sha256": "58e8fdc1f7330c20a9bfda3e8ea6f516e75fd9ed14e7487c5e11cc1dc9ab2ec1",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 2.0416480239582845e-10,
+              "xHI_mass": 0.5057333021875032,
+              "xHI_volume": 0.49631898815057224
+            }
+          },
+          "rising_minus_falling": {
+            "cov_source_delta": -0.004276112433228417,
+            "cov_xHI_delta": -0.00024106619697900934,
+            "escaped_per_H": 3.0411511308289275e-05,
+            "remaining_per_H": -2.1319491749426694e-10,
+            "xHI_mass": 3.0409916249807267e-05,
+            "xHI_volume": 0.00027147611322891896
+          }
+        }
+      },
+      "z": 7.5
+    },
+    {
+      "DIM": 96,
+      "L": 256.0,
+      "N": 32,
+      "gas_sha256": "daf28fc6a81eb4cfbd6d7476e7e2d5aa660669f2486e4d7837314bdc19cef27e",
+      "hires_density_sha256": "8d7fab5fc06b7d86352c9ee0fafa1bff8df890b30f44f39442914b5d0478422d",
+      "native": {
+        "falling": {
+          "archive_sha256": "9b8404222463d36bbd23f21adf141847a064494f6042d66ae6b17c5391d8b19d",
+          "emitted_per_H": 0.49745587721533174,
+          "source_sha256": "447feef13be795e8993cff09649516315c77bf7d3fa1645a56ddf76d631c5bd3"
+        },
+        "rising": {
+          "archive_sha256": "bd541283dc28819e9294631418db757f3e8aa53b78c6e05e38dabbbb45e062dc",
+          "emitted_per_H": 0.49745587570093425,
+          "source_sha256": "7947e2e00a4a40b880c8bced66dd314e0f14e36629bdcf55df002e2d895b2932"
+        }
+      },
+      "seed": 107097,
+      "translations": {
+        "native": {
+          "cases": {
+            "falling": {
+              "cov_source_delta": 0.08619548208476399,
+              "cov_xHI_delta": -0.029168592951482504,
+              "escaped_per_H": 0.0,
+              "ledger": -6.141658602976677e-17,
+              "moved_sha256": "447feef13be795e8993cff09649516315c77bf7d3fa1645a56ddf76d631c5bd3",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 3.988785054784443e-12,
+              "xHI_mass": 0.5025441227886571,
+              "xHI_volume": 0.5317127157401396
+            },
+            "rising": {
+              "cov_source_delta": 0.17729109597027082,
+              "cov_xHI_delta": -0.04042390422120788,
+              "escaped_per_H": 2.1232344979555345e-05,
+              "ledger": -5.3745751796790184e-17,
+              "moved_sha256": "7947e2e00a4a40b880c8bced66dd314e0f14e36629bdcf55df002e2d895b2932",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 1.8686271312202082e-10,
+              "xHI_mass": 0.502565356830908,
+              "xHI_volume": 0.5429892610521159
+            }
+          },
+          "rising_minus_falling": {
+            "cov_source_delta": 0.09109561388550683,
+            "cov_xHI_delta": -0.011255311269725378,
+            "escaped_per_H": 2.1232344979555345e-05,
+            "remaining_per_H": 1.8287392806723637e-10,
+            "xHI_mass": 2.123404225085057e-05,
+            "xHI_volume": 0.011276545311976305
+          }
+        },
+        "x": {
+          "cases": {
+            "falling": {
+              "cov_source_delta": 0.001876917126192062,
+              "cov_xHI_delta": 0.007316733130138049,
+              "escaped_per_H": 9.839643829325127e-08,
+              "ledger": -5.3761608681182675e-17,
+              "moved_sha256": "edfdee1a75b9d1a4da90117d10d759e6b2db877e4241d92c97c9119e2295a478",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 2.922135215386374e-12,
+              "xHI_mass": 0.5025442211840286,
+              "xHI_volume": 0.4952274880538906
+            },
+            "rising": {
+              "cov_source_delta": 0.002512015675815365,
+              "cov_xHI_delta": 0.005003156998098231,
+              "escaped_per_H": 0.00012401285690502158,
+              "ledger": -4.8713796117583856e-17,
+              "moved_sha256": "aec677e06efcf06f6af25024946323fdfcb1e9680c127ecb72aa083572fd7878",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 2.238396742268119e-13,
+              "xHI_mass": 0.5026681371561946,
+              "xHI_volume": 0.49766498015809646
+            }
+          },
+          "rising_minus_falling": {
+            "cov_source_delta": 0.0006350985496233028,
+            "cov_xHI_delta": -0.0023135761320398187,
+            "escaped_per_H": 0.00012391446046672834,
+            "remaining_per_H": -2.6982955411595623e-12,
+            "xHI_mass": 0.00012391597216598882,
+            "xHI_volume": 0.0024374921042058517
+          }
+        },
+        "y": {
+          "cases": {
+            "falling": {
+              "cov_source_delta": -0.004739672167144237,
+              "cov_xHI_delta": 0.0107891869488486,
+              "escaped_per_H": 2.2533729746233996e-07,
+              "ledger": -5.753551420347007e-17,
+              "moved_sha256": "f15f84913736f8df62b77784ac266978ebd078cc6d1d4a99db5045c2b064bfff",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 1.5842991858336725e-09,
+              "xHI_mass": 0.5025443497062649,
+              "xHI_volume": 0.4917551627574164
+            },
+            "rising": {
+              "cov_source_delta": -0.008431542628443284,
+              "cov_xHI_delta": 0.01132374919172996,
+              "escaped_per_H": 0.00020210917381127086,
+              "ledger": -5.1100145336540517e-17,
+              "moved_sha256": "7cb2fa26f10d81ebddb73db8f7cbb665e2f6afa5d02e057a418e18c6140e2dd6",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 1.42289386466515e-09,
+              "xHI_mass": 0.502746234895771,
+              "xHI_volume": 0.491422485704041
+            }
+          },
+          "rising_minus_falling": {
+            "cov_source_delta": -0.0036918704612990466,
+            "cov_xHI_delta": 0.0005345622428813597,
+            "escaped_per_H": 0.00020188383651380853,
+            "remaining_per_H": -1.6140532116852248e-10,
+            "xHI_mass": 0.00020188518950603473,
+            "xHI_volume": -0.00033267705337536313
+          }
+        },
+        "z": {
+          "cases": {
+            "falling": {
+              "cov_source_delta": -0.0015491429895637928,
+              "cov_xHI_delta": 0.008747804234390212,
+              "escaped_per_H": 7.891964473181384e-08,
+              "ledger": -5.614658306379116e-17,
+              "moved_sha256": "066c4e9d38799803ba5972681d4af33dc57926d730b8a7c543865bb97f81c77b",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 2.4509788037793206e-09,
+              "xHI_mass": 0.5025442041552918,
+              "xHI_volume": 0.49379639992090163
+            },
+            "rising": {
+              "cov_source_delta": -0.003429727620532316,
+              "cov_xHI_delta": 0.006925795938794834,
+              "escaped_per_H": 0.00013490023694205552,
+              "ledger": -4.6232280265523805e-17,
+              "moved_sha256": "3e0252e9ef9ece64efe980cd74d591038e68fc347ab36da86dffb72f08f0b4ce",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 4.915934272828391e-11,
+              "xHI_mass": 0.5026790245851672,
+              "xHI_volume": 0.4957532286463724
+            }
+          },
+          "rising_minus_falling": {
+            "cov_source_delta": -0.0018805846309685233,
+            "cov_xHI_delta": -0.001822008295595378,
+            "escaped_per_H": 0.0001348213172973237,
+            "remaining_per_H": -2.4018194610510367e-09,
+            "xHI_mass": 0.0001348204298754485,
+            "xHI_volume": 0.0019568287254707606
+          }
+        }
+      },
+      "z": 7.5
+    },
+    {
+      "DIM": 96,
+      "L": 256.0,
+      "N": 32,
+      "gas_sha256": "e717003e3e9218fc556e96f7e5918321b06c73d266625d1fd1acd2dad478f955",
+      "hires_density_sha256": "b09bce2ebf382b0549dacf0241f6f081aba63beb9ee6adf9acbdfb04959e8576",
+      "native": {
+        "falling": {
+          "archive_sha256": "cd3e8518ce8803dbad2be25344bbb74624868079b813ae9b7538c9bd149a3d8b",
+          "emitted_per_H": 0.4945942248428278,
+          "source_sha256": "2d38255ce7ac8a2bb6ba858e76deb90697fc2b8e6863d67fe7c07b70161cea18"
+        },
+        "rising": {
+          "archive_sha256": "e5c8237c5e8728b68f4204c30d3f547da0febe52bbc62249b29427912f9ebff6",
+          "emitted_per_H": 0.49459422308031586,
+          "source_sha256": "ea14d69001cceb771ceac90d457ab9c0fe8a4ed63a1d05fe18ea2040e099b8df"
+        }
+      },
+      "seed": 107137,
+      "translations": {
+        "native": {
+          "cases": {
+            "falling": {
+              "cov_source_delta": 0.0860695175689116,
+              "cov_xHI_delta": -0.028998718829575443,
+              "escaped_per_H": 0.0,
+              "ledger": 5.0711548689008024e-17,
+              "moved_sha256": "2d38255ce7ac8a2bb6ba858e76deb90697fc2b8e6863d67fe7c07b70161cea18",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 7.785538427556733e-12,
+              "xHI_mass": 0.5054057751649578,
+              "xHI_volume": 0.5344044939945333
+            },
+            "rising": {
+              "cov_source_delta": 0.17581036620300697,
+              "cov_xHI_delta": -0.03962023768788043,
+              "escaped_per_H": 2.1665067358110467e-06,
+              "ledger": 5.1602533863058555e-17,
+              "moved_sha256": "ea14d69001cceb771ceac90d457ab9c0fe8a4ed63a1d05fe18ea2040e099b8df",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 3.552976980559076e-09,
+              "xHI_mass": 0.505407946979397,
+              "xHI_volume": 0.5450281846672773
+            }
+          },
+          "rising_minus_falling": {
+            "cov_source_delta": 0.08974084863409537,
+            "cov_xHI_delta": -0.010621518858304986,
+            "escaped_per_H": 2.1665067358110467e-06,
+            "remaining_per_H": 3.5451914421315196e-09,
+            "xHI_mass": 2.1718144391780214e-06,
+            "xHI_volume": 0.010623690672744046
+          }
+        },
+        "x": {
+          "cases": {
+            "falling": {
+              "cov_source_delta": -0.00013572457816492136,
+              "cov_xHI_delta": 0.008029332182911157,
+              "escaped_per_H": 0.0,
+              "ledger": 5.785530262651358e-17,
+              "moved_sha256": "654d3cea5b4ca97059b4f26c806dbcb71a22166d1fe539b7eb35575d3e72f5df",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 3.188720881374517e-10,
+              "xHI_mass": 0.5054057754760444,
+              "xHI_volume": 0.4973764432931332
+            },
+            "rising": {
+              "cov_source_delta": -0.0006818668341360553,
+              "cov_xHI_delta": 0.006388240617807671,
+              "escaped_per_H": 2.0722750212367793e-05,
+              "ledger": 5.861686363021158e-17,
+              "moved_sha256": "096e700dd8a11c7d90b22708f079c31d87875af8e9640e41d1d73ea862222794",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 3.719849139970433e-10,
+              "xHI_mass": 0.5054265000418814,
+              "xHI_volume": 0.4990382594240738
+            }
+          },
+          "rising_minus_falling": {
+            "cov_source_delta": -0.0005461422559711339,
+            "cov_xHI_delta": -0.0016410915651034856,
+            "escaped_per_H": 2.0722750212367793e-05,
+            "remaining_per_H": 5.3112825859591624e-11,
+            "xHI_mass": 2.0724565837015874e-05,
+            "xHI_volume": 0.0016618161309406299
+          }
+        },
+        "y": {
+          "cases": {
+            "falling": {
+              "cov_source_delta": 0.00423798244014287,
+              "cov_xHI_delta": 0.006117230706894619,
+              "escaped_per_H": 0.0,
+              "ledger": 5.882290171496987e-17,
+              "moved_sha256": "d1b8665a144c8a5275f13a84c5ca1c27c820b6a16c91c193e0ddc88ef23ac73b",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 1.093394444193607e-09,
+              "xHI_mass": 0.5054057762505667,
+              "xHI_volume": 0.49928854554367214
+            },
+            "rising": {
+              "cov_source_delta": 0.00906956706103291,
+              "cov_xHI_delta": 0.0031592641163214396,
+              "escaped_per_H": 1.3766347387540278e-05,
+              "ledger": 5.810809143825476e-17,
+              "moved_sha256": "8997b53e25540f0481f5551ed9f3a2e4fe0ecf97f60033de3214b7d08ea1886f",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 9.490413701676234e-10,
+              "xHI_mass": 0.5054195442161131,
+              "xHI_volume": 0.5022602800997916
+            }
+          },
+          "rising_minus_falling": {
+            "cov_source_delta": 0.004831584620890041,
+            "cov_xHI_delta": -0.002957966590573179,
+            "escaped_per_H": 1.3766347387540278e-05,
+            "remaining_per_H": -1.4435307402598363e-10,
+            "xHI_mass": 1.376796554641846e-05,
+            "xHI_volume": 0.0029717345561194874
+          }
+        },
+        "z": {
+          "cases": {
+            "falling": {
+              "cov_source_delta": 0.002229777146961641,
+              "cov_xHI_delta": 0.007310391052226203,
+              "escaped_per_H": 9.650717447485736e-10,
+              "ledger": -5.4315707603955927e-17,
+              "moved_sha256": "3ef376f7b35fe417a014fb9cd3a7b6d7eae02cd509fc6ac69d6e38aa2e107235",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 1.84530404292314e-09,
+              "xHI_mass": 0.5054057779675479,
+              "xHI_volume": 0.49809538691532185
+            },
+            "rising": {
+              "cov_source_delta": 0.004491894470986443,
+              "cov_xHI_delta": 0.005622182805431238,
+              "escaped_per_H": 2.3655528576678164e-05,
+              "ledger": 6.047798822911893e-17,
+              "moved_sha256": "f64ffb2d151bb92f7a58afebac7ae07084903b4a3432b59aa2ef3f2600a42e28",
+              "peak_normalized_source_power_error": 0.0,
+              "remaining_per_H": 2.1670120897370963e-09,
+              "xHI_mass": 0.5054294346152729,
+              "xHI_volume": 0.4998072518098417
+            }
+          },
+          "rising_minus_falling": {
+            "cov_source_delta": 0.0022621173240248023,
+            "cov_xHI_delta": -0.0016882082467949647,
+            "escaped_per_H": 2.3654563504933417e-05,
+            "remaining_per_H": 3.217080468139562e-10,
+            "xHI_mass": 2.3656647724967783e-05,
+            "xHI_volume": 0.0017118648945198545
+          }
+        }
+      },
+      "z": 7.5
+    }
+  ],
+  "cov_source_delta": "mean[(S/<S>-1)*(C/<C>-1)]",
+  "cov_xHI_delta": "mean[(xHI-<xHI>)*(C/<C>-1)]; xHI_volume=xHI_mass-cov_xHI_delta",
+  "directions": 96,
+  "displacement": "Both sources translated by N/2 cells along the indicated periodic axis; gas fixed.",
+  "doses": 32,
+  "exhaustion_tolerance": 1e-07,
+  "nH_mean_comoving_cm3": 2.06445302513783e-07,
+  "seed_means": {
+    "native": {
+      "cov_source_delta": {
+        "max_seed_mean": 0.09109561388550683,
+        "mean": 0.09016871871686288,
+        "min_seed_mean": 0.08966969363098645
+      },
+      "cov_xHI_delta": {
+        "max_seed_mean": -0.010621518858304986,
+        "mean": -0.010963204824335606,
+        "min_seed_mean": -0.011255311269725378
+      },
+      "xHI_mass": {
+        "max_seed_mean": 2.123404225085057e-05,
+        "mean": 8.010391846687467e-06,
+        "min_seed_mean": 6.253188500338069e-07
+      },
+      "xHI_volume": {
+        "max_seed_mean": 0.011276545311976305,
+        "mean": 0.010971215216182236,
+        "min_seed_mean": 0.010623690672744046
+      }
+    },
+    "translated": {
+      "cov_source_delta": {
+        "max_seed_mean": 0.00218251989631457,
+        "mean": -0.000964114749408963,
+        "min_seed_mean": -0.003429078630326703
+      },
+      "cov_xHI_delta": {
+        "max_seed_mean": -0.0010057250631101801,
+        "mean": -0.001433940419617334,
+        "min_seed_mean": -0.002095755467490543
+      },
+      "xHI_mass": {
+        "max_seed_mean": 0.00015354053051582403,
+        "mean": 6.47691071251128e-05,
+        "min_seed_mean": 1.9383059702800704e-05
+      },
+      "xHI_volume": {
+        "max_seed_mean": 0.002115138527193324,
+        "mean": 0.0014987095267424636,
+        "min_seed_mean": 0.0010271087942669843
+      }
+    }
+  },
+  "sigma_cm2": 2.7173135802469135e-18,
+  "teacher": {
+    "compiler": "/usr/bin/g++",
+    "compiler_version": "g++ (Debian 14.2.0-19) 14.2.0\nCopyright (C) 2024 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+    "flags": [
+      "-O3",
+      "-std=c++17",
+      "-shared",
+      "-fPIC",
+      "-fopenmp"
+    ],
+    "source_sha256": "05e067f72f8f2c78ed6f6297bc13d9e72324dd5c25140a38f023a43de0b29a52"
+  },
+  "threads": 1,
+  "trace_boundary": "source_periodic_cube"
+}

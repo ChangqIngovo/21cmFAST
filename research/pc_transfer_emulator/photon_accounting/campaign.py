@@ -17,12 +17,15 @@ from research.pc_transfer_emulator.fesc_validation.native import read_native_tim
 from research.pc_transfer_emulator.fesc_validation.protocol import MODEL_SHA256, SCENARIOS, SEEDS, redshifts
 from research.pc_transfer_emulator.validated.run import write
 
-METHODS = ("stock_ES", "finite_PC", "global_budget_ES", "periodic", "finite_learned")
+METHODS = ("stock_ES", "finite_PC", "global_budget_ES", "periodic", "finite_learned", "continuous_budget_ES")
 CANDIDATES = METHODS[2:]
 CASES = ("original_flat", "original_falling", "original_rising", "matched_falling", "matched_rising")
 TARGETS = (.90, .75, .50, .25, .10)
 # A small sign at saturation should not dominate the count. Export all signed differences as well.
 MIN_SLOPE_EFFECT = .01
+# Absolute error in the difference of two volume-weighted neutral fractions.
+SLOPE_RESPONSE_TOL = .01
+STRICT_POWER_TOL = .01
 MASS_TOL = 1e-5  # absolute fraction of the total H inventory (includes native float32 rounding)
 LEDGER_TOL = 1e-9  # fraction of emitted photons
 ENDPOINT_REPORT = Path("endpoint_replay") / "seed105242_z6.json"
@@ -119,7 +122,21 @@ def primary_power(mine, reference, primary, mean_b, reference_mean_b):
                 both_primary_power_pass_5pct=(raw_pass and norm_pass) if signal else None)
 
 
+def _strict_primary_power(row: dict) -> bool | None:
+    """Use maxima and coverage retained in both current and historical score receipts."""
+    if row["zero_reference_mean_B"]:
+        return None
+    raw = row["max_primary_fractional_power_error"]
+    normalized = row["max_primary_normalized_fractional_power_error"]
+    return (row["primary_shells"] > 0
+            and row["primary_defined"] == row["primary_normalized_defined"] == row["primary_shells"]
+            and raw is not None and normalized is not None
+            and 0 <= raw <= STRICT_POWER_TOL and 0 <= normalized <= STRICT_POWER_TOL)
+
+
 def measure(fields, corrections, z, threads, box=256.):
+    from .native_control import _digest_array
+
     s, c, x = (fields[k] for k in ("s", "c", "x"))
     t0 = perf_counter()
     truth, ledger = packed_reference.solve(s, c, box_len=box, redshift=z, threads=threads)
@@ -130,6 +147,8 @@ def measure(fields, corrections, z, threads, box=256.):
     for name in METHODS:
         field, audit, wall = all_fields[name]
         metrics = statistics(field, c, s, truth)
+        if name in ("stock_ES", "global_budget_ES", "continuous_budget_ES"):
+            metrics["xhi_sha256"] = _digest_array(field)
         metrics["spectra"] = fft.spectra(field, c, box)
         results[name] = dict(**metrics, audit=audit, evaluation_seconds=wall)
     ref = results["finite_PC"]["spectra"]
@@ -166,6 +185,9 @@ def score_case(work, archives, seed, z, case, item, baseline, threads, model_pat
         x, native_audit = native_control.evaluate(archive, receipt, z=z, seed=seed, work=work)
         native_seconds = perf_counter() - t0
         t0 = perf_counter()
+        continuous, continuous_audit = native_control.continuous_on_archive(work, archive, receipt, threads)
+        continuous_seconds = perf_counter() - t0
+        t0 = perf_counter()
         y, periodic_audit = conservative.solve(fields["s"], fields["c"], box_len=256., threads=threads)
         periodic_seconds = perf_counter() - t0
         t0 = perf_counter()
@@ -173,6 +195,7 @@ def score_case(work, archives, seed, z, case, item, baseline, threads, model_pat
                                                            threads=threads, model_path=model_path)
         learned_seconds = perf_counter() - t0
         results = measure(fields, {"global_budget_ES": (x, native_audit, native_seconds),
+                                   "continuous_budget_ES": (continuous, continuous_audit, continuous_seconds),
                                    "periodic": (y, periodic_audit, periodic_seconds),
                                    "finite_learned": (learned, learned_audit, learned_seconds)}, z, threads)
         for name, prior_name in (("stock_ES", "ES"), ("finite_PC", "PC")):
@@ -235,10 +258,13 @@ def slope_rows(scores):
                 reference_resolved = abs(dt) >= MIN_SLOPE_EFFECT
                 candidate_resolved = abs(dv) >= MIN_SLOPE_EFFECT
                 qualified = reference_resolved and candidate_resolved
+                same_resolved_order = bool(candidate_resolved and dv*dt > 0) if reference_resolved else None
                 yield dict(seed=seed, z=z, arm=arm, method=name, rising_minus_falling_volume=dv,
                            rising_minus_falling_mass=dm, finite_volume_delta=dt,
                            **finite_budget_contrast(name, lo[name], hi[name]),
                            finite_order_resolved=reference_resolved, candidate_order_resolved=candidate_resolved,
+                           reproduces_resolved_reference_order=same_resolved_order,
+                           slope_response_pass=(abs(dv-dt) <= SLOPE_RESPONSE_TOL and same_resolved_order is not False),
                            signed_volume_response_error=dv-dt, volume_order_resolved=qualified,
                            opposite_volume_order_if_resolved=bool(dv*dt < 0) if qualified else None)
 
@@ -259,18 +285,26 @@ def matched_rows(scores, seeds, epochs):
                         p = v["delta2_B"]
                         row[f"{name}_delta2_B"] = p[i] if p is not None else None
                         normalized = None
+                        at_target = None
                         if p is not None:
                             mu0 = scores[seed, v["z_earlier"]][case][name]["mean_B"]
                             mu1 = scores[seed, v["z_later"]][case][name]["mean_B"]
+                            w = v["weight_later"]
+                            mean_at_target = (1-w)*mu0 + w*mu1
+                            if mean_at_target > 0:
+                                at_target = p[i] / mean_at_target / mean_at_target
                             if min(mu0, mu1) > 0:
                                 a = v["delta2_B_earlier"][i] / mu0 / mu0
                                 b = v["delta2_B_later"][i] / mu1 / mu1
-                                normalized = (1-v["weight_later"])*a + v["weight_later"]*b
+                                normalized = (1-w)*a + w*b
                         row[f"{name}_normalized_delta2_B"] = normalized
+                        row[f"{name}_target_normalized_delta2_B"] = at_target
                     for name in METHODS:
                         row[f"{name}_over_finite_PC"] = fft._ratio(row[f"{name}_delta2_B"], row["finite_PC_delta2_B"])
                         row[f"{name}_normalized_over_finite_PC"] = fft._ratio(row[f"{name}_normalized_delta2_B"],
                                                                               row["finite_PC_normalized_delta2_B"])
+                        row[f"{name}_target_normalized_over_finite_PC"] = fft._ratio(
+                            row[f"{name}_target_normalized_delta2_B"], row["finite_PC_target_normalized_delta2_B"])
                     yield row
 
 
@@ -295,7 +329,7 @@ def accounting(audit, method, metrics):
     if method == "finite_PC":
         reservoir = audit["escaped_photons"] + audit["unresolved_photons"]
         reported = audit["relative_photon_residual"]
-    elif method == "global_budget_ES":
+    elif method in ("global_budget_ES", "continuous_budget_ES"):
         reservoir, reported = audit["pc_remaining_photons"], audit["relative_ledger"]
     elif method == "periodic":
         reservoir, reported = audit["reservoir"], audit["relative_photon_residual"]
@@ -320,9 +354,33 @@ def save_table(path, rows):
         writer.writerows(it)
 
 
+def _native_field_verified(metrics, kind, identity, binary_sha):
+    from .native_control import STOCK_FIELD_ATOL
+
+    audit = metrics["audit"]
+    mode = audit.get("evidence_mode")
+    diff = audit.get("max_abs_stock_xhi_difference")
+    stock_ok = (mode == "exact_regeneration" and audit.get("stock_xhi_sha256") == identity["arrays"]["x"]
+                or mode == "archived_source_density" and bool(audit.get("stock_xhi_sha256"))
+                and diff is not None and 0 <= diff <= STOCK_FIELD_ATOL)
+    return (stock_ok and audit.get("photon_cons_type") == kind
+            and audit.get("native_binary_sha256") == binary_sha
+            and audit.get("archive_sha256") == identity["archive_sha256"]
+            and bool(audit.get("xhi_sha256")) and audit["xhi_sha256"] == metrics.get("xhi_sha256"))
+
+
 def report(work, seeds=SEEDS, epochs=None):
+    from .continuity_check import _campaign_build, _check_pair, _criteria
+
     epochs = redshifts() if epochs is None else epochs
     scores, results = {}, []
+    verified_input_cases = 0
+    verified_native_cases = 0
+    verified_continuous_cases = 0
+    binary_sha = None
+    if (work / "build" / "native_build" / "build_manifest.json").is_file():
+        library, _ = _campaign_build(work)
+        binary_sha = old.stock.digest(library)
     for seed in seeds:
         for z in epochs:
             cases = {}
@@ -333,9 +391,25 @@ def report(work, seeds=SEEDS, epochs=None):
                 if (who["commit"], who["seed"], who["z"], who["case"]) != (work.name, seed, z, case):
                     raise ValueError(f"Unexpected score identity at {path}")
                 methods = data["methods"]
+                arrays = who.get("arrays", {})
+                earlier = methods["global_budget_ES"]["audit"]
+                input_verified = (all(who.get(k) for k in ("archive_sha256", "ic_sha256", "baseline_sha256"))
+                    and all(arrays.get(k) for k in ("s", "c", "x"))
+                    and (earlier.get("seed"), earlier.get("z")) == (seed, z)
+                    and who["archive_sha256"] == earlier.get("archive_sha256")
+                    and who["ic_sha256"] == earlier.get("initial_density_sha256")
+                    and arrays["s"] == earlier.get("source_sha256") and arrays["c"] == earlier.get("capacity_sha256")
+                    and arrays["x"] == earlier.get("archived_stock_xhi_sha256") == methods["stock_ES"].get("xhi_sha256"))
+                if (input_verified and who.get("finite_model_sha256")
+                        == methods["finite_learned"]["audit"].get("model_sha256") == MODEL_SHA256):
+                    verified_input_cases += 1
+                if input_verified and binary_sha:
+                    verified_native_cases += _native_field_verified(methods["global_budget_ES"], "global-budget", who, binary_sha)
+                    verified_continuous_cases += _native_field_verified(methods["continuous_budget_ES"], "continuous-budget", who, binary_sha)
                 for name in METHODS:
                     entry = dict(seed=seed, z=z, case=case, method=name)
                     entry.update({k: v for k, v in methods[name].items() if k not in ("audit", "spectra")})
+                    entry["both_primary_power_pass_1pct"] = _strict_primary_power(entry)
                     finite = methods["finite_PC"]["audit"]
                     entry.update(accounting(methods[name]["audit"], name, entry))
                     emitted = entry["emitted_photons"]
@@ -355,6 +429,7 @@ def report(work, seeds=SEEDS, epochs=None):
     stats = {}
     for name in METHODS:
         group = [r for r in results if r["method"] == name]
+        pairs = [r for r in slopes if r["method"] == name]
         ranked = [r for r in slopes if r["method"] == name and r["volume_order_resolved"]]
         referred = [r for r in slopes if r["method"] == name and r["finite_order_resolved"]]
         photon_errors = [abs(r["signed_inventory_error_per_emitted"]) for r in group if r["signed_inventory_error_per_emitted"] is not None]
@@ -377,6 +452,7 @@ def report(work, seeds=SEEDS, epochs=None):
                            finite_power_applicable=len(signal),
                            finite_normalized_power_passes=sum(r["primary_normalized_power_pass_5pct"] for r in signal),
                            finite_both_power_passes=sum(r["both_primary_power_pass_5pct"] for r in signal),
+                           finite_both_power_passes_1pct=sum(r["both_primary_power_pass_1pct"] for r in signal),
                            zero_finite_mean_B_coevals=len(group)-len(signal),
                            zero_model_mean_B_on_finite_signal=sum(r["zero_model_mean_B"] for r in signal),
                            finite_signal_primary_shells=sum(r["primary_shells"] for r in signal),
@@ -390,10 +466,13 @@ def report(work, seeds=SEEDS, epochs=None):
                            finite_missed_saturations=sum(r["missed_saturation"] for r in group),
                            meaningful_opposite_volume_order=sum(r["opposite_volume_order_if_resolved"] for r in ranked),
                            meaningful_order_tests=len(ranked), finite_resolved_order_tests=len(referred),
+                           reference_order_failures=sum(not r["reproduces_resolved_reference_order"] for r in referred),
+                           paired_slope_tests=len(pairs), slope_response_failures=sum(not r["slope_response_pass"] for r in pairs),
                            underresolved_responses=sum(not r["candidate_order_resolved"] for r in referred),
                            max_abs_volume_response_error=max(abs(r["signed_volume_response_error"]) for r in slopes if r["method"]==name))
     summary = dict(complete=True, commit=work.name, seeds=list(seeds), redshifts=list(epochs),
                    coevals_per_method=len(seeds)*len(epochs)*len(CASES), min_resolved_slope_effect=MIN_SLOPE_EFFECT,
+                   absolute_slope_response_tolerance=SLOPE_RESPONSE_TOL, strict_primary_power_tolerance=STRICT_POWER_TOL,
                    closed_mass_tolerance=MASS_TOL, relative_ledger_tolerance=LEDGER_TOL, methods=stats,
                    normalized_power="Delta2_B / volume_mean(xHI * capacity)^2; each coeval uses its own mean",
                    matched_normalized_power="linear interpolation of the two normalized endpoint powers in volume xHI",
@@ -435,7 +514,56 @@ def report(work, seeds=SEEDS, epochs=None):
         m["retains_finite_reference_metrics"] = (m["finite_core_passes"] == m["coevals"]
             and m["finite_both_power_passes"] == m["finite_power_applicable"]
             and m["finite_false_saturations"] == m["finite_missed_saturations"] == 0)
-        m["ledger_and_finite_reference_passed"] = m["ledger_passes"] == m["coevals"] and m["retains_finite_reference_metrics"]
+        m["reproduces_finite_slope_response"] = m["finite_resolved_order_tests"] > 0 and m["slope_response_failures"] == 0
+        m["ledger_and_finite_reference_passed"] = (m["ledger_passes"] == m["coevals"] and m["retains_finite_reference_metrics"]
+            and 0 < m["finite_power_applicable"] == m["finite_both_power_passes_1pct"]
+            and m["reproduces_finite_slope_response"])
+    # "complete" marks a readable report, including partial studies and failed scientific tests.
+    scans = {}
+    for seed in seeds:
+        if seed not in SEEDS or 7.5 not in epochs:
+            continue
+        scan = json.loads((work / "continuity" / f"seed{seed}.json").read_text())
+        cases = scan["cases"]
+        if (scan["campaign_commit"] != work.name or len(cases) != 2
+                or [r["alpha_esc"] for r in cases] != [-.5, .5]
+                or any(r["seed"] != seed or r["z"] != 7.5 for r in cases)):
+            raise ValueError("Continuous ES crossing receipt has the wrong identity")
+        target_archive = scores[seed, 7.5]["original_flat"]["global_budget_ES"]["audit"]["archive_sha256"]
+        crossings_pass = []
+        for case, key in zip(cases, ("matched_falling", "matched_rising")):
+            native_audit = scores[seed, 7.5][key]["continuous_budget_ES"]["audit"]
+            global_audit = scores[seed, 7.5][key]["global_budget_ES"]["audit"]
+            if (case["archive_sha256"] != native_audit["archive_sha256"]
+                    or case["source_sha256"] != global_audit["source_sha256"]
+                    or case["capacity_sha256"] != global_audit["capacity_sha256"]
+                    or case["hires_density_sha256"] != global_audit["initial_density_sha256"]
+                    or case["matched_target_archive_sha256"] != target_archive
+                    or scan["native_template_sha256"] != old.stock.TEMPLATE_SHA
+                    or scan["native_library_sha256"] != native_audit["native_binary_sha256"]):
+                raise ValueError("Threshold and coeval comparisons used different native inputs or builds")
+            levels = case["nested_intervals"]
+            coarse, fine = (levels[str(n)]["methods"]["continuous_budget_ES"]
+                            for n in (scan["depth"] - 4, scan["depth"]))
+            tests = _criteria(coarse, fine)
+            crossings_pass.append(tests == case["finest_tests"]["continuous_budget_ES"] and all(tests.values()))
+        scans[seed] = bool(scan["all_passed"] and scan["matched_pair_passed"] and _check_pair(cases)
+                           and all(crossings_pass) and all(r["continuous_budget_passed"] for r in cases))
+    summary["continuous_ES_validation"] = dict(
+        seed_crossings=scans, closed_mass_and_ledger=stats["continuous_budget_ES"]["closed_accounting_passed"],
+        verified_native_cases=verified_continuous_cases,
+        passed=(set(scans) == set(SEEDS) and all(scans.values())
+                and sorted(seeds) == sorted(SEEDS) and verified_continuous_cases == len(native)
+                and stats["continuous_budget_ES"]["closed_accounting_passed"]
+                and sorted(epochs) == sorted(redshifts())))
+    production_checks = dict(
+        full_seed_and_redshift_matrix=(sorted(seeds) == sorted(SEEDS) and sorted(epochs) == sorted(redshifts())),
+        verified_archives_and_production_weights=(verified_input_cases == len(native)),
+        verified_native_replays=(verified_native_cases == len(native)),
+        finite_reference_ledger=(stats["finite_PC"]["ledger_passes"] == len(native)),
+        historical_endpoint=(summary.get("historical_endpoint", {}).get("endpoint_repair_verified") is True),
+        finite_learned_field_power_ledger_and_slope=stats["finite_learned"]["ledger_and_finite_reference_passed"])
+    summary["production_finite_validation"] = dict(passed=all(production_checks.values()), checks=production_checks)
     out = work / "reports"
     out.mkdir(exist_ok=True, parents=True)
     with TemporaryDirectory(dir=out) as tmp:

@@ -36,6 +36,9 @@ else
     export PYTHONPATH="$src:$work/build/native_build/source/src"
     "$pc_python" -m "$experiment.campaign" --work "$work" --prior "${PA_PRIOR:?}" --matched "${PA_MATCHED:?}" \
         --seed "$PA_SEED" --shard "$PA_SHARD" --shards 4 --threads "$threads"
+    if [[ "${PA_SHARD:?}" == 0 ]]; then
+        "$pc_python" -m "$experiment.continuity_check" --work "$work" --matched "$PA_MATCHED" --seed "$PA_SEED"
+    fi
     if [[ "${PA_SEED:?}" == 107031 && "${PA_SHARD:?}" == 0 ]]; then
         "$pc_python" -m "$experiment.threshold_scan" --work "$work" --seed "$PA_SEED"
         endpoint="/g/data/qp00/${USER:?}/21cmfast_runs/pc_relu_L256_64seeds_v1/native/seed105242/z6.npz"

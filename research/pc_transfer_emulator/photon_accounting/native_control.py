@@ -6,6 +6,7 @@ import math
 import os
 import subprocess
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -134,11 +135,36 @@ def _regenerate(inputs, z, receipt, folder, corrected):
     return result
 
 
-def fixed_grid_pair(archive, receipt, library, headers, tables, template, z):
+@contextmanager
+def archived_state(config, src, cap, z):
+    """Keep the native ABI buffers alive while evaluating a feedback-free ACG coeval."""
+    shape = (config.grid,) * 3
+    if (cap.shape != shape or src.shape != shape or src.dtype != np.float32
+            or not np.isfinite(src).all() or not np.isfinite(cap).all()
+            or np.any(src < 0) or np.any(cap <= 0)):
+        raise ValueError("Invalid native archived photon or absorber grid")
+    src = np.ascontiguousarray(src)
+    delta = np.ascontiguousarray(cap - 1., dtype="f4")
+    if not np.array_equal(1. + delta.astype("f8"), cap):
+        raise ValueError("Cannot recover native float32 density from the archived capacity")
+    density, _ = config.box("PerturbedField")
+    source, _ = config.box("EmissivityFields")
+    density_buffer = config.ffi.from_buffer("float[]", delta)
+    source_buffer = config.ffi.from_buffer("float[]", src)
+    density.density, source.n_ion = density_buffer, source_buffer
+    source.log10_mturn_acg_ave = math.log10(max(config.c.atomic_cooling_threshold(z),
+                                                config.astro.M_TURN_STELLAR_FEEDBACK))
+    ic, _ = config.box("InitialConditions")
+    yield ic, density, source
+
+
+def fixed_grid_pair(archive, receipt, library, headers, tables, template, z, mode="global-budget", threads=1):
     """Run native stock and calibrated ES on byte-verified cumulative source and density."""
     from tools.validate_lagrangian_slope import Native
 
     identity = receipt["identity"]
+    if type(threads) is not int or not 1 <= threads <= 32:
+        raise ValueError("Use one to 32 native correction threads")
     geometry = identity["geometry"]
     grid = geometry["dimension"]
     if (not isinstance(grid, int) or geometry != dict(dimension=grid, highres_dimension=3*grid,
@@ -153,10 +179,8 @@ def fixed_grid_pair(archive, receipt, library, headers, tables, template, z):
             or stock.fingerprint(fields) != receipt["array_sha256"]):
         raise ValueError("Fixed-grid array dtype, shape, finiteness or hash differs from receipt")
     src, cap, target = (fields[k] for k in ("s", "c", "x"))
-    delta = np.ascontiguousarray(cap - 1., dtype="f4")
-    if (np.any(src < 0) or np.any(cap <= 0) or np.any((target < 0) | (target > 1))
-            or not np.array_equal(1. + delta.astype("f8"), cap)):
-        raise ValueError("Archived fields exceed their physical range or cannot recover native float32 density")
+    if np.any((target < 0) | (target > 1)):
+        raise ValueError("Archived neutral fraction outside the physical range")
     config = Native(library, grid, headers, template, tables)
     adjustments = identity.get("astro_overrides", {})
     if set(adjustments) - {"F_ESC10_ACG", "ALPHA_ESC", "POP2_ION"}:
@@ -165,22 +189,18 @@ def fixed_grid_pair(archive, receipt, library, headers, tables, template, z):
         if not math.isfinite(value):
             raise ValueError(f"Non-finite archived {name}")
         setattr(config.astro, name, 10.**value if name == "F_ESC10_ACG" else value)
-    # In the frozen feedback-free ACG mode get_log10_turnovers uses this homogeneous
-    # value, independent of IC or cell. Native ES never dereferences the IC here.
-    density, _ = config.box("PerturbedField")
-    density.density = config.ffi.from_buffer("float[]", delta)
-    source, _ = config.box("EmissivityFields")
-    source.n_ion = config.ffi.from_buffer("float[]", src)
-    source.log10_mturn_acg_ave = math.log10(max(config.c.atomic_cooling_threshold(z),
-                                                config.astro.M_TURN_STELLAR_FEEDBACK))
-    ic, _ = config.box("InitialConditions")
-    _, stock_xhi = config.ionize(ic, density, source, z, 0)
-    diff = float(np.max(np.abs(stock_xhi.astype("f8") - target)))
-    if not np.isfinite(diff) or diff > STOCK_FIELD_ATOL:
-        raise ValueError(f"Fixed-grid stock check failed: maximum absolute xHI error {diff:g}")
-    candidate, x = config.ionize(ic, density, source, z, 4)
+    with archived_state(config, src, cap, z) as (ic, density, source):
+        _, stock_xhi = config.ionize(ic, density, source, z, 0)
+        diff = float(np.max(np.abs(stock_xhi.astype("f8") - target)))
+        if not np.isfinite(diff) or diff > STOCK_FIELD_ATOL:
+            raise ValueError(f"Fixed-grid stock check failed: maximum absolute xHI error {diff:g}")
+        # Keep the archived stock replay single-threaded. The correction acts on
+        # its verified input arrays and may use the full worker allocation.
+        config.params[0].N_THREADS = threads
+        native_modes = {"global-budget": 4, "continuous-budget": 5}
+        candidate, x = config.ionize(ic, density, source, z, native_modes[mode])
     metrics = audit_field(src, cap, x, _native_audit(candidate))
-    return x, dict(metrics, stock_xhi_sha256=_digest_array(stock_xhi),
+    return x, dict(metrics, correction_threads=threads, stock_xhi_sha256=_digest_array(stock_xhi),
                    max_abs_stock_xhi_difference=diff, stock_xhi_absolute_tolerance=STOCK_FIELD_ATOL)
 
 
@@ -195,17 +215,28 @@ def _archive_worker(request, stage):
         raise ValueError("Fixed-grid native library differs from the verified build")
     pkg = build/"source"/"src"/"py21cmfast"
     x, metrics = fixed_grid_pair(Path(req["archive"]), req["receipt"], library, pkg/"src",
-                                 pkg/"_data", stock.TEMPLATE, req["receipt"]["z"])
+                                 pkg/"_data", stock.TEMPLATE, req["receipt"]["z"], req["mode"], req["threads"])
     np.save(stage/"fixed.npy", x, allow_pickle=False)
     (stage/"fixed.json").write_text(json.dumps(metrics, allow_nan=False))
 
 
-def _fixed_grid_fallback(work, stage, archive, receipt, binary_sha):
+def _fixed_grid_fallback(work, stage, archive, receipt, binary_sha, mode="global-budget", threads=1):
     request = stage/"request.json"
-    request.write_text(json.dumps(dict(archive=str(archive.resolve()), receipt=receipt,
+    request.write_text(json.dumps(dict(archive=str(archive.resolve()), receipt=receipt, mode=mode, threads=threads,
                                        build=str(work/"build"/"native_build"), binary_sha256=binary_sha)))
     subprocess.run([sys.executable, "-m", __spec__.name, str(request), str(stage)], check=True)
     return np.load(stage/"fixed.npy", allow_pickle=False), json.loads((stage/"fixed.json").read_text())
+
+
+def continuous_on_archive(work, archive, receipt, threads):
+    """Apply the continuous ES closure to the exact same archived sources and absorbers."""
+    binary_sha = _verify_build(work)
+    with TemporaryDirectory(dir=work) as tmp:
+        field, audit = _fixed_grid_fallback(work, Path(tmp), archive, receipt, binary_sha,
+                                            mode="continuous-budget", threads=threads)
+    return field, dict(audit, evidence_mode="archived_source_density", photon_cons_type="continuous-budget",
+                       archive_sha256=receipt["archive_sha256"], native_binary_sha256=binary_sha,
+                       xhi_sha256=_digest_array(field))
 
 
 def evaluate(archive, receipt, *, z, seed, work, allow_archive_fallback=True):

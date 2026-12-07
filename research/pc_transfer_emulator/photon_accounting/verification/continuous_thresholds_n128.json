@@ -1,0 +1,193 @@
+{
+  "native_library_sha256": "2272b7a673e119758e8d705e47f4120f57117200e642a739dccc3f3abcaeafef",
+  "native_template_sha256": "7c93405fa21ba7a8f4f5555a6c34c5eb07f44744f26ce8300d5cc9546cfe7740",
+  "normalized_endpoint_mass_tolerance": 9.5367431640625e-07,
+  "absolute_spatial_contraction_floor": 1.9073486328125e-06,
+  "required_contraction_over_four_bisections": 0.25,
+  "depth": 16,
+  "cases": [
+    {
+      "seed": 88231,
+      "z": 6.25,
+      "box": 256,
+      "dimension": 128,
+      "archive_sha256": "2c4a871408be83ac7f64fbe51588639cd0b079bedc370faf5161388613514c37",
+      "source_sha256": "26acaed73f36522fb64c422231dd2b833abd075b644d8ba3df25d00a11e90d97",
+      "capacity_sha256": "39595d864c7f4df63cd8751ee8869b2f465e4761b04c6072eeca6ff1344c9ba5",
+      "stock_archive_max_absolute_difference": 0.0,
+      "stock_archive_reproduced": true,
+      "pivot_photons_per_H": 0.49999999999999994,
+      "selected_cell": [
+        113,
+        101,
+        58
+      ],
+      "stock_crossing_level": 0.49998459219932556,
+      "same_input_periodic_translation": {
+        "shift_in_grid_cells": [
+          1,
+          0,
+          0
+        ],
+        "max_abs_cell_error": 0.0,
+        "mass_weighted_l1": 0.0
+      },
+      "nested_intervals": {
+        "0": {
+          "factor_lo": 0.5131907264196393,
+          "factor_hi": 0.5355033666987541,
+          "photons_per_H_lo": 0.5749999999860288,
+          "photons_per_H_hi": 0.6000000000627727,
+          "delta_photons_per_H": 0.025000000076743856,
+          "methods": {
+            "stock_ES": {
+              "delta_ions_per_H": 0.029554767755005047,
+              "delta_ions_minus_expected": 0.0045547676782611915,
+              "mass_weighted_l1": 0.029554767755005047,
+              "selected_cell_change": 0.9999691843986511,
+              "max_abs_cell_change": 0.9999691843986511,
+              "max_endpoint_mass_error": 0.007820167219240948
+            },
+            "global_budget_ES": {
+              "delta_ions_per_H": 0.02500007514507058,
+              "delta_ions_minus_expected": 7.50683267249086e-08,
+              "mass_weighted_l1": 0.02500007514507058,
+              "selected_cell_change": 0.9999693036079407,
+              "max_abs_cell_change": 0.9999693036079407,
+              "max_endpoint_mass_error": 1.5853197288251408e-07
+            },
+            "continuous_budget_ES": {
+              "delta_ions_per_H": 0.025000000076718557,
+              "delta_ions_minus_expected": -2.5299207173645755e-14,
+              "mass_weighted_l1": 0.025000000076718557,
+              "selected_cell_change": 0.03818735480308533,
+              "max_abs_cell_change": 0.055876122655263316,
+              "max_endpoint_mass_error": 2.942091015256665e-14
+            }
+          }
+        },
+        "8": {
+          "factor_lo": 0.5212964902710364,
+          "factor_hi": 0.5213836490221266,
+          "photons_per_H_lo": 0.5840820312314888,
+          "photons_per_H_hi": 0.5841796874750567,
+          "delta_photons_per_H": 9.765624356783409e-05,
+          "methods": {
+            "stock_ES": {
+              "delta_ions_per_H": 9.527060784400638e-05,
+              "delta_ions_minus_expected": -2.3856357238277043e-06,
+              "mass_weighted_l1": 9.527448900595076e-05,
+              "selected_cell_change": 0.9999656081199646,
+              "max_abs_cell_change": 0.9999656081199646,
+              "max_endpoint_mass_error": 0.0049366702378157434
+            },
+            "global_budget_ES": {
+              "delta_ions_per_H": 9.773005766858815e-05,
+              "delta_ions_minus_expected": 7.381410075406509e-08,
+              "mass_weighted_l1": 9.773559615381705e-05,
+              "selected_cell_change": -3.5762786865234375e-07,
+              "max_abs_cell_change": 0.9990176558494568,
+              "max_endpoint_mass_error": 4.247649508792861e-07
+            },
+            "continuous_budget_ES": {
+              "delta_ions_per_H": 9.765624356700401e-05,
+              "delta_ions_minus_expected": -8.300787357820583e-16,
+              "mass_weighted_l1": 9.765624356700401e-05,
+              "selected_cell_change": 0.00014841556549072266,
+              "max_abs_cell_change": 0.000223469382035546,
+              "max_endpoint_mass_error": 1.2212453270876722e-15
+            }
+          }
+        },
+        "12": {
+          "factor_lo": 0.5213128325368658,
+          "factor_hi": 0.521318279958809,
+          "photons_per_H_lo": 0.5841003417616685,
+          "photons_per_H_hi": 0.5841064453149415,
+          "delta_photons_per_H": 6.103553273018036e-06,
+          "methods": {
+            "stock_ES": {
+              "delta_ions_per_H": 6.493450538227087e-06,
+              "delta_ions_minus_expected": 3.8989726520905027e-07,
+              "mass_weighted_l1": 6.561196378174156e-06,
+              "selected_cell_change": 0.9999651312828064,
+              "max_abs_cell_change": 0.9999651312828064,
+              "max_endpoint_mass_error": 0.004935664544721052
+            },
+            "global_budget_ES": {
+              "delta_ions_per_H": 5.770641639788533e-06,
+              "delta_ions_minus_expected": -3.3291163322950355e-07,
+              "mass_weighted_l1": 5.857867212750554e-06,
+              "selected_cell_change": -4.76837158203125e-07,
+              "max_abs_cell_change": 0.9990183115005493,
+              "max_endpoint_mass_error": 3.7837921840200295e-07
+            },
+            "continuous_budget_ES": {
+              "delta_ions_per_H": 6.103553271144428e-06,
+              "delta_ions_minus_expected": -1.8736080802063057e-15,
+              "mass_weighted_l1": 6.103553271144428e-06,
+              "selected_cell_change": 9.268522262573242e-06,
+              "max_abs_cell_change": 1.4101213309913874e-05,
+              "max_endpoint_mass_error": 2.3314683517128287e-15
+            }
+          }
+        },
+        "16": {
+          "factor_lo": 0.5213158967117087,
+          "factor_hi": 0.5213162371755803,
+          "photons_per_H_lo": 0.5841037749518765,
+          "photons_per_H_hi": 0.584104156475365,
+          "delta_photons_per_H": 3.815234884685381e-07,
+          "methods": {
+            "stock_ES": {
+              "delta_ions_per_H": 9.81052089486719e-07,
+              "delta_ions_minus_expected": 5.99528601018181e-07,
+              "mass_weighted_l1": 1.1667937600439686e-06,
+              "selected_cell_change": 0.9999651312828064,
+              "max_abs_cell_change": 0.9999651312828064,
+              "max_endpoint_mass_error": 0.004935242194244793
+            },
+            "global_budget_ES": {
+              "delta_ions_per_H": 4.7483279257881307e-07,
+              "delta_ions_minus_expected": 9.330930411027495e-08,
+              "mass_weighted_l1": 6.753949262550728e-07,
+              "selected_cell_change": 0.0,
+              "max_abs_cell_change": 0.4995097815990448,
+              "max_endpoint_mass_error": 2.3320907305279803e-07
+            },
+            "continuous_budget_ES": {
+              "delta_ions_per_H": 3.8152349041646826e-07,
+              "delta_ions_minus_expected": 1.947930139130187e-15,
+              "mass_weighted_l1": 3.8152349041646826e-07,
+              "selected_cell_change": 5.662441253662109e-07,
+              "max_abs_cell_change": 1.0136654964298941e-06,
+              "max_endpoint_mass_error": 1.199040866595169e-14
+            }
+          }
+        }
+      },
+      "finest_tests": {
+        "stock_ES": {
+          "endpoint_mass": false,
+          "delta_mass": true,
+          "mass_weighted_l1_contracts": true,
+          "max_abs_cell_contracts": false
+        },
+        "global_budget_ES": {
+          "endpoint_mass": true,
+          "delta_mass": true,
+          "mass_weighted_l1_contracts": true,
+          "max_abs_cell_contracts": false
+        },
+        "continuous_budget_ES": {
+          "endpoint_mass": true,
+          "delta_mass": true,
+          "mass_weighted_l1_contracts": true,
+          "max_abs_cell_contracts": true
+        }
+      },
+      "continuous_budget_passed": true
+    }
+  ],
+  "all_passed": true
+}

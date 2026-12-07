@@ -1,0 +1,193 @@
+{
+  "mode": "continuous-budget",
+  "base_revision": "83fb0665c98454388e7f7e12de63a8717fdf90b7",
+  "runtime": {
+    "platform": "Linux x86_64",
+    "python": "3.12.16",
+    "compiler": "GCC 14.2.0",
+    "source_optimisation": "-Ofast -fopenmp",
+    "gsl": "2.8",
+    "fftw": "3.3.10",
+    "fftw_libraries": [
+      "fftw3f_omp",
+      "fftw3f",
+      "fftw3_omp",
+      "fftw3"
+    ],
+    "packages": {
+      "classy": "3.3.4.0",
+      "cffi": "2.1.1",
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "pytest": "9.2.0"
+    }
+  },
+  "sources": {
+    "build_cffi.py": "560a9829ac67220ca3966419e20726c48ae206fb48f3d863990e5587eed5064a",
+    "src/py21cmfast/src/IonisationBox.c": "be488e958d95e7f056b304d280112075c51509550fdfaf4cb420bbf39b43fec1",
+    "src/py21cmfast/src/InputParameters.h": "31c6414e7a7c03ae1f0d74678b784793613a561384e379f21470cb1d9c2f2163",
+    "tests/test_global_budget.py": "b410901780d0dff1df9e6dd6bc20c8831514dec4c80727e88655e106dfd7a827"
+  },
+  "wheel": {
+    "tag": "cp312-cp312-linux_x86_64",
+    "sha256": "90127dacdcef48fbbce7f2e6cb121da0ab9a378c740f0bfbc9c040b0ca44b0a5",
+    "extension_sha256": "9985dd96d65ae723864068f1be5dd3cf745b6cb4e24d088c8440633207ceeb24"
+  },
+  "tests": {
+    "command": "python -m pytest -q tests/test_global_budget.py",
+    "previous_matrix_passed": 17,
+    "final_matrix_passed": 18,
+    "failed": 0,
+    "extra_case": "R_BUBBLE_MAX=1 cMpc below the resolved cell radius gives the local one-radius solution",
+    "cffi_extension_sha256": "9985dd96d65ae723864068f1be5dd3cf745b6cb4e24d088c8440633207ceeb24"
+  },
+  "public_python_smoke": {
+    "configuration": {
+      "template": "Qin20",
+      "SOURCE_MODEL": "L-INTEGRAL",
+      "F_ESC10_ACG": -1.22,
+      "R_BUBBLE_MAX": 16.666666666666668,
+      "USE_MCGS": false,
+      "USE_TS_FLUCT": false,
+      "RECOMB_MODEL": "none",
+      "USE_REIONIZATION_PHOTOHEATING_FEEDBACK": false,
+      "V_CB_MODEL": "NONE",
+      "N_THREADS": 2,
+      "node_redshifts": []
+    },
+    "entrypoint": "py21cmfast.run_coeval",
+    "source": "import from extracted wheel",
+    "seed": 1234,
+    "z": 8,
+    "grid": 8,
+    "initial": 24,
+    "box_cMpc": 50,
+    "mode": "continuous-budget",
+    "CFFI_extension_sha256": "9985dd96d65ae723864068f1be5dd3cf745b6cb4e24d088c8440633207ceeb24",
+    "rows": [
+      {
+        "alpha": -0.5,
+        "emitted": 354.62186278402805,
+        "ions": 354.62186278054287,
+        "remainder": 3.485183697193861e-09,
+        "signed_relative_residual": -4.2029963941253166e-17,
+        "volume_xHI": 0.32667132770075114,
+        "mass_xHI": 0.3073791761780538,
+        "status": 1
+      },
+      {
+        "alpha": 0.5,
+        "emitted": 196.656044841744,
+        "ions": 196.65604480114948,
+        "remainder": 4.059452862748003e-08,
+        "signed_relative_residual": -5.603165429403416e-17,
+        "volume_xHI": 0.6429557996898438,
+        "mass_xHI": 0.6159061635632154,
+        "status": 1
+      }
+    ]
+  },
+  "abi_equivalence": {
+    "reference_library_sha256": "2272b7a673e119758e8d705e47f4120f57117200e642a739dccc3f3abcaeafef",
+    "final_library_sha256": "6fd5c4ced84657929cdfb0f6a47585e3e95139c3309acc21dbfa48be16f4c2f9",
+    "compiler": "GCC 14.2.0, -O3 -fopenmp",
+    "native_mode": "continuous-budget",
+    "case_results": [
+      {
+        "case": "regenerated_falling",
+        "seed": 107031,
+        "z": 7.5,
+        "alpha_esc": -0.5,
+        "grid": 32,
+        "box_cMpc": 256,
+        "threads": 2,
+        "source_archive_sha256": "6511e00f06c5d7800988386b0a4aabd4ed2ab66782a4ad66cad411d989ef4112",
+        "source_scale": 1.0,
+        "source_sha256": "525bc1160a90c4183af3e4f8bd16d8e6e25f696f9e30380f8531d08efe4cd96c",
+        "capacity_sha256": "af02d4197082a63a15bd8b3416ed04555f6b3b48d1c53a2bd33bdc1a20dd0c93",
+        "emitted_per_atom": 0.4942971081461065,
+        "reference_xHI_sha256": "ea58d997e506ad0bcbbb0463390253d1f16f43f5e63331fdcb2252b201728e64",
+        "final_xHI_sha256": "ea58d997e506ad0bcbbb0463390253d1f16f43f5e63331fdcb2252b201728e64",
+        "nonidentical_cells": 0,
+        "max_abs_difference": 0.0,
+        "bit_identical": true
+      },
+      {
+        "case": "regenerated_rising",
+        "seed": 107031,
+        "z": 7.5,
+        "alpha_esc": 0.5,
+        "grid": 32,
+        "box_cMpc": 256,
+        "threads": 2,
+        "source_archive_sha256": "f90570e893ae16829b283fca7b914d7729bcd3a83a13cbd6bdca4c7fec867070",
+        "source_scale": 1.0,
+        "source_sha256": "d04d413e37fcf09614ff0cf0759c080fb31a4dff79bb31cddd541c146ec376f3",
+        "capacity_sha256": "af02d4197082a63a15bd8b3416ed04555f6b3b48d1c53a2bd33bdc1a20dd0c93",
+        "emitted_per_atom": 0.49429710952797,
+        "reference_xHI_sha256": "202076f69d3d58e44e99f17af9bb5d6175a19cc324b7f44f0135ffb58858562f",
+        "final_xHI_sha256": "202076f69d3d58e44e99f17af9bb5d6175a19cc324b7f44f0135ffb58858562f",
+        "nonidentical_cells": 0,
+        "max_abs_difference": 0.0,
+        "bit_identical": true
+      },
+      {
+        "case": "regenerated_matched_falling",
+        "seed": 107097,
+        "z": 7.5,
+        "alpha_esc": -0.5,
+        "grid": 128,
+        "box_cMpc": 256,
+        "threads": 2,
+        "source_archive_sha256": "586c51ce45a7392a29b5ad272c6261c04286bfb84ae8d81ed234c10477c905b2",
+        "source_scale": 1.0,
+        "source_sha256": "33ba538b5da92cb06395d3350a37259f49a1a98e61898de29bce23501e8ac5de",
+        "capacity_sha256": "cbb801a05967905a612f8d4a2609320c45373f476460cf9fd2677a8d9094cdf1",
+        "emitted_per_atom": 0.49391247137340283,
+        "reference_xHI_sha256": "0e62304ceb56799b64a7927c62a27ff45132804a3d315e7545f97ad978b48934",
+        "final_xHI_sha256": "0e62304ceb56799b64a7927c62a27ff45132804a3d315e7545f97ad978b48934",
+        "nonidentical_cells": 0,
+        "max_abs_difference": 0.0,
+        "bit_identical": true
+      },
+      {
+        "case": "exported_Gadi_original",
+        "seed": 88231,
+        "z": 6.25,
+        "alpha_esc": null,
+        "grid": 128,
+        "box_cMpc": 256,
+        "threads": 2,
+        "source_archive_sha256": "2c4a871408be83ac7f64fbe51588639cd0b079bedc370faf5161388613514c37",
+        "source_scale": 1.0,
+        "source_sha256": "26acaed73f36522fb64c422231dd2b833abd075b644d8ba3df25d00a11e90d97",
+        "capacity_sha256": "39595d864c7f4df63cd8751ee8869b2f465e4761b04c6072eeca6ff1344c9ba5",
+        "emitted_per_atom": 1.1204411350368377,
+        "reference_xHI_sha256": "2daeb1f36095b44b318410b3f4e8b5d989dcc7bb023d1426c492dab0a3053e74",
+        "final_xHI_sha256": "2daeb1f36095b44b318410b3f4e8b5d989dcc7bb023d1426c492dab0a3053e74",
+        "nonidentical_cells": 0,
+        "max_abs_difference": 0.0,
+        "bit_identical": true
+      },
+      {
+        "case": "exported_Gadi_rescaled_to_half_photon_per_atom",
+        "seed": 88231,
+        "z": 6.25,
+        "alpha_esc": null,
+        "grid": 128,
+        "box_cMpc": 256,
+        "threads": 2,
+        "source_archive_sha256": "2c4a871408be83ac7f64fbe51588639cd0b079bedc370faf5161388613514c37",
+        "source_scale": 0.44625280558229513,
+        "source_sha256": "1c1c7647193c8e7495bfb60686d71c19974dde8ccb5004ea9825c387f8da7929",
+        "capacity_sha256": "39595d864c7f4df63cd8751ee8869b2f465e4761b04c6072eeca6ff1344c9ba5",
+        "emitted_per_atom": 0.4999999999883689,
+        "reference_xHI_sha256": "b674995a228f0d41ab88181686f5bc02fb1fa27cacff8514fdac6cc349369c8d",
+        "final_xHI_sha256": "b674995a228f0d41ab88181686f5bc02fb1fa27cacff8514fdac6cc349369c8d",
+        "nonidentical_cells": 0,
+        "max_abs_difference": 0.0,
+        "bit_identical": true
+      }
+    ]
+  }
+}

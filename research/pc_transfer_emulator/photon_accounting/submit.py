@@ -1,6 +1,7 @@
 """Submit and resume the L256 photon-accounting comparison on Gadi."""
 import argparse
 import fcntl
+import getpass
 import hashlib
 import json
 import os
@@ -27,6 +28,8 @@ def finish(work, seed=None, shard=None):
         if seed == SEEDS[0] and shard == 0:
             from .campaign import endpoint_summary
             endpoint_summary(work)
+        if shard == 0 and not (work / "continuity" / f"seed{seed}.json").is_file():
+            raise FileNotFoundError(f"Missing paired native threshold perturbations for seed {seed}")
         _save(receipt(work, key), dict(commit=work.name, seed=seed, shard=shard, redshifts=redshifts()[shard::4]))
     if all(receipt(work, key).is_file() for key, _, _ in partitions()):
         with (work / "report.lock").open("a") as lock:
@@ -121,8 +124,8 @@ def main():
             p.error("finish needs a --work directory")
         finish(a.work, a.seed, a.shard)
         return
-    runs = Path("/g/data/qp00") / os.environ["USER"] / "21cmfast_runs"
-    root = (a.root or Path(os.getenv("PC_ACCOUNTING_ROOT", runs/"pc_photon_accounting_L256_v1"))).resolve()
+    runs = Path("/g/data/qp00") / (os.getenv("USER") or getpass.getuser()) / "21cmfast_runs"
+    root = (a.root or Path(os.getenv("PC_ACCOUNTING_ROOT", runs/"pc_photon_accounting_L256_v2"))).resolve()
     if a.action == "submit":
         submit(Path(__file__).resolve().parents[3], root, runs)
     else:
@@ -137,7 +140,15 @@ def main():
             if replay.is_file():
                 result = json.loads(replay.read_text())
                 print(f"Historical endpoint ({result['status']}): {replay}")
-            print(f"Campaign summary path: {work/'reports'/'summary.json'}")
+            summary = work / "reports" / "summary.json"
+            if summary.is_file():
+                result = json.loads(summary.read_text())
+                print("Last published scientific checks")
+                for gate in ("continuous_ES_validation", "production_finite_validation"):
+                    passed = result.get(gate, {}).get("passed")
+                    state = {True: "passed", False: "failed", None: "unavailable"}[passed]
+                    print(f"{gate}: {state}")
+            print(f"Campaign summary path: {summary}")
 
 
 if __name__ == "__main__":

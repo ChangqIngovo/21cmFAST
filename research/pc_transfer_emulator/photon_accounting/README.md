@@ -7,6 +7,154 @@ arm recomputes the two native emissivity grids with `POP2_ION` adjusted to
 the flat-slope cumulative photon budget for that seed and redshift. The box is
 256 cMpc. The L-INTEGRAL control uses ACG sources with recombinations, spin-temperature fluctuations and photoheating feedback switched off. Each redshift is an independent coeval with the same initial phases.
 
+## Testing whether the slope reversal survives photon accounting
+
+The native option `PHOTON_CONS_TYPE="continuous-budget"` replaces the discrete
+ionization decision by a constrained fit to the excursion-set source field.
+For cell $i$, let $q_i$ be the maximum escaped-photon supply per absorber over
+the native filter radii, including the unsmoothed cell. With $C_i$ available
+atoms and $E$ escaped source photons in the box, choose
+$y_i=\mathrm{clip}(q_i-\lambda,0,1)$ so that
+$\sum_i C_i y_i=\min(E,\sum_i C_i)$. This is the unique weighted least-squares
+allocation on positive-capacity cells. The physical assumption is eventual
+absorption in a closed box. The returned neutral fraction is $1-y_i$.
+The native code independently counts the float32 output and reports its
+rounding remainder. [Native method and applicability](../../../tools/README_global_budget.md)
+
+The public Python interface passed all 18 native-budget tests, including the
+local-only limit when the maximum radius is smaller than a cell. Two
+`run_coeval` calls from the Linux CPython 3.12 wheel at $z=8$ gave independent
+relative photon residuals of $-4.20\times10^{-17}$ and $-5.60\times10^{-17}$
+for the falling and rising slopes. After the radius and error-handling fix,
+five comparisons on unchanged fixed-radius inputs gave bit-identical neutral
+grids to the native binary used for the larger simulation runs. These
+comparisons include a regenerated $128^3$ matched-budget coeval and an
+independent $128^3$ Gadi field at both its original and rescaled yield.
+[Public-interface results and binary fingerprints](verification/public_python_validation.json)
+
+To interpret the slope, define $\Delta$ as rising minus falling. In a single
+coeval let $w=C_i/\langle C_i\rangle$, and let $A$ be the independently measured
+absorbed inventory. Then
+$\Delta x_{\rm HI,V}=\Delta x_{\rm HI,M}-\Delta\langle(w-1)x_{\rm HI}\rangle$.
+At fixed density the finite model has
+$\Delta x_{\rm HI,M}=(-\Delta E+\Delta E_{\rm escape}+\Delta E_{\rm pending})/C$.
+The escaped count here is radiation reaching the tracing boundary after
+leaving galaxies. Pending photons are the numerical transport remainder.
+
+For the three archived $128^3$ seeds at $z=7.5$, keeping the galaxy photon
+yield fixed gives a closed-budget neutral-mass contrast of +0.19277. Stock ES
+overcounts ionizations in the rising arm relative to the falling arm by
+0.28142 per atom, enough to reverse the response. The observed volume
+contrasts are −0.13571 (stock) and +0.20370 (finite). Matching the source
+budgets changes the question. At the same redshift the finite volume contrast
+becomes −0.01561, with a mass contrast of only +0.0000022. At matched $z=6.4$
+the finite mass contrast of +0.02342 plus a +0.00325 spatial-weighting term
+give the measured volume contrast of +0.02668.
+[Reconstruct all 720 archived coevals](verification/slope_attribution.json)
+
+The finite and closed boundaries cannot produce identical histories once
+$E\ge C$ and a finite field has surviving neutral gas. A bounded closed solution
+then has $x_{\rm HI}=0$ on every positive-capacity cell, for any possible ES
+ranking. The controlled change of tracing length uses a periodically repeated
+copy of the *same* density and source fields, keeping the cell size and opacity
+fixed. It tests sensitivity to propagation distance without changing local
+emissivity, phase or resolution.
+At matched $z=6.4$, the mean $32^3$ volume contrast across three seeds fell
+from +0.02947 to +0.00780 when each source could illuminate two periods instead
+of one (24 directions, eight emission doses). The copies have identical fields
+cell by cell. This provides a sensitivity measurement of the late signal.
+[Paired boundary results](verification/boundary_periods_z6p4.json)
+
+### Native continuous-budget measurements
+
+All values below are rising minus falling in volume-averaged neutral fraction.
+Each entry averages the same three $128^3$ realizations. The closed control
+used independently regenerated $384^3$ initial conditions. Stock volume
+fractions in the 36 selected coevals reproduce the archived Gadi values to
+$4.26\times10^{-7}$. Finite values in this table come from the original campaign.
+
+| Redshift | Galaxy photon yield | Stock ES | Continuous-budget ES | Finite transport |
+| --- | --- | ---: | ---: | ---: |
+| 8.5 | Matched | −0.03612 | −0.00410 | +0.00418 |
+| 7.5 | Original | −0.13571 | +0.18833 | +0.20370 |
+| 7.5 | Matched | −0.27134 | −0.02229 | −0.01561 |
+| 6.4 | Matched | −0.12019 | 0.00000 | +0.02668 |
+
+The maximum hydrogen-weighted mass error in these 36 native coevals is
+$2.51\times10^{-14}$ per atom. At $z=7.5$ the matched finite difference in
+volume follows from the density weighting of the surviving neutral gas.
+At $z=6.4$ complete absorption forces the closed field to zero. Across all
+720 archived coevals, 102 have enough emitted photons to ionize the whole
+box but retain finite-path neutral gas. In 41 of these the surviving neutral
+volume exceeds one percentage point.
+[Paired fields and measured inventories](verification/continuous_es_N128_36_fields.json)
+
+For six $32^3$ nested threshold crossings near $z=7.5$, a yield perturbation
+of about $3.8\times10^{-7}$ photons per atom changed the maximum neutral
+fraction anywhere by at most $1.03\times10^{-6}$ with the continuous
+projection. Stock ES changed the tracked cell by 0.763–0.996. The archived
+$128^3$ seed 88231 has $E/C=1.12044$ at $z=6.25$. For its threshold test we
+rescaled its source to a pivot of 0.5 photons per atom. The maximum changes
+in the finest interval were 0.999965 (stock), 0.499510 (global-budget)
+and $1.014\times10^{-6}$ (continuous-budget).
+[Six slope controls](verification/continuous_thresholds_n32.json) ·
+[Independent archived grid](verification/continuous_thresholds_n128.json)
+
+At $128^3$ all six matched $z=7.5$ slope and seed crossings also passed. At
+$\Delta E/C=(3.72$–$3.77)\times10^{-7}$, the maximum change in any cell was
+0.99629–1.00000 for stock, 0.18098–0.59420 for global-budget, and
+$8.75\times10^{-7}$–$1.36\times10^{-6}$ for continuous-budget. The initial
+single-precision FFT implementation failed the contraction criterion for all
+three rising-slope fields. The production implementation uses double-precision
+FFTW for the scoring filters.
+[Science-resolution threshold experiments](verification/continuous_thresholds_n128_slopes.json)
+
+The 576 full-history $32^3$ continuous-budget fields and independently evaluated
+finite reference fields cover three seeds and 48 redshifts. The maximum
+closed mass error was $2.10\times10^{-12}$ per atom. Of 89 finite slope
+contrasts reaching one percentage point, 63 were recovered with a resolved
+response in the same direction. The other 26 fell below that threshold, 24
+of them in the matched arm. The model saturated prematurely in 61 coevals.
+Both one-percent power tests passed in 84 of 409 coevals with finite signal.
+The mean and worst cell MAE were 0.01811 and 0.1550. The finite learned
+opacity model is the supported choice for reproducing this finite transport
+reference and its morphology. It includes an explicit propagation calculation.
+[Full-history field measurements](verification/continuous_history_N32.json)
+
+Matching the reionization stage also exposes spatial differences. At five
+neutral-volume targets between 0.9 and 0.1, the $32^3$ comparison has 420
+primary shell measurements from 60 paired histories and targets. With raw
+power and mean $B$ each interpolated to the target, just 3 of 420 satisfy
+both the raw and normalized 1% criteria. At $x_{\rm HI,V}=0.5$ the median
+continuous-to-finite normalized power ratio is 0.939 (range 0.584–1.139).
+The data also include the alternative normalization applied before interpolation.
+[Stage-matched shell measurements](verification/continuous_history_matched_power_N32.csv.gz)
+
+At $32^3$ the finite $z=7.5$ matched volume contrast is positive. Translating
+both source fields by the same half-box distance with the gas held fixed
+preserves each source power spectrum and photon budget. Averaged over the
+three axes and seeds, the contrast changes from +0.01097 to +0.00150.
+The mean mass contrast stays below 0.00007. This intervention measures the
+importance of source placement relative to the absorbers at this resolution.
+[24 finite-transport runs](verification/source_translation_z7p5.json)
+
+In the unscaled archived $128^3$ field for seed 88231 at $z=6.25$, finite
+transport leaves 4,070 cells with $x_{\rm HI}>0.9$. Both closed ES
+variants saturate. An independent run of the frozen learned opacity model
+on the archived source and capacity recovers all 4,070 cells, with zero
+false positives, field MAE $1.73\times10^{-10}$, and maximum raw and
+normalized primary-shell power errors of $5.25\times10^{-9}$ and
+$2.12\times10^{-9}$ as fractions. The baseline stock ES replay matches the
+archived stock grid bitwise.
+[Full-field scores](verification/heldout_88231.json) ·
+[Reproduce with the archived teacher cube](archived_field_comparison.py)
+
+For one $128^3$ matched rising source at $z=7.5$, single-threaded median CPU
+times for the ionization step alone were 2.64 s (stock), 7.81 s (global-budget)
+and 3.82 s (continuous-budget). The $32^3$ thread-control output was
+bitwise identical at one, four and 32 threads.
+[Timing and thread measurements](verification/continuous_native_runtime.json)
+
 ## What the source counts establish
 
 Let $E$ be the sum of the unfiltered native escaped source field, $C$ the
@@ -143,10 +291,20 @@ python3 -m research.pc_transfer_emulator.photon_accounting.submit status
 Twelve 32-core PBS jobs share one revision-pinned native build. They replay
 three seeds × 48 redshifts × five cases, including the flat-slope reference.
 Each case checks source, density, stock and reference identities, and scores
-the two closed models and the finite learned readout. The last worker writes
+three closed models and the finite learned readout. The last worker writes
 `reports/summary.json`, `reports/per_epoch.csv`, `reports/slope_order.csv`,
 `reports/coeval_power.csv` and `reports/matched_power.csv` under
-`/g/data/qp00/$USER/21cmfast_runs/pc_photon_accounting_L256_v1/<commit>/`.
+`/g/data/qp00/$USER/21cmfast_runs/pc_photon_accounting_L256_v2/<commit>/`.
+The new output root preserves the previous campaign. Inspect the scientific pass
+flags `continuous_ES_validation.passed` and `production_finite_validation.passed`
+in the summary or the status command. Publication checks the scored native
+neutral-field hashes against the replay records and the binary against the build
+manifest. Each threshold pair must use the same archived sources, absorbers and
+initial conditions as its coeval scores. The continuous ES flag checks the closed
+inventory and local threshold experiments. The finite flag requires absolute paired slope errors at most 0.01,
+with the observed direction and a resolved response for each resolved reference,
+and at most 1% error in both raw and mean-normalized power on every occupied
+primary shell. The 5% metrics below are also exported for comparison.
 The finite learned Gadi run checks the actual stored production checkpoint
 with SHA-256 starting `d23726b9`. Local finite tests use the frozen checkpoint
 shipped in Git, starting `bfdabecce2`. The grid threshold for a strongly

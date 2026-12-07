@@ -1,0 +1,98 @@
+{
+  "fixed_input_cpu_seconds": {
+    "fields_sha256": "261c715187697ee7713dbbc24bf9b2d67556a150a8afb081b906ad77633387da",
+    "native_library_sha256": "2272b7a673e119758e8d705e47f4120f57117200e642a739dccc3f3abcaeafef",
+    "grid": 128,
+    "threads": 1,
+    "seed": 107031,
+    "z": 7.5,
+    "arm": "matched_rising",
+    "modes": {
+      "0": {
+        "cpu_median": 2.6364500170000014,
+        "wall_median": 4.830270642999949,
+        "samples": [
+          [
+            2.6364500170000014,
+            8.282238434000192
+          ],
+          [
+            2.548957931000004,
+            4.668651871000293
+          ],
+          [
+            2.9516951699999936,
+            4.830270642999949
+          ]
+        ]
+      },
+      "4": {
+        "cpu_median": 7.809152966999999,
+        "wall_median": 19.51400638999985,
+        "samples": [
+          [
+            7.809152966999999,
+            25.209282120999887
+          ],
+          [
+            7.078897891999997,
+            19.51400638999985
+          ],
+          [
+            8.558429689999997,
+            18.36827960399978
+          ]
+        ]
+      },
+      "5": {
+        "cpu_median": 3.8211052339999974,
+        "wall_median": 7.154692737000005,
+        "samples": [
+          [
+            3.8211052339999974,
+            12.169931246000033
+          ],
+          [
+            4.15951295,
+            6.964431538000099
+          ],
+          [
+            3.4146649309999972,
+            7.154692737000005
+          ]
+        ]
+      }
+    }
+  },
+  "thread_invariance": {
+    "native_sha256": "2272b7a673e119758e8d705e47f4120f57117200e642a739dccc3f3abcaeafef",
+    "fields_sha256": "f90570e893ae16829b283fca7b914d7729bcd3a83a13cbd6bdca4c7fec867070",
+    "grid": 32,
+    "seed": 107031,
+    "z": 7.5,
+    "arm": "matched",
+    "alpha_esc": 0.5,
+    "threads": {
+      "1": {
+        "sha256": "202076f69d3d58e44e99f17af9bb5d6175a19cc324b7f44f0135ffb58858562f",
+        "max_abs_difference_from_serial": 0.0,
+        "abs_ion_error_per_H": 2.4796831254107816e-13,
+        "relative_ledger": 0.0
+      },
+      "4": {
+        "sha256": "202076f69d3d58e44e99f17af9bb5d6175a19cc324b7f44f0135ffb58858562f",
+        "max_abs_difference_from_serial": 0.0,
+        "abs_ion_error_per_H": 2.4796831254107816e-13,
+        "relative_ledger": 0.0
+      },
+      "32": {
+        "sha256": "202076f69d3d58e44e99f17af9bb5d6175a19cc324b7f44f0135ffb58858562f",
+        "max_abs_difference_from_serial": 0.0,
+        "abs_ion_error_per_H": 2.4796831254107816e-13,
+        "relative_ledger": 0.0
+      }
+    }
+  },
+  "timing_scope": "Native IonizedBox from existing source and density grids. One warmed process and three measured single-threaded repeats per mode. Each sample gives process CPU and wall seconds. Other independent jobs shared the machine. Mode 0 is stock, 4 is global-budget, 5 is continuous-budget.",
+  "thread_scope": "Single N32 matched rising source. The archived stock replay used a single thread. Candidate grid compared bytewise against a single-threaded output."
+}
