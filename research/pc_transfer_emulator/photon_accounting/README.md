@@ -446,3 +446,5 @@ To reproduce the independent field comparison in a compiled checkout, use
 `python3 -m research.pc_transfer_emulator.photon_accounting.run_local
 --shared-library /path/to/native.so --work simulation --output verification
 --include-fine --threads 3` on one command line.
+
+[Run SCRIPT and C²-Ray on the same L256 photon and density fields](external_comparison.md).

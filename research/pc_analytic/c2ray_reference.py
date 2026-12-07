@@ -112,6 +112,8 @@ def build(
     upstream: str | Path,
     output: str | Path,
     compiler: str | None = None,
+    *,
+    openmp: bool = False,
 ) -> dict[str, Any]:
     """Compile the unchanged CPU sources and the external comparison driver.
 
@@ -123,6 +125,8 @@ def build(
         Build directory outside the frozen research source tree.
     compiler : str, optional
         GNU Fortran executable. Defaults to ``FC`` then ``gfortran``.
+    openmp : bool
+        Compile the opt-in OpenMP source-parallel path.
 
     Returns
     -------
@@ -156,6 +160,8 @@ def build(
         "-DGREY_NOTABLES",
         "-ffree-line-length-none",
     ]
+    if openmp:
+        flags.append("-fopenmp")
     flags += shlex.split(os.environ.get("FFLAGS", ""))
     identity = {
         "repository": UPSTREAM_REPOSITORY,
@@ -211,10 +217,41 @@ def build(
         "opacity_neutral_fraction_floor": 1e-14,
         "native_ionized_fraction_floor": 1e-14,
         "boundary": "source_centred_periodic_cube_without_recycling",
-        "cpu_parallelism": "serial upstream CPU kernel",
+        "cpu_parallelism": (
+            "OpenMP over sources, serial upstream CPU kernel per source"
+            if openmp
+            else "serial upstream CPU kernel"
+        ),
     }
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
+
+
+def _driver_options(
+    *,
+    precondition: bool,
+    tile_sources: bool,
+    source_threads: int = 1,
+) -> list[str]:
+    """Render explicitly enabled CPU driver switches."""
+    flags = []
+    for name, value in {
+        "precondition": precondition,
+        "tile-sources": tile_sources,
+    }.items():
+        if not isinstance(value, (bool, np.bool_)):
+            raise TypeError(f"{name} must be boolean")
+        if value:
+            flags.append(f"--{name}")
+    if isinstance(source_threads, (bool, np.bool_)) or not isinstance(
+        source_threads, (int, np.integer)
+    ):
+        raise TypeError("source_threads must be an integer between 1 and 32")
+    if not 1 <= source_threads <= 32:
+        raise ValueError("source_threads must be between 1 and 32")
+    if source_threads > 1:
+        flags.append(f"--threads={source_threads}")
+    return flags
 
 
 def run(
@@ -230,12 +267,15 @@ def run(
     upstream: str | Path | None = None,
     compiler: str | None = None,
     threads: int = 1,
+    source_threads: int = 1,
     exposure_seconds: float = 1e13,
     tolerance: float = 1e-7,
     max_iterations: int = 500,
     timeout: float = 1800,
     subbox_size: int = 2,
     loss_fraction: float = 1e-10,
+    precondition: bool = False,
+    tile_sources: bool = False,
 ) -> dict[str, Any]:
     """Run monochromatic, non-recombining C2-Ray on the supplied arrays.
 
@@ -261,7 +301,11 @@ def run(
     compiler : str, optional
         GNU Fortran executable; passed to :func:`build`.
     threads : int
-        Recorded requested allocation. The upstream CPU kernel is serial.
+        Legacy allocation hint recorded in the audit.
+    source_threads : int
+        Number of independent source tracers (1 to 32). The default runs in
+        the original source order on one thread. The parallel driver uses
+        private rate and column grids and sums worker results in fixed order.
     exposure_seconds : float
         Exposure duration. With the disabled time-dependent microphysics,
         only emitted count and relative source history affect this experiment.
@@ -277,6 +321,12 @@ def run(
     loss_fraction : float
         Native traced-surface loss threshold relative to each source rate.
         Use zero and ``subbox_size >= dimension`` for the full-cube control.
+    precondition : bool
+        Use a local optical-depth estimate to accelerate the shared-opacity
+        iteration. The native ray rates and chemistry determine convergence.
+    tile_sources : bool
+        Try smaller complete source-centred subboxes before the full-domain
+        trace. The native loss threshold and source order stay the same.
 
     Returns
     -------
@@ -322,6 +372,11 @@ def run(
     }.items():
         if isinstance(value, bool) or int(value) != value or value < 1:
             raise ValueError(f"{name} must be a positive integer")
+    switches = _driver_options(
+        precondition=precondition,
+        tile_sources=tile_sources,
+        source_threads=source_threads,
+    )
     upstream = upstream or os.environ.get("PC_C2RAY_SOURCE")
     if upstream is None:
         raise RuntimeError(
@@ -332,7 +387,7 @@ def run(
     output_path = workdir / "output.bin"
     if output_path.exists():
         raise FileExistsError(f"C2-Ray output already exists: {output_path}")
-    manifest = build(upstream, workdir / "build", compiler)
+    manifest = build(upstream, workdir / "build", compiler, openmp=source_threads > 1)
     n = source.shape[0]
     actual_subbox_size = _safe_subbox_size(n, int(subbox_size))
     cell_comoving_cm = box_len * MPC_CM / n
@@ -363,10 +418,11 @@ def run(
         stream.write(np.asarray(density, dtype="<f8").tobytes(order="F"))
         stream.write(np.asarray(indices.T + 1, dtype="<i4").tobytes(order="F"))
         stream.write(np.asarray(rates, dtype="<f8").tobytes())
+    command = [manifest["executable"], str(input_path), str(output_path), *switches]
     started = time.perf_counter()
     with (workdir / "native.log").open("w") as log:
         result = subprocess.run(
-            [manifest["executable"], str(input_path), str(output_path)],
+            command,
             cwd=workdir,
             stdout=log,
             stderr=subprocess.STDOUT,
@@ -376,6 +432,19 @@ def run(
     elapsed = time.perf_counter() - started
     if result.returncode:
         raise RuntimeError(f"C2-Ray reference failed; see {workdir / 'native.log'}")
+    log_lines = (workdir / "native.log").read_text().splitlines()
+    worker_counts = [
+        line.split() for line in log_lines if line.startswith("native_source_threads ")
+    ]
+    if (
+        len(worker_counts) != 1
+        or len(worker_counts[0]) != 2
+        or int(worker_counts[0][1]) != source_threads
+    ):
+        raise RuntimeError(
+            "The native OpenMP team differs from the requested source threads"
+        )
+    actual_threads = int(worker_counts[0][1])
     with output_path.open("rb") as stream:
         magic = stream.read(8)
         header = np.frombuffer(stream.read(16), dtype="<i4")
@@ -428,6 +497,9 @@ def run(
         "independent_escape_available": False,
         "native_transport_algorithm_unchanged": True,
         "boundary": manifest["boundary"],
+        "opacity_preconditioned": bool(precondition),
+        "native_source_tiles": bool(tile_sources),
+        "driver_sha256": manifest["identity"]["driver_sha256"],
         "boundary_matches_closed_periodic": False,
         "exposure_steps": int(exposure_steps),
         "exposure_seconds": exposure_seconds,
@@ -435,7 +507,8 @@ def run(
         "last_iteration_change": float(stats[5]),
         "tolerance": tolerance,
         "requested_threads": int(threads),
-        "actual_threads": 1,
+        "requested_source_threads": int(source_threads),
+        "actual_threads": actual_threads,
         "subbox_size_requested": int(subbox_size),
         "subbox_size_actual": actual_subbox_size,
         "subbox_loss_fraction_requested": loss_fraction,
@@ -450,6 +523,12 @@ def run(
         "input_sha256": _digest(input_path),
         "output_sha256": _digest(output_path),
     }
+    if tile_sources:
+        last_line = log_lines[-1].split()
+        if len(last_line) != 3 or last_line[0] != "native_source_tile_counts":
+            raise RuntimeError("Missing native tiled-trace counts")
+        audit["tile_accepted_source_calls"] = int(last_line[1])
+        audit["full_domain_source_calls"] = int(last_line[2])
     (workdir / "audit.json").write_text(json.dumps(audit, indent=2) + "\n")
     return {
         "ionized": ionized,
