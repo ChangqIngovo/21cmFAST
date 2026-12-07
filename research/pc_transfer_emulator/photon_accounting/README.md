@@ -353,6 +353,46 @@ and zero raw and normalized shell error. The independently measured ledger
 is $1.45\times10^{-16}$. The Gadi pilot can repeat the same comparison on
 the original stored input and production checkpoint.
 
+## Final checks before training a field emulator
+
+From the research branch on the Gadi login node, run
+
+```bash
+bash research/pc_transfer_emulator/photon_accounting/run_final_gadi.sh submit
+```
+
+The launcher first audits the archived 720 coevals, the saturated matched pair
+at $z=6.4$, and the 12-field frozen opacity benchmark. It also prints the
+prospective train, validation, blind and regression seed groups. Once training
+samples exist, run `python3 -m research.pc_transfer_emulator.photon_accounting.pretraining_audit --manifest samples.csv`. Each row
+needs `seed,split,ic_sha256`, with the SHA-256 of the entire parent initial
+density grid before any cropping. Include `z,case` to measure coeval coverage.
+
+The submit command uses the archived Gadi matched sources for three seeds at
+$z=6.4,6.5$ in the 256 cMpc box on the native $128^3$ grid. It schedules
+48 PBS jobs, each requesting 32 CPUs, 128 GB and 24 hours. Each falling or
+rising source is evaluated at the production setting (one tracing period, 96
+directions, 32 doses). The three separate runs double the tracing period,
+increase the angular sampling to 384 directions, or use 64 doses.
+Extending the path periodically repeats the same
+source and density fields at the original 2 cMpc cell size. Each worker checks
+the source identity and photon inventory and checkpoints completed doses.
+Repeat `submit` after a walltime interruption to resume the unfinished cases.
+If the matched archive is installed elsewhere, set `PC_ACCOUNTING_MATCHED`
+to its revision directory before running the launcher.
+
+```bash
+bash research/pc_transfer_emulator/photon_accounting/run_final_gadi.sh status
+```
+
+The summary is written to
+`/g/data/qp00/$USER/21cmfast_runs/pc_final_teacher_checks_L256_v1/<commit>/summary.json`
+when all 48 cases finish. Read `all_slope_checks_passed` and
+`all_field_checks_passed` separately. These compare the production teacher to
+the three refinements using paired slope shifts, spatial overlap of
+`xHI > 0.9` cells and occupied primary power shells. A field-model training run
+has a separate validation target on independent seeds.
+
 ## Reproduce on Gadi
 
 From the project checkout, with the original budget-match campaign and its
