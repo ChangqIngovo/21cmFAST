@@ -122,6 +122,16 @@ the measured +0.021331 volume contrast.
 [48-redshift contrasts](verification/continuous_history_native_by_redshift_N128.csv) ·
 [Per-coeval inputs and results](verification/continuous_history_native_N128.csv.gz)
 
+We tested the finite learned model directly on both source fields of this
+exception. Their source and capacity hashes match the local 720-case replay.
+The rising-minus-falling volume contrast is +0.021331325, within
+$2.15\times10^{-8}$ of the Gadi finite reference. The corresponding neutral
+mass contrast is +0.025164891, within $1.79\times10^{-8}$ of the reference.
+The maximum delivered-field ledger residual is $2.22\times10^{-16}$. This
+test compares the new fields with published Gadi scalar measurements.
+[Paired inference and photon counts](verification/finite_resolved_outlier_N128.json) ·
+[Reproduce this test](finite_slope_case.py)
+
 For six $32^3$ nested threshold crossings near $z=7.5$, a yield perturbation
 of about $3.8\times10^{-7}$ photons per atom changed the maximum neutral
 fraction anywhere by at most $1.03\times10^{-6}$ with the continuous
@@ -173,6 +183,13 @@ continuous-to-finite power ratio is 0.689 before normalization and 0.604
 after normalization, with normalized ratios from 0.388 to 1.092.
 [Science-resolution summary](verification/continuous_history_matched_power_N128.json) ·
 [Generate the shell-level inputs, brackets and ratios](continuous_history_matched.py)
+
+Direct comparison to twelve independently solved $128^3$ finite reference
+fields at $z=7.5$ confirms all six closed-ES slope directions. The
+continuous-budget fields have mean MAE 0.1721, spanning 0.1274–0.2259.
+None of the twelve meet the joint strong-neutral precision and recall
+requirement, or the joint raw and normalized 5% power requirement.
+[Paired three-dimensional field checks](verification/continuous_history_N128.json)
 
 At $32^3$ the finite $z=7.5$ matched volume contrast is positive. Translating
 both source fields by the same half-box distance with the gas held fixed
@@ -303,13 +320,17 @@ and raw/normalized spectral checks on 416/576 and multiscale periodic on
 transport. Use the finite transport boundary when reproducing the finite
 teacher's morphology.
 
-For the final $128^3$ finite learned readout, seed 107137 has four independent,
-cell-by-cell comparisons at $z=7.5$. All four satisfy the core and both power
-criteria, with zero false and missed strongly neutral cells and maximum
-field MAE $3.86\times10^{-9}$. The volume contrast is +0.21169057 in the
-original arm and −0.01489254 in the matched arm. The teacher gives the same
-values to eight decimal places. The twelve-case report for the alternative
-floating-point readout separately labels which comparisons have paired grids.
+For the frozen finite learned model, the final $128^3$ comparison covers all
+twelve $z=7.5$ coevals. All twelve analytic reference grids were recomputed.
+Eight learned fields were newly evaluated. Four earlier forward measurements
+for seed 107137 have identical native-input and regenerated-reference hashes.
+All twelve pass both 1% power tests on all 31 primary shells, with zero false
+and missed strongly neutral cells. The worst field MAE is
+$3.85\times10^{-9}$. Maximum raw and normalized relative power errors are
+$1.63\times10^{-9}$. The mean original and matched volume contrasts are
++0.20369912 and −0.01561023; the largest error in any of the six paired
+contrasts is $4.52\times10^{-12}$.
+[Per-field evidence and input identities](verification/finite_canonical_N128.json)
 
 The threshold experiment holds density, seed and slope fixed while varying
 only the yield. It follows the same stock cell throughout nested input

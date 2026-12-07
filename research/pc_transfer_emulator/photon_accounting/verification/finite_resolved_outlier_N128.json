@@ -1,0 +1,140 @@
+{
+  "IC_sha256": "fa08e4a251386db9998ab6761903a10a83f560bb946a07fb892446a20b55ec01",
+  "box_cMpc": 256,
+  "budgets_sha256": "65c9ef513701eca45932db0a5bb0d96c49e977bb6ff08fd574c22072c0d1a8b6",
+  "capacity_sha256": "968893fde2e70e245492ff0792dc14235a3ffb55eb53eec71b169fe488fd5d48",
+  "cases": {
+    "matched_falling": {
+      "alpha_esc": -0.5,
+      "continuous_mass": 0.044846494660733024,
+      "continuous_volume": 0.061871359565187634,
+      "effective_pop2_ion": 3802.1130057220344,
+      "finite_learned": {
+        "absorbed": 1974429.6292729054,
+        "capacity_sha256": "968893fde2e70e245492ff0792dc14235a3ffb55eb53eec71b169fe488fd5d48",
+        "delta_to_gadi_mass": -5.791297531809736e-09,
+        "delta_to_gadi_volume": -7.050462172419891e-09,
+        "emitted": 2003102.083800302,
+        "escaped": 28672.389760328995,
+        "escaped_per_H": 0.013672060853770365,
+        "field_sha256": "79bd5fc7c802b803273e074c472be04a42571e0334d991b8e95e171e8aacff3d",
+        "mass": 0.0585185863978476,
+        "model_sha256": "bfdabecce25ccf41646ab6406e587fcd11c687390af6d16c203992f35627d648",
+        "relative_ledger": 2.21035490086939e-16,
+        "source_sha256": "60b911d51d2b2de61c5667c222c862bbd8caa9d209ae5013698c5932feebaab9",
+        "threads": 2,
+        "total_capacity": 2097151.9997602971,
+        "unprocessed": 0.06476706700635433,
+        "unprocessed_per_H": 3.088334417999132e-08,
+        "volume": 0.08487591403185678
+      },
+      "gadi_budget": {
+        "absorbed": 1974429.617823102,
+        "emitted": 2003102.0679290704,
+        "escaped": 28672.38533888228,
+        "escaped_per_H": 0.013672058740644744,
+        "relative_ledger": 2.241935426635078e-16,
+        "total_capacity": 2097152.00049895,
+        "unprocessed": 0.06476708564539423,
+        "unprocessed_per_H": 3.088335305690049e-08
+      },
+      "gadi_finite_mass": 0.05851859218914513,
+      "gadi_finite_volume": 0.08487592108231895,
+      "gadi_source_sha256": "8513873b1917708ca818cce96d6cd2250fad05c0b18111780fb6c8128c03c2b4",
+      "gadi_stock_mass": 0.12787585934544135,
+      "gadi_stock_volume": 0.18042376243126929,
+      "source_sha256": "60b911d51d2b2de61c5667c222c862bbd8caa9d209ae5013698c5932feebaab9",
+      "stock_mass": 0.12787586480452942,
+      "stock_volume": 0.1804237730106651,
+      "yield_factor": 0.7604226011444069
+    },
+    "matched_rising": {
+      "alpha_esc": 0.5,
+      "continuous_mass": 0.04484645438663426,
+      "continuous_volume": 0.05135654504261386,
+      "effective_pop2_ion": 2743.1301396112062,
+      "finite_learned": {
+        "absorbed": 1921655.0268560182,
+        "capacity_sha256": "968893fde2e70e245492ff0792dc14235a3ffb55eb53eec71b169fe488fd5d48",
+        "delta_to_gadi_mass": -2.3645100960534293e-08,
+        "delta_to_gadi_volume": -2.846817036272764e-08,
+        "emitted": 2003102.1682612088,
+        "escaped": 81447.09363474377,
+        "escaped_per_H": 0.03883700067713409,
+        "field_sha256": "0ce96f2e2b08d9b8b49611dd41afd6d2ae9395a5c186d2d8e592be850e8ba07a",
+        "mass": 0.08368347784249217,
+        "model_sha256": "bfdabecce25ccf41646ab6406e587fcd11c687390af6d16c203992f35627d648",
+        "relative_ledger": 1.5582216299830582e-16,
+        "source_sha256": "3b25dcf888ac3a47a4e54973591e7042400a17ab8e22b18a7a03d3f5c7caaf42",
+        "threads": 2,
+        "total_capacity": 2097151.9997602971,
+        "unprocessed": 0.04777044641565403,
+        "unprocessed_per_H": 2.277872391753872e-08,
+        "volume": 0.1062072388296728
+      },
+      "gadi_budget": {
+        "absorbed": 1921654.9779454872,
+        "emitted": 2003102.083957415,
+        "escaped": 81447.05824150889,
+        "escaped_per_H": 0.0388369837866455,
+        "relative_ledger": 1.6099730216560082e-16,
+        "total_capacity": 2097152.00049895,
+        "unprocessed": 0.047770418633470174,
+        "unprocessed_per_H": 2.2778710661938065e-08
+      },
+      "gadi_finite_mass": 0.08368350148759313,
+      "gadi_finite_volume": 0.10620726729784316,
+      "gadi_source_sha256": "e574d0ede16095e41d3b6de3a36269dad5b5b98cca41966f325ade125ece252d",
+      "gadi_stock_mass": 0.0185353511512432,
+      "gadi_stock_volume": 0.022164968327737178,
+      "source_sha256": "3b25dcf888ac3a47a4e54973591e7042400a17ab8e22b18a7a03d3f5c7caaf42",
+      "stock_mass": 0.018535348888636973,
+      "stock_volume": 0.022164965742278664,
+      "yield_factor": 0.5486260279222412
+    }
+  },
+  "field_archive_sha256": "07a4c8ba8c368b65e7b18a4b538a3a01a3d723a418a2f8e5651c1c8379dc1e59",
+  "finite_minus_gadi_contrast": {
+    "mass": -1.7853803428724557e-08,
+    "volume": -2.141770819030775e-08
+  },
+  "finite_model_path": "research/pc_transfer_emulator/opacity_network/model.json",
+  "finite_reference": "research.pc_analytic.packed_reference.solve (96 directions, 32 doses)",
+  "grid": 128,
+  "library_sha256": "2272b7a673e119758e8d705e47f4120f57117200e642a739dccc3f3abcaeafef",
+  "rising_minus_falling": {
+    "continuous": {
+      "cov_xHI_delta": 0.010514774248475009,
+      "mass": -4.027409876428134e-08,
+      "volume": -0.010514814522573773
+    },
+    "finite_learned": {
+      "cov_xHI_delta": 0.0038335666468285456,
+      "escaped_per_H": 0.02516493982336372,
+      "mass": 0.025164891444644566,
+      "unprocessed_per_H": -8.104620262452603e-09,
+      "volume": 0.02133132479781602
+    },
+    "gadi_finite": {
+      "cov_xHI_delta": 0.003833563082923784,
+      "escaped_per_H": 0.025164925046000753,
+      "mass": 0.025164909298447995,
+      "unprocessed_per_H": -8.104642394962428e-09,
+      "volume": 0.02133134621552421
+    },
+    "gadi_stock": {
+      "cov_xHI_delta": 0.04891828590933396,
+      "mass": -0.10934050819419815,
+      "volume": -0.1582587941035321
+    },
+    "stock": {
+      "cov_xHI_delta": 0.04891829135249398,
+      "mass": -0.10934051591589244,
+      "volume": -0.15825880726838643
+    }
+  },
+  "seed": 107031,
+  "sweep_sha256": "766f319e8282ca4144931b960d270a7455e53f34717200eda9664ca84c38021b",
+  "template_sha256": "7c93405fa21ba7a8f4f5555a6c34c5eb07f44744f26ce8300d5cc9546cfe7740",
+  "z": 6.5
+}

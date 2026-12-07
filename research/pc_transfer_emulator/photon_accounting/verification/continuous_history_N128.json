@@ -1,0 +1,74 @@
+{
+  "below_resolution": 0,
+  "both_power_pass_1pct": 0,
+  "both_power_pass_5pct": 0,
+  "box_cMpc": 256.0,
+  "coevals": 12,
+  "core_pass_coevals": 0,
+  "effect_floor": 0.01,
+  "false_saturations": 0,
+  "grid": 128,
+  "joint_1pct_pass_coevals": 0,
+  "max_abs_closed_mass_error": 2.0206059045504112e-14,
+  "max_field_MAE": 0.22593498630204562,
+  "max_ledger": 1.1372060970999678e-16,
+  "max_volume_contrast_error": 0.016073098395459257,
+  "mean_field_MAE": 0.17209870574109679,
+  "missed_saturations": 0,
+  "opposite_sign_at_any_candidate_amplitude": 0,
+  "opposite_sign_resolved_in_both": 0,
+  "pairs": 6,
+  "provenance": [
+    {
+      "IC_sha256": "fa08e4a251386db9998ab6761903a10a83f560bb946a07fb892446a20b55ec01",
+      "grid": 128,
+      "library_sha256": "2272b7a673e119758e8d705e47f4120f57117200e642a739dccc3f3abcaeafef",
+      "redshifts": [
+        7.5
+      ],
+      "seed": 107031,
+      "template_sha256": "7c93405fa21ba7a8f4f5555a6c34c5eb07f44744f26ce8300d5cc9546cfe7740"
+    },
+    {
+      "IC_sha256": "3a515839301ab9f9ecb994dd140b7314432394b8b099c245b55b0645cbfd01ed",
+      "grid": 128,
+      "library_sha256": "2272b7a673e119758e8d705e47f4120f57117200e642a739dccc3f3abcaeafef",
+      "redshifts": [
+        7.5
+      ],
+      "seed": 107097,
+      "template_sha256": "7c93405fa21ba7a8f4f5555a6c34c5eb07f44744f26ce8300d5cc9546cfe7740"
+    },
+    {
+      "IC_sha256": "3859832f77fae2bbbbe878423789b6d2637b56e0f1be7aeeda6c0f00d0a27151",
+      "grid": 128,
+      "library_sha256": "2272b7a673e119758e8d705e47f4120f57117200e642a739dccc3f3abcaeafef",
+      "redshifts": [
+        7.5
+      ],
+      "seed": 107137,
+      "template_sha256": "7c93405fa21ba7a8f4f5555a6c34c5eb07f44744f26ce8300d5cc9546cfe7740"
+    }
+  ],
+  "resolved_volume_contrasts": 6,
+  "same_sign_and_resolved": 6,
+  "selected_epochs": [
+    {
+      "arm": "original",
+      "finite_xM": 0.19191260242404892,
+      "finite_xV": 0.20369911526035922,
+      "xM": 0.19276637047428044,
+      "xV": 0.18832791536293236,
+      "z": 7.5
+    },
+    {
+      "arm": "matched",
+      "finite_xM": 2.208584835017291e-06,
+      "finite_xV": -0.015610227285885458,
+      "xM": 2.043112753054762e-09,
+      "xV": -0.02228553789689136,
+      "z": 7.5
+    }
+  ],
+  "signal_coevals": 12
+}
