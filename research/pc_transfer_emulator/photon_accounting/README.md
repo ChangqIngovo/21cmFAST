@@ -138,6 +138,17 @@ The mean mass contrast stays below 0.00007. This intervention measures the
 importance of source placement relative to the absorbers at this resolution.
 [24 finite-transport runs](verification/source_translation_z7p5.json)
 
+Resolution also changes this response. Independently generated $32^3$,
+$64^3$ and $128^3$ native sources give finite matched volume contrasts of
++0.01097, +0.00278 and −0.01561 at $z=7.5$. Conservatively averaging the
+same fine source and absorber grids into blocks gives +0.00452, −0.00645
+and −0.01561 at those resolutions, with fixed total photons per atom.
+Rescaling the independently generated $64^3$ source to the fine photon
+budget gives +0.00305. Both $64^3$ finite responses lie below one percentage
+point. The fine-grid result is resolved against this effect-size threshold;
+its magnitude still varies with resolution.
+[Resolution and normalization controls](verification/resolution_response_z7p5.json)
+
 In the unscaled archived $128^3$ field for seed 88231 at $z=6.25$, finite
 transport leaves 4,070 cells with $x_{\rm HI}>0.9$. Both closed ES
 variants saturate. An independent run of the frozen learned opacity model
