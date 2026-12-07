@@ -89,6 +89,34 @@ box but retain finite-path neutral gas. In 41 of these the surviving neutral
 volume exceeds one percentage point.
 [Paired fields and measured inventories](verification/continuous_es_N128_36_fields.json)
 
+The full native replay covers 720 coevals and 288 paired slope contrasts at
+$128^3$ from $z=20$ to 3. All independently regenerated source budgets and
+stock field means pass their comparisons to the Gadi archive. The largest
+stock volume discrepancy is $1.40\times10^{-6}$. All 720 source-grid hashes
+differ between the two builds. The independent count on the new maps gives
+a maximum closed mass error of $3.99\times10^{-14}$ per H and maximum
+relative ledger residual of $2.22\times10^{-16}$.
+
+At a finite-reference effect size of at least one percentage point, 57 of
+58 original-yield contrasts and 15 of 36 matched-yield contrasts retain
+their direction and clear the threshold in the closed solution. Of the
+remaining 22, 21 fall below the threshold. In the last case (matched seed
+107031 at $z=6.5$), the closed volume contrast is −0.01051 and the finite
+contrast is +0.02133. The mean absolute contrast error over all 144 pairs
+per arm falls from 0.02879 to 0.00197 at original yield and from 0.05659 to
+0.00508 at matched yield.
+
+A stronger test uses the attainable neutral volume at fixed closed mass.
+Putting that neutral mass in the densest cells first minimizes volume;
+putting it in the least-dense cells first maximizes it. With the regenerated
+densities, 47 finite volumes lie outside the closed range by at least one
+percentage point, including six coevals below nominal saturation. For the
+rising member of the outlying pair, $E/C=0.95515$ bounds the closed volume
+between 0.01961 and 0.08098, while finite transport gives 0.10621.
+[Full-resolution validation](verification/continuous_history_native_N128.json) ·
+[48-redshift contrasts](verification/continuous_history_native_by_redshift_N128.csv) ·
+[Per-coeval inputs and results](verification/continuous_history_native_N128.csv.gz)
+
 For six $32^3$ nested threshold crossings near $z=7.5$, a yield perturbation
 of about $3.8\times10^{-7}$ photons per atom changed the maximum neutral
 fraction anywhere by at most $1.03\times10^{-6}$ with the continuous

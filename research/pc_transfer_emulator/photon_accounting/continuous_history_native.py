@@ -265,6 +265,7 @@ def summarize(args):
         ),
         max_closed_mass_error=max(abs(r["closed_mass_error"]) for r in rows),
         max_ledger=max(r["ledger"] for r in rows),
+        max_relative_capacity_error=max(r["relative_capacity_error"] for r in rows),
         max_stock_volume_error=max(r["stock_xV_error"] for r in rows),
         max_stock_mass_error=max(r["stock_xM_error"] for r in rows),
         max_source_per_H_error=max(r["emitted_per_H_error"] for r in rows),
@@ -276,6 +277,11 @@ def summarize(args):
             p["xV"] * p["finite_xV"] < 0 and abs(p["xV"]) >= 0.01 for p in resolved
         ),
         below_resolution=sum(abs(p["xV"]) < 0.01 for p in resolved),
+        opposite_resolved_cases=[
+            {key: p[key] for key in ("seed", "z", "arm", "stock_xV", "xV", "finite_xV")}
+            for p in resolved
+            if abs(p["xV"]) >= 0.01 and p["xV"] * p["finite_xV"] < 0
+        ],
         max_contrast_error_among_verified=max(
             (abs(p["xV"] - p["finite_xV"]) for p in controls), default=None
         ),
@@ -364,7 +370,7 @@ def summarize(args):
     with (dest / "continuous_history_native_by_redshift_N128.csv").open(
         "w", newline="", encoding="utf-8"
     ) as f:
-        writer = csv.DictWriter(f, fieldnames=list(by_redshift[0]))
+        writer = csv.DictWriter(f, fieldnames=list(by_redshift[0]), lineterminator="\n")
         writer.writeheader()
         writer.writerows(by_redshift)
     write(dest / "continuous_history_native_N128.json", out)

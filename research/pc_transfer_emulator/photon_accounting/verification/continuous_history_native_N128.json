@@ -1,0 +1,186 @@
+{
+  "archive_control_pairs_pass": 288,
+  "archive_control_pass": 720,
+  "archive_control_tolerance": 1e-05,
+  "below_resolution": 21,
+  "by_arm": {
+    "matched": {
+      "comparable_pairs": 144,
+      "continuous_below_resolution": 20,
+      "continuous_opposite_and_resolved": 1,
+      "continuous_same_sign_and_resolved": 15,
+      "finite_resolved": 36,
+      "mean_abs_continuous_contrast_error": 0.0050754173005855075,
+      "mean_abs_stock_contrast_error": 0.056585073296091117,
+      "stock_same_sign_and_resolved": 15
+    },
+    "original": {
+      "comparable_pairs": 144,
+      "continuous_below_resolution": 1,
+      "continuous_opposite_and_resolved": 0,
+      "continuous_same_sign_and_resolved": 57,
+      "finite_resolved": 58,
+      "mean_abs_continuous_contrast_error": 0.0019682833568376757,
+      "mean_abs_stock_contrast_error": 0.028792345854282617,
+      "stock_same_sign_and_resolved": 54
+    }
+  },
+  "coevals": 720,
+  "feasible_volume_bounds": {
+    "below_saturation_outside_by_1pp": 6,
+    "box_saturated_with_finite_volume_at_least_1pp": 41,
+    "box_saturated_with_nonzero_finite_volume": 102,
+    "finite_volume_outside_interval_by_1pp": 47,
+    "largest_unsaturated_volume_excess": {
+      "archive_emitted_per_H": 0.9551535050777632,
+      "archived_budget_volume_lower": 0.019611108100722075,
+      "archived_budget_volume_upper": 0.08097655649252132,
+      "case": "matched_rising",
+      "excess": 0.02523071080532184,
+      "finite_xV": 0.10620726729784316,
+      "seed": 107031,
+      "z": 6.5
+    },
+    "max_finite_volume_at_saturation": 0.06393903934422762,
+    "pairs_by_arm": {
+      "matched": {
+        "both_saturated": 48,
+        "both_saturated_finite_at_least_1pp": 18,
+        "both_saturated_finite_nonzero": 30,
+        "count": 144,
+        "finite_contrasts_outside_interval_by_1pp": 18
+      },
+      "original": {
+        "both_saturated": 66,
+        "both_saturated_finite_at_least_1pp": 1,
+        "both_saturated_finite_nonzero": 13,
+        "count": 144,
+        "finite_contrasts_outside_interval_by_1pp": 1
+      }
+    }
+  },
+  "max_closed_mass_error": 3.9853537139014245e-14,
+  "max_contrast_error_among_verified": 0.031846160738097984,
+  "max_ledger": 2.219038070045521e-16,
+  "max_matched_relative_emission_difference": 1.0125203554690708e-07,
+  "max_relative_capacity_error": 6.013208819766191e-10,
+  "max_source_per_H_error": 1.2313349024850595e-06,
+  "max_stock_mass_error": 1.020750376265478e-06,
+  "max_stock_volume_error": 1.4021906558636665e-06,
+  "native_forward_mode": "Continuous-budget ES and stock ES evaluated on the same independently regenerated native grid; finite transport scalar columns are from the Gadi archive.",
+  "opposite_and_resolved": 1,
+  "opposite_resolved_cases": [
+    {
+      "arm": "matched",
+      "finite_xV": 0.02133134621552421,
+      "seed": 107031,
+      "stock_xV": -0.15825880726838643,
+      "xV": -0.010514814522573773,
+      "z": 6.5
+    }
+  ],
+  "pairs": 288,
+  "provenance": [
+    {
+      "IC_sha256": "fa08e4a251386db9998ab6761903a10a83f560bb946a07fb892446a20b55ec01",
+      "box_cMpc": 256.0,
+      "budgets_sha256": "65c9ef513701eca45932db0a5bb0d96c49e977bb6ff08fd574c22072c0d1a8b6",
+      "grid": 128,
+      "highres_grid": 384,
+      "library_sha256": "2272b7a673e119758e8d705e47f4120f57117200e642a739dccc3f3abcaeafef",
+      "seed": 107031,
+      "template_sha256": "7c93405fa21ba7a8f4f5555a6c34c5eb07f44744f26ce8300d5cc9546cfe7740"
+    },
+    {
+      "IC_sha256": "3a515839301ab9f9ecb994dd140b7314432394b8b099c245b55b0645cbfd01ed",
+      "box_cMpc": 256.0,
+      "budgets_sha256": "65c9ef513701eca45932db0a5bb0d96c49e977bb6ff08fd574c22072c0d1a8b6",
+      "grid": 128,
+      "highres_grid": 384,
+      "library_sha256": "2272b7a673e119758e8d705e47f4120f57117200e642a739dccc3f3abcaeafef",
+      "seed": 107097,
+      "template_sha256": "7c93405fa21ba7a8f4f5555a6c34c5eb07f44744f26ce8300d5cc9546cfe7740"
+    },
+    {
+      "IC_sha256": "3859832f77fae2bbbbe878423789b6d2637b56e0f1be7aeeda6c0f00d0a27151",
+      "box_cMpc": 256.0,
+      "budgets_sha256": "65c9ef513701eca45932db0a5bb0d96c49e977bb6ff08fd574c22072c0d1a8b6",
+      "grid": 128,
+      "highres_grid": 384,
+      "library_sha256": "2272b7a673e119758e8d705e47f4120f57117200e642a739dccc3f3abcaeafef",
+      "seed": 107137,
+      "template_sha256": "7c93405fa21ba7a8f4f5555a6c34c5eb07f44744f26ce8300d5cc9546cfe7740"
+    }
+  ],
+  "resolved_finite_contrasts": 94,
+  "same_sign_and_resolved": 72,
+  "selected_epochs": [
+    {
+      "arm": "original",
+      "finite_xM": 0.3265021978620722,
+      "finite_xV": 0.30296682870314157,
+      "seeds": 3,
+      "stock_xM": 0.25694270491389654,
+      "stock_xV": 0.2274990967379211,
+      "xM": 0.32650220679380487,
+      "xV": 0.306320901923217,
+      "z": 8.5
+    },
+    {
+      "arm": "matched",
+      "finite_xM": 7.284854941502772e-09,
+      "finite_xV": 0.004182062641750213,
+      "seeds": 3,
+      "stock_xM": -0.0367069493609025,
+      "stock_xV": -0.0361168217579945,
+      "xM": -8.618591803196315e-09,
+      "xV": -0.004097988633957532,
+      "z": 8.5
+    },
+    {
+      "arm": "original",
+      "finite_xM": 0.19191262281789756,
+      "finite_xV": 0.2036991371957799,
+      "seeds": 3,
+      "stock_xM": -0.08865432128913599,
+      "stock_xV": -0.13571371942670557,
+      "xM": 0.19276637047428044,
+      "xV": 0.1883279153629324,
+      "z": 7.5
+    },
+    {
+      "arm": "matched",
+      "finite_xM": 2.2023629375385787e-06,
+      "finite_xV": -0.015610232258323106,
+      "seeds": 3,
+      "stock_xM": -0.2237633641841903,
+      "stock_xV": -0.2713394388813923,
+      "xM": -2.104538580442276e-08,
+      "xV": -0.022285564215520564,
+      "z": 7.5
+    },
+    {
+      "arm": "original",
+      "finite_xM": 0.0,
+      "finite_xV": 0.0,
+      "seeds": 3,
+      "stock_xM": -0.020198159892094922,
+      "stock_xV": -0.03184728881815635,
+      "xM": 0.0,
+      "xV": 0.0,
+      "z": 6.4
+    },
+    {
+      "arm": "matched",
+      "finite_xM": 0.023423139617382002,
+      "finite_xV": 0.026678139404720146,
+      "seeds": 3,
+      "stock_xM": -0.08067636019112638,
+      "stock_xV": -0.12019353344094282,
+      "xM": 0.0,
+      "xV": 0.0,
+      "z": 6.4
+    }
+  ],
+  "source_hashes_exact": 0
+}
