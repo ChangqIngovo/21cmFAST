@@ -1,0 +1,201 @@
+{
+  "schema": "native-replay-cross-build-1",
+  "native_setup": {
+    "source_commit": "5d29a9c2220da47a17769b59ff619d6e5ca52bfe",
+    "native_c_tree_git_id": "b56644aa8479e0abb0dcbe97339b6802cd007aef",
+    "input_wrapper_git_id": "8f57c5090c8e40eb67d78cce310eab9541ad40e4",
+    "source_matches_commit": true,
+    "compiler": "GCC 14.2.0",
+    "compiler_flags": [
+      "-Ofast",
+      "-fPIC",
+      "-fopenmp",
+      "-DLOG_LEVEL=1"
+    ],
+    "native_link_libraries": [
+      "libgsl.so.28",
+      "libgslcblas.so.0",
+      "libfftw3f_omp.so.3",
+      "libfftw3f.so.3",
+      "libm"
+    ],
+    "build_script_sha256": "567dab3ab2fa2db26978cd6ab2d5f34f3cd6842190223beaf7062866743f6afb",
+    "native_driver_sha256": "217b80f256a17cb60222617c68dffeb1a7e62ce7b5005d85b18683b7e9ddfda8",
+    "rebuilt_native_library_sha256": "d12610d577993ed1cddca69eba8a2c7987fa95fee4763692f607fbf11e444429",
+    "archived_native_extension_sha256": "516152409b12d93515a8096c2fb38d93d6a2aaae976dc6e3db9ad00baeac1f8f",
+    "template_native_sha256": "9782438f7029413f2702e21ac0eb227d4d629dfd13e5be1eb6f14a9849550723",
+    "native_threads": 1,
+    "box_len_cMpc": 256.0,
+    "analysis_HII_DIM": 128,
+    "initial_conditions_DIM": 384,
+    "cell_size_cMpc": 2.0,
+    "calls": [
+      "ComputeInitialConditions",
+      "ComputePerturbedField",
+      "ComputeEmissivityFields",
+      "ComputeIonizedBox",
+      "ComputeBrightnessTemp"
+    ],
+    "power_spectrum": "EH",
+    "source_model": "L-INTEGRAL",
+    "perturb_algorithm": "2LPT",
+    "SIGMA_8": 0.8102,
+    "recombinations": false,
+    "separate_coevals": true,
+    "array_identity": "Four native arrays use C-contiguous, 3D (x,y,z). source=n_ion.astype(float64), capacity=1+density.astype(float64), native_es_xhi and native_brightness are native float32. IC digest is SHA256 of native float32 hires_density in C order."
+  },
+  "archived_N32_N96_controls": [
+    {
+      "seed": 2321,
+      "z": 6.0,
+      "initial_density_sha256": "4543353765dfaf15a66060f419f506f37d79f8910769a8a5d8737840726ff70d",
+      "all_four_fields_sha256": {
+        "source": "b4a054fba25e6bb5e54b4f2b7b61d9ad1ce99ad079367eb6b31a4297ee85431d",
+        "capacity": "36b71ba81adc5c18fa0405a5de540bcfcd6a06f503883388c29d3f73a2bf4369",
+        "native_es_xhi": "9565a42d3feaf9ea596b98ecbf40d022b1334420a14be2a337e41ce004c4846c",
+        "native_brightness": "a189f69286d1a9b9cd44e390b2a0b38b6717ad600386ffd0b8a3b07208334231"
+      },
+      "archived_native_metadata_sha256": "7d7f83eb3131c43bf6a9f67a7a6e3070590ee66970c2f76bb984183e6011ce13"
+    },
+    {
+      "seed": 2321,
+      "z": 6.5,
+      "initial_density_sha256": "4543353765dfaf15a66060f419f506f37d79f8910769a8a5d8737840726ff70d",
+      "all_four_fields_sha256": {
+        "source": "8aebe88709f0677f76b4545e43816ed1f1bab0d61099caefd9109df4d572135c",
+        "capacity": "a58b81bc2bc29f8d1bff0dc62c1d538442955e67a2fee82f249a4102177a5a85",
+        "native_es_xhi": "cdef52bd1de4983268353b9ffd2313a4e63be81710ab2244c5c079418f97f796",
+        "native_brightness": "a067ed83d2b536292502fa23106a6ab6d67b40cdfca6c6b7419ebcfa5237e421"
+      },
+      "archived_native_metadata_sha256": "9782438f7029413f2702e21ac0eb227d4d629dfd13e5be1eb6f14a9849550723"
+    },
+    {
+      "seed": 2521,
+      "z": 6.0,
+      "initial_density_sha256": "8a2e2ec35d714b7bcb9df2bb54edd808116e57b4fb03856719a187b334f558a7",
+      "all_four_fields_sha256": {
+        "source": "856e2bd585de378a6eacd8cb3080ffc72a21de336fbbfd9fc519b3bcad384c5f",
+        "capacity": "d1b41e7f41619fb186bbdc34d8eb4c2fadff5d5740948df7098c0ef445445e9f",
+        "native_es_xhi": "1063ce3837fc6cae365790ca14da9684b3536ab0ed82d357f8d4b014141b2671",
+        "native_brightness": "ea97b892e1e14ce70069655392f486880b294e4c3b8b5c2e989842379163de9a"
+      },
+      "archived_native_metadata_sha256": "3b99e00651d15819b4c6824e756f04616050b851f443779c90fd4523b15fba63"
+    },
+    {
+      "seed": 2521,
+      "z": 6.5,
+      "initial_density_sha256": "8a2e2ec35d714b7bcb9df2bb54edd808116e57b4fb03856719a187b334f558a7",
+      "all_four_fields_sha256": {
+        "source": "1e9afa8bacb6354a106adbf15d66de0825898ca60bf2964b3503457da170cb0e",
+        "capacity": "21038f4a4eea282265e33b48424cd89cc616fe98ef2bd391febd562f7b0115a8",
+        "native_es_xhi": "aef345e91db2f0f5fa64e4eed42a93326f8f3039decfd6fd22674da7e5bb976d",
+        "native_brightness": "b13a2b10e74c7a488e74833d972944f16002e29cb8f95076e1f4b83956098bbd"
+      },
+      "archived_native_metadata_sha256": "a0418a1a154f715c1819b6f3e843ace2b8b00f22359f092e4df92608506cf5cf"
+    },
+    {
+      "seed": 2521,
+      "z": 7.5,
+      "initial_density_sha256": "8a2e2ec35d714b7bcb9df2bb54edd808116e57b4fb03856719a187b334f558a7",
+      "all_four_fields_sha256": {
+        "source": "8de0876ce19dcf3d1faa4df81464d5f19d98b7cf7fc0f380873c241a1046db8a",
+        "capacity": "5d7414e24456e38d013cfcbd04b7b26b9e29985bc381c144ffa7a27cb678b1d5",
+        "native_es_xhi": "ea71c201dbc62fc10b7cb820206aac2f3c172cb7ecbeffa4361f6a94e922b652",
+        "native_brightness": "ed56eddda7cacc09256684367a684476a4f810e67ce0c762fdf2d3e03302541b"
+      },
+      "archived_native_metadata_sha256": "08e259bba508b2eef46568a9171228599dc8e148c0c15b77b780a626f4779555"
+    }
+  ],
+  "archived_v2_N32_full_serving_replay": {
+    "seed": 2521,
+    "redshift": 6.5,
+    "bitwise_fields": [
+      "absorption_efficiency",
+      "capacity",
+      "latent_xHII",
+      "native_es_xHI",
+      "predicted_absorbed_photons",
+      "predicted_unabsorbed_photons",
+      "raw_xHI",
+      "raw_xHII",
+      "source",
+      "xHI",
+      "xHII"
+    ]
+  },
+  "initial_density_sha256_by_native_seed": {
+    "77011": "bdd17ddd8910f84e9b86c346932169a1a4b81d36c90116c0618542d848f76ae0",
+    "77012": "a43b2ec556362e5cd81d822d7441154dab1fd10a28aeed25d9fba09c26179442",
+    "77013": "d4da5c77a9c01bb9ba33d6c44a5424f955a00e5518e0c3f7c724012280e72733",
+    "77014": "8d2447b2016cd2313ed69328ef48b15d5c11649d1795312a3cfba3776db3c107",
+    "77021": "e6e3d8a0b6ad99e508c4cb9a3b39f448ff3e406eee32b21eddc64f269c75d465",
+    "77022": "c05638f135f51e1901f7a45e34f4cd0eacf27f256ef5a86166f82172f42bfd19",
+    "77031": "666a6a5cd26c08af2fbe9ba3fa7499e67f930078a6ded1e9a0f920227f9f9043",
+    "77032": "3b25f0b44eff4438e9cc0b46f5aef6ba69db6218ad9ba327295c2703b7d23d8b",
+    "77041": "4461e2eec1b5c1afd47fd61574b6d140a083fe8de7f19347f171ac2b18d2d2ce",
+    "95417": "c09a5cfb1cd7aa3775e9c25f9ced3c7d4f479209a45de3166d21a636b292c69d"
+  },
+  "native_snapshots_by_seed": {
+    "77011": 9,
+    "77012": 9,
+    "77013": 9,
+    "77014": 9,
+    "77021": 9,
+    "77022": 9,
+    "77031": 9,
+    "77032": 2,
+    "77041": 2,
+    "95417": 35
+  },
+  "local_diagnostic_vs_Gadi_history": {
+    "kind": "Submitted Gadi native_es shell spectrum of B=xHI*rho/mean(rho)",
+    "sha256": "f1767175053dd6c3ac076c1d0fb26dece39a879e8ff3b401f3d6757eb5a0c715",
+    "seed": 95417,
+    "redshifts": [
+      20.0,
+      19.5,
+      19.0,
+      18.5,
+      18.0,
+      17.5,
+      17.0,
+      16.5,
+      16.0,
+      15.5,
+      15.0,
+      14.5,
+      14.0,
+      13.5,
+      13.0,
+      12.5,
+      12.0,
+      11.5,
+      11.0,
+      10.5,
+      10.0,
+      9.5,
+      9.0,
+      8.5,
+      8.0,
+      7.5,
+      7.0,
+      6.5,
+      6.0,
+      5.5,
+      5.0,
+      4.5,
+      4.0,
+      3.5,
+      3.0
+    ],
+    "shells_per_snapshot": 66,
+    "shell_power_pairs": 2310,
+    "positive_reference_power_pairs": 2046,
+    "max_absolute_delta_xHI_volume": 5.891255412948659e-07,
+    "max_absolute_delta_xHI_mass": 5.548790344422905e-07,
+    "max_relative_defined_shell_power_delta": 5.426917457917551e-05,
+    "worst_redshift": 7.0,
+    "worst_band": "extended_half_nyquist",
+    "comparison_note": "Numerical comparison of independently rebuilt real native fields against supplied scalar means and per-shell powers. No original Gadi N128 voxel arrays or IC digest were supplied."
+  }
+}

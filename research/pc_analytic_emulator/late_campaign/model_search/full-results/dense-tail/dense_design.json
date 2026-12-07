@@ -1,0 +1,91 @@
+{
+  "box_len": 256,
+  "criterion": "Frozen family registry and validation policy from earlier study, all 43 epochs each, final blind accessed after selection only.",
+  "dimension": 32,
+  "excluded_prior_test": [
+    2221,
+    2222,
+    2271,
+    2272,
+    77151,
+    77152
+  ],
+  "ic_dimension": 96,
+  "implementation": {
+    "__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "inference.py": "7658f4e488389b2496c26f05aae1fe8bc9517e8df269382613e30a4c323a1f43",
+    "late_budget.py": "4e67eb3fe3cb3df13de9c91cfc3a65ef305d731e4b37847b2cb3a091f32aae2e",
+    "late_candidate.py": "8517db10a2483e43e37439299bd16a0197c49fa6fa3735a00ddcbef8e363bfb1",
+    "late_first_shell.py": "484697b5f1fbbaefa1504f2e0dcce62b5c58e1e74b4c606e0858513513d356cd",
+    "late_neutral.py": "7cd1c2d53009c739cb735fafe4baca75e5825b605337633c05a510ef60ec9688",
+    "late_validation.py": "97dce8dd22a6a49e85d79c6b2b35411cb58aabb72c058fe67bada939b3991097",
+    "late_voxels.py": "9e4ca77d5a7da725bf34bd87250293166b0bbc59605d1d83b0d856aac1c33a8c",
+    "local_models.py": "95e5c4c567b800780f6744b5441fb4c9807ee0bbd277a665a6007f42cd82ff4e",
+    "operator_models.py": "384066804a56cff2596b0dc11d2c9a4cb0c06aeafd459fe3a54fae48240599dd",
+    "phase.py": "18748650c07207ae1cc93a71dbf8d29d078621f51f4cea76a718fbe709d6e010",
+    "search.py": "ecb12fdfcebc1760c6de82b7f76cacd6c12b92ed1a6cf533b139ed1917c8a347",
+    "transport_models.py": "c3681df65e317309834331e87f747e52c3e627e4f68e1f411edc0c0c40409b3e"
+  },
+  "priormodel": "0ad94b5e35d096e2ee4757a7dc5acb9edb3b358bb887c1283eae590dd536ff97",
+  "redshifts": [
+    20.0,
+    19.5,
+    19.0,
+    18.5,
+    18.0,
+    17.5,
+    17.0,
+    16.5,
+    16.0,
+    15.5,
+    15.0,
+    14.5,
+    14.0,
+    13.5,
+    13.0,
+    12.5,
+    12.0,
+    11.5,
+    11.0,
+    10.5,
+    10.0,
+    9.5,
+    9.0,
+    8.5,
+    8.0,
+    7.5,
+    7.0,
+    6.9,
+    6.8,
+    6.7,
+    6.6,
+    6.5,
+    6.4,
+    6.3,
+    6.2,
+    6.1,
+    6.0,
+    5.5,
+    5.0,
+    4.5,
+    4.0,
+    3.5,
+    3.0
+  ],
+  "splits": {
+    "blind": [
+      77251,
+      77252
+    ],
+    "train": [
+      2321,
+      2322,
+      2421,
+      2422
+    ],
+    "validation": [
+      2521,
+      2522
+    ]
+  }
+}

@@ -157,6 +157,14 @@ def _native(
         raise ValueError("Native metadata differs from its receipt")
     inputs = native_identity["inputs"]
     validate_physics(inputs)
+    native_threads = config.get("native_threads", config.get("threads"))
+    if (
+        native_threads is not None
+        and inputs["simulation_options"]["N_THREADS"] != native_threads
+    ):
+        raise ValueError(
+            "Native RNG thread count differs from the campaign configuration"
+        )
     if metadata.get("source", {}).get("cumulative_budget_not_rate") is not True:
         raise ValueError("Native source must be cumulative counts, not a rate")
     if (
@@ -551,6 +559,7 @@ def compatibility_signature(
         "redshifts",
         "workers",
         "threads",
+        "native_threads",
         "cpus",
         "native_template_json",
     ):

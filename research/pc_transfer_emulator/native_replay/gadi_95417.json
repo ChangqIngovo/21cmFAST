@@ -1,0 +1,11 @@
+{
+  "seed": 95417,
+  "dim": 128,
+  "hires": 384,
+  "box_cMpc": 256.0,
+  "absolute_tolerance": 1e-7,
+  "snapshots": [
+    {"z": 7.5, "xHI_volume": 0.5991810751758762, "xHI_mass": 0.5148127201786961},
+    {"z": 6.5, "xHI_volume": 0.10076885596741392, "xHI_mass": 0.07515653208138379}
+  ]
+}

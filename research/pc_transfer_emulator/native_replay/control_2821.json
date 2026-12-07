@@ -1,0 +1,64 @@
+{
+  "seed": 2821,
+  "box_cMpc": 256,
+  "dim": 32,
+  "hires": 96,
+  "snapshots": [
+    {
+      "z": 10,
+      "array_sha256": {
+        "x": "ead20e6f65ea8577cf0f8f603e17b33ecaa7499953d98f56d38fee4160922cb7",
+        "s": "59e4065b7c026d481527394a3a6f09f88c224a4b7eddc52b00815b74d6a7f9e9",
+        "c": "09dd3ed4d4c5043659b56094524943507836f94747c95d136176cbdae3ae05f9"
+      }
+    },
+    {
+      "z": 9,
+      "array_sha256": {
+        "x": "87f4860db3eb0462c46ec5a0b1e8b0a3a4548f3bbf93546d3988850a7c1cba10",
+        "s": "da3a7fc4f5d70680f49a3e17eaa2977cbc903598641f4e092544a1e288e63948",
+        "c": "0ebff35967d4b1ad481ebbc3509dc0ce2b2adcd1117ca34c9bf4873f8784524e"
+      }
+    },
+    {
+      "z": 8,
+      "array_sha256": {
+        "x": "3f2009b97ce8d43985d0920da4b93eaa8db13cb19e81a9a7d74424df9a488df4",
+        "s": "2a6270637a108fd74f2924bc3b861bf1a87a5c1042e041414aa9d4a5d8baeb9d",
+        "c": "fcc860203a819d09ff61688f07b155e9032dc52eedc0e9c6b0d5531743cb6694"
+      }
+    },
+    {
+      "z": 7.5,
+      "array_sha256": {
+        "x": "4dc9e0a3bcbce677b34f9192dcfe1977e1525445ff71dbf00bf254ab14236772",
+        "s": "9dae486e68d3d719bf168cb8321e5d080e6091ebb11bcf32905e508e24c7f583",
+        "c": "c5a435f17bae2f2879c4c5ad8fc36efe67e5a0e12879294a32db5b8f05af6df7"
+      }
+    },
+    {
+      "z": 7,
+      "array_sha256": {
+        "x": "f94a646ed756081e8eb90fea852610383a2e99c19ca23cc911d799cc080870c3",
+        "s": "4626ca0b9b4e260153be3ece96f39e77e09fc164be6714245b530db824bb3f60",
+        "c": "7e29299822bf346a646276583eae05567da0be931bdf12a021ca917466929236"
+      }
+    },
+    {
+      "z": 6.5,
+      "array_sha256": {
+        "x": "6e812951665f7456875bec9931b0d12b9fe3ab4cf2807b7c66b57f920e332461",
+        "s": "554515e7f69f22ef57a44ba87b9d1f64fcd86ead515d39d151cf732ec2106b47",
+        "c": "1cb2506c9ae5a420a6dbca80b6b876be3a8f124a51bce706315fa16a9781f3fa"
+      }
+    },
+    {
+      "z": 6,
+      "array_sha256": {
+        "x": "dfad0b6920b01bd1384da3de8a33cfa5376b6e38643fe539addbdeeae8e85c11",
+        "s": "8c6a2cb2a387b6f696a25efc01c37c38ff6e675fc450d7cbe9acaa32f295a154",
+        "c": "3bdf182b3d425058643732022ab7157e02c41798918b0e9ea7bbda7d4312c177"
+      }
+    }
+  ]
+}

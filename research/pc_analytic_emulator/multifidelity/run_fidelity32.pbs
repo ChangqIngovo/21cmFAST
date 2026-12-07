@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+#PBS -N pc_multifidelity_128
+#PBS -q normal
+#PBS -l ncpus=32
+#PBS -l mem=128GB
+#PBS -l walltime=24:00:00
+#PBS -j oe
+set -euo pipefail
+cd "${PC_REPO:?Set PC_REPO to the checked out repository}"
+: "${PC_INDEX:?Set PC_INDEX to the evaluation epoch_index.json}"
+: "${PC_MODEL:?Set PC_MODEL to the calibration JSON path}"
+: "${PC_OUTPUT:?Set PC_OUTPUT to the result directory}"
+runner=${PC_PYTHON:-python3}
+export OMP_NUM_THREADS=${PBS_NCPUS:-32} OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE
+export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+if [[ ! -f "$PC_MODEL" ]]; then
+    : "${PC_TRAIN_INDICES:?Set PC_TRAIN_INDICES to a newline-delimited file of calibration epoch indices}"
+    mapfile -t indices < "$PC_TRAIN_INDICES"
+    "$runner" -m research.pc_analytic_emulator.multifidelity.calibrate --indices "${indices[@]}" --output "$PC_MODEL" --threads "$OMP_NUM_THREADS"
+fi
+"$runner" -m research.pc_analytic_emulator.multifidelity.run_trajectory_series --model "$PC_MODEL" --index "$PC_INDEX" --output "$PC_OUTPUT" --threads "$OMP_NUM_THREADS"
+"$runner" -m research.pc_analytic_emulator.multifidelity.assess_series --index "$PC_INDEX" --output "$PC_OUTPUT"

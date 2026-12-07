@@ -1,0 +1,1037 @@
+{
+  "policy": {
+    "alternatives": "Test a local regression inventory and spatial inventories (full or 50% blend) on the lowest-MAE three, pairwise mixtures with the lowest-MAE eligible candidate, and the three lowest-MAE spatial fields with independent phase masks.",
+    "eligibility": "Original photon, field, endpoint, every-active-shell and per-seed late non-regression checks; also every original-band shell within 1% for 0.02 <= teacher mass-weighted xHI <= 0.05.",
+    "late_structure": "0 < teacher mass-weighted xHI <= 0.2",
+    "rank": [
+      "equal-seed late voxel MAE",
+      "late mask disagreement",
+      "late complex RMS",
+      "worst active low-k power error",
+      "name"
+    ]
+  },
+  "winner": "exposure_wavelet_mlp+mask_wavelet_mlp",
+  "model_sha256": "0ad94b5e35d096e2ee4757a7dc5acb9edb3b358bb887c1283eae590dd536ff97",
+  "number_compared": 46,
+  "validation": {
+    "column_relu": {
+      "passed": true,
+      "late": {
+        "MAE": 0.0006997027706666153,
+        "low_k_residual_rms": 0.0008986063389874019,
+        "phase_disagreement": 0.0008544921875
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "column_rff": {
+      "passed": false,
+      "late": {
+        "MAE": 0.0006994695470173739,
+        "low_k_residual_rms": 0.0008950530784067566,
+        "phase_disagreement": 0.0008697509765625
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "column_ridge": {
+      "passed": true,
+      "late": {
+        "MAE": 0.0007018808511733093,
+        "low_k_residual_rms": 0.0008992723205444005,
+        "phase_disagreement": 0.0008697509765625
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "exposure_mlp": {
+      "passed": false,
+      "late": {
+        "MAE": 0.000606136317288506,
+        "low_k_residual_rms": 0.0007695119414438024,
+        "phase_disagreement": 0.0008544921875
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "exposure_mlp+half_spatial_inventory": {
+      "passed": false,
+      "late": {
+        "MAE": 0.0006055260701755872,
+        "low_k_residual_rms": 0.0007688338826994167,
+        "phase_disagreement": 0.0008697509765625
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "exposure_mlp+inventory": {
+      "passed": false,
+      "late": {
+        "MAE": 0.000607003938785555,
+        "low_k_residual_rms": 0.0007707172975294614,
+        "phase_disagreement": 0.0008544921875
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "exposure_mlp+learned_mask": {
+      "passed": false,
+      "late": {
+        "MAE": 0.0006060845629513468,
+        "low_k_residual_rms": 0.0007686754961910014,
+        "phase_disagreement": 0.000823974609375
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "exposure_mlp+local_mlp": {
+      "passed": true,
+      "late": {
+        "MAE": 0.0005941827499637211,
+        "low_k_residual_rms": 0.0007399728817838764,
+        "phase_disagreement": 0.0008392333984375
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "exposure_mlp+mask_incumbent": {
+      "passed": true,
+      "late": {
+        "MAE": 0.00060596968091379,
+        "low_k_residual_rms": 0.0007690234120455435,
+        "phase_disagreement": 0.000823974609375
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "exposure_mlp+mask_wavelet_mlp": {
+      "passed": true,
+      "late": {
+        "MAE": 0.0006055571067937228,
+        "low_k_residual_rms": 0.0007683303922132886,
+        "phase_disagreement": 0.00067138671875
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "exposure_mlp+scattering_mlp": {
+      "passed": false,
+      "late": {
+        "MAE": 0.0005888306614727909,
+        "low_k_residual_rms": 0.0007135177951059698,
+        "phase_disagreement": 0.000732421875
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "exposure_mlp+spatial_inventory": {
+      "passed": false,
+      "late": {
+        "MAE": 0.0006053607310239731,
+        "low_k_residual_rms": 0.0007689256169113232,
+        "phase_disagreement": 0.0008697509765625
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "exposure_rff": {
+      "passed": false,
+      "late": {
+        "MAE": 0.0006350588791797456,
+        "low_k_residual_rms": 0.0008071892594584795,
+        "phase_disagreement": 0.0008544921875
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "exposure_ridge": {
+      "passed": false,
+      "late": {
+        "MAE": 0.0006399193820694205,
+        "low_k_residual_rms": 0.0007986354606089488,
+        "phase_disagreement": 0.0008697509765625
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "exposure_wavelet_mlp": {
+      "passed": false,
+      "late": {
+        "MAE": 0.0005795204878119043,
+        "low_k_residual_rms": 0.0006919712745172941,
+        "phase_disagreement": 0.0009002685546875
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "exposure_wavelet_mlp+exposure_mlp": {
+      "passed": false,
+      "late": {
+        "MAE": 0.0005818372969103793,
+        "low_k_residual_rms": 0.0007134552901906796,
+        "phase_disagreement": 0.0008697509765625
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "exposure_wavelet_mlp+half_spatial_inventory": {
+      "passed": false,
+      "late": {
+        "MAE": 0.0005794252900954511,
+        "low_k_residual_rms": 0.0006940542415393028,
+        "phase_disagreement": 0.0008697509765625
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "exposure_wavelet_mlp+inventory": {
+      "passed": false,
+      "late": {
+        "MAE": 0.0005803257058803989,
+        "low_k_residual_rms": 0.0006931956221496493,
+        "phase_disagreement": 0.00091552734375
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "exposure_wavelet_mlp+learned_mask": {
+      "passed": false,
+      "late": {
+        "MAE": 0.0005794054371310411,
+        "low_k_residual_rms": 0.0006916675489200193,
+        "phase_disagreement": 0.000823974609375
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "exposure_wavelet_mlp+local_mlp": {
+      "passed": true,
+      "late": {
+        "MAE": 0.0005812494097700474,
+        "low_k_residual_rms": 0.0007016269060173576,
+        "phase_disagreement": 0.0008392333984375
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "exposure_wavelet_mlp+mask_incumbent": {
+      "passed": true,
+      "late": {
+        "MAE": 0.0005793085322021324,
+        "low_k_residual_rms": 0.0006916635282625204,
+        "phase_disagreement": 0.000823974609375
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "exposure_wavelet_mlp+mask_wavelet_mlp": {
+      "passed": true,
+      "late": {
+        "MAE": 0.0005791221571478181,
+        "low_k_residual_rms": 0.0006916803708580563,
+        "phase_disagreement": 0.00067138671875
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "exposure_wavelet_mlp+scattering_mlp": {
+      "passed": false,
+      "late": {
+        "MAE": 0.0005822335419850624,
+        "low_k_residual_rms": 0.0006854208886424055,
+        "phase_disagreement": 0.0007476806640625
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "exposure_wavelet_mlp+spatial_inventory": {
+      "passed": false,
+      "late": {
+        "MAE": 0.0005814132491034411,
+        "low_k_residual_rms": 0.0007005308972999123,
+        "phase_disagreement": 0.0008697509765625
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "frozen_v2": {
+      "passed": true,
+      "late": {
+        "MAE": 0.0007474316074488588,
+        "low_k_residual_rms": 0.0010410245250931827,
+        "phase_disagreement": 0.0008697509765625
+      },
+      "worst_active_shell": 0.005340540819640194,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "incumbent": {
+      "passed": true,
+      "late": {
+        "MAE": 0.0006838587017636979,
+        "low_k_residual_rms": 0.0008960064936332475,
+        "phase_disagreement": 0.000823974609375
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "linear_modes": {
+      "passed": true,
+      "late": {
+        "MAE": 0.0007359754773146186,
+        "low_k_residual_rms": 0.0009899033500354358,
+        "phase_disagreement": 0.0008087158203125
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "local_boost": {
+      "passed": true,
+      "late": {
+        "MAE": 0.0006731224834376005,
+        "low_k_residual_rms": 0.0008791758068818639,
+        "phase_disagreement": 0.0008544921875
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "local_forest": {
+      "passed": true,
+      "late": {
+        "MAE": 0.0006921031639680937,
+        "low_k_residual_rms": 0.0009245102403455163,
+        "phase_disagreement": 0.0008697509765625
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "local_mlp": {
+      "passed": true,
+      "late": {
+        "MAE": 0.0006222584797968738,
+        "low_k_residual_rms": 0.000765159642749736,
+        "phase_disagreement": 0.0008392333984375
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "local_rff": {
+      "passed": true,
+      "late": {
+        "MAE": 0.0007043325848443975,
+        "low_k_residual_rms": 0.0009322753185199244,
+        "phase_disagreement": 0.0008697509765625
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "local_ridge": {
+      "passed": true,
+      "late": {
+        "MAE": 0.0007336293708035029,
+        "low_k_residual_rms": 0.0009931781312309297,
+        "phase_disagreement": 0.0008697509765625
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "mass_only": {
+      "passed": false,
+      "late": {
+        "MAE": 0.0007488817354298732,
+        "low_k_residual_rms": 0.0010410526440354708,
+        "phase_disagreement": 0.0008697509765625
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "median_trees": {
+      "passed": true,
+      "late": {
+        "MAE": 0.0006767271449298362,
+        "low_k_residual_rms": 0.0008784214090678605,
+        "phase_disagreement": 0.0008544921875
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "scattering_mlp": {
+      "passed": false,
+      "late": {
+        "MAE": 0.000621661044015903,
+        "low_k_residual_rms": 0.0007138707859109827,
+        "phase_disagreement": 0.0007476806640625
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "scattering_mlp+half_spatial_inventory": {
+      "passed": false,
+      "late": {
+        "MAE": 0.0006233253449171039,
+        "low_k_residual_rms": 0.0007170122581065255,
+        "phase_disagreement": 0.000762939453125
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "scattering_mlp+inventory": {
+      "passed": false,
+      "late": {
+        "MAE": 0.0006222467001207612,
+        "low_k_residual_rms": 0.0007148935566258904,
+        "phase_disagreement": 0.00079345703125
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "scattering_mlp+learned_mask": {
+      "passed": false,
+      "late": {
+        "MAE": 0.0006214669871864261,
+        "low_k_residual_rms": 0.0007134463460677007,
+        "phase_disagreement": 0.000823974609375
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "scattering_mlp+local_mlp": {
+      "passed": false,
+      "late": {
+        "MAE": 0.0006027120629122844,
+        "low_k_residual_rms": 0.0007139188045500752,
+        "phase_disagreement": 0.0007476806640625
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "scattering_mlp+mask_incumbent": {
+      "passed": true,
+      "late": {
+        "MAE": 0.0006213671583414509,
+        "low_k_residual_rms": 0.0007133307024136958,
+        "phase_disagreement": 0.000823974609375
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "scattering_mlp+mask_wavelet_mlp": {
+      "passed": true,
+      "late": {
+        "MAE": 0.0006214398502025508,
+        "low_k_residual_rms": 0.000713385765174442,
+        "phase_disagreement": 0.00067138671875
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "scattering_mlp+spatial_inventory": {
+      "passed": false,
+      "late": {
+        "MAE": 0.0006267919025369821,
+        "low_k_residual_rms": 0.0007237603281919995,
+        "phase_disagreement": 0.000762939453125
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "spectral_conv": {
+      "passed": true,
+      "late": {
+        "MAE": 0.0007342352684927482,
+        "low_k_residual_rms": 0.0009997091221481513,
+        "phase_disagreement": 0.0008697509765625
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "wavelet_mlp": {
+      "passed": true,
+      "late": {
+        "MAE": 0.0006231012660921169,
+        "low_k_residual_rms": 0.0007438776502296069,
+        "phase_disagreement": 0.00067138671875
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "wavelet_neural": {
+      "passed": false,
+      "late": {
+        "MAE": 0.0006907809463551463,
+        "low_k_residual_rms": 0.0008618625472853296,
+        "phase_disagreement": 0.00091552734375
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    },
+    "wavelet_ridge": {
+      "passed": false,
+      "late": {
+        "MAE": 0.0007153138843069072,
+        "low_k_residual_rms": 0.000921101649893009,
+        "phase_disagreement": 0.000885009765625
+      },
+      "worst_active_shell": 0.005336670659897735,
+      "transition_shells": {
+        "above_one_percent": 0,
+        "defined": 8,
+        "passed": true,
+        "undefined": 0
+      }
+    }
+  },
+  "blind_winner": {
+    "candidate": {
+      "active": 20,
+      "active_shells_by_band": {
+        "extended_half_nyquist": {
+          "above_one_percent": 0,
+          "defined": 0,
+          "undefined": 0,
+          "worst": null
+        },
+        "previous_physical_band": {
+          "above_one_percent": 0,
+          "defined": 160,
+          "undefined": 0,
+          "worst": 0.006256950357439228
+        },
+        "upper_half_to_nyquist": {
+          "above_one_percent": 0,
+          "defined": 180,
+          "undefined": 0,
+          "worst": 0.002627493558799321
+        }
+      },
+      "diagnostic_every_active_shell_to_half_nyquist": true,
+      "failed": [],
+      "false_saturation": 0,
+      "late": 8,
+      "max_MAE": 0.001087170619020925,
+      "max_abs_delta_Q_mass": 6.503968445225466e-05,
+      "max_late_low_k_absolute_rms": 0.0007812414894410871,
+      "max_relative_photon_residual": 4.437800543893101e-17,
+      "minimum_defined_low_k_cross_r": 0.9999286033312111,
+      "missed_saturation": 0,
+      "passed": true,
+      "snapshots": 28,
+      "worst_active_low_k_error": 0.006256950357439228
+    },
+    "baseline": {
+      "active": 20,
+      "active_shells_by_band": {
+        "extended_half_nyquist": {
+          "above_one_percent": 0,
+          "defined": 0,
+          "undefined": 0,
+          "worst": null
+        },
+        "previous_physical_band": {
+          "above_one_percent": 0,
+          "defined": 160,
+          "undefined": 0,
+          "worst": 0.006256994600456589
+        },
+        "upper_half_to_nyquist": {
+          "above_one_percent": 0,
+          "defined": 180,
+          "undefined": 0,
+          "worst": 0.0026049319649517066
+        }
+      },
+      "diagnostic_every_active_shell_to_half_nyquist": true,
+      "failed": [],
+      "false_saturation": 0,
+      "late": 8,
+      "max_MAE": 0.0010884656051472785,
+      "max_abs_delta_Q_mass": 4.6795936640545155e-05,
+      "max_late_low_k_absolute_rms": 0.001120366008239697,
+      "max_relative_photon_residual": 2.6268002861956946e-17,
+      "minimum_defined_low_k_cross_r": 0.9998533428059068,
+      "missed_saturation": 0,
+      "passed": true,
+      "snapshots": 28,
+      "worst_active_low_k_error": 0.006256994600456589
+    },
+    "equal_seed_late": {
+      "MAE": 0.0005556820563376943,
+      "low_k_residual_rms": 0.0007279648487542676,
+      "phase_disagreement": 0.000701904296875
+    },
+    "late_structure_by_seed": {
+      "2221": {
+        "hard_snapshots": 1,
+        "means": {
+          "MAE": {
+            "baseline": 0.0007662440589496604,
+            "candidate": 0.0005877761924931253,
+            "no_regression": true
+          },
+          "low_k_residual_rms": {
+            "baseline": 0.001120366008239697,
+            "candidate": 0.0007446689634673719,
+            "no_regression": true
+          },
+          "phase_disagreement": {
+            "baseline": 0.000885009765625,
+            "candidate": 0.0008544921875,
+            "no_regression": true
+          }
+        },
+        "passed": true,
+        "saturated_measured": true
+      },
+      "2222": {
+        "hard_snapshots": 1,
+        "means": {
+          "MAE": {
+            "baseline": 0.0007439160118816766,
+            "candidate": 0.0005338395030102242,
+            "no_regression": true
+          },
+          "low_k_residual_rms": {
+            "baseline": 0.001091520432733356,
+            "candidate": 0.0006768570272836292,
+            "no_regression": true
+          },
+          "phase_disagreement": {
+            "baseline": 0.000946044921875,
+            "candidate": 0.00091552734375,
+            "no_regression": true
+          }
+        },
+        "passed": true,
+        "saturated_measured": true
+      },
+      "2271": {
+        "hard_snapshots": 1,
+        "means": {
+          "MAE": {
+            "baseline": 0.0006892395631379623,
+            "candidate": 0.000512946165383487,
+            "no_regression": true
+          },
+          "low_k_residual_rms": {
+            "baseline": 0.0010142527467742637,
+            "candidate": 0.0007090919148249823,
+            "no_regression": true
+          },
+          "phase_disagreement": {
+            "baseline": 0.0006103515625,
+            "candidate": 0.0006103515625,
+            "no_regression": true
+          }
+        },
+        "passed": true,
+        "saturated_measured": true
+      },
+      "2272": {
+        "hard_snapshots": 1,
+        "means": {
+          "MAE": {
+            "baseline": 0.0007311632603542769,
+            "candidate": 0.0005881663644639406,
+            "no_regression": true
+          },
+          "low_k_residual_rms": {
+            "baseline": 0.001028543713250414,
+            "candidate": 0.0007812414894410871,
+            "no_regression": true
+          },
+          "phase_disagreement": {
+            "baseline": 0.000701904296875,
+            "candidate": 0.00042724609375,
+            "no_regression": true
+          }
+        },
+        "passed": true,
+        "saturated_measured": true
+      }
+    },
+    "transition_shells": {
+      "above_one_percent": 0,
+      "defined": 32,
+      "passed": true,
+      "undefined": 0
+    },
+    "passed": true,
+    "teacher_calls_in_inference": 0,
+    "model_sha256": "0ad94b5e35d096e2ee4757a7dc5acb9edb3b358bb887c1283eae590dd536ff97"
+  },
+  "validation_winner": {
+    "candidate": {
+      "active": 11,
+      "active_shells_by_band": {
+        "extended_half_nyquist": {
+          "above_one_percent": 0,
+          "defined": 0,
+          "undefined": 0,
+          "worst": null
+        },
+        "previous_physical_band": {
+          "above_one_percent": 0,
+          "defined": 88,
+          "undefined": 0,
+          "worst": 0.005336670659897735
+        },
+        "upper_half_to_nyquist": {
+          "above_one_percent": 0,
+          "defined": 99,
+          "undefined": 0,
+          "worst": 0.004736782785951021
+        }
+      },
+      "diagnostic_every_active_shell_to_half_nyquist": true,
+      "failed": [],
+      "false_saturation": 0,
+      "late": 3,
+      "max_MAE": 0.0009643441909073316,
+      "max_abs_delta_Q_mass": 3.1780774456306726e-05,
+      "max_late_low_k_absolute_rms": 0.0006845756367857268,
+      "max_relative_photon_residual": 2.4878909561040644e-17,
+      "minimum_defined_low_k_cross_r": 0.9999437937887988,
+      "missed_saturation": 0,
+      "passed": true,
+      "snapshots": 14,
+      "worst_active_low_k_error": 0.005336670659897735
+    },
+    "baseline": {
+      "active": 11,
+      "active_shells_by_band": {
+        "extended_half_nyquist": {
+          "above_one_percent": 0,
+          "defined": 0,
+          "undefined": 0,
+          "worst": null
+        },
+        "previous_physical_band": {
+          "above_one_percent": 0,
+          "defined": 88,
+          "undefined": 0,
+          "worst": 0.005340540819640194
+        },
+        "upper_half_to_nyquist": {
+          "above_one_percent": 0,
+          "defined": 99,
+          "undefined": 0,
+          "worst": 0.0025450651016767356
+        }
+      },
+      "diagnostic_every_active_shell_to_half_nyquist": true,
+      "failed": [],
+      "false_saturation": 0,
+      "late": 3,
+      "max_MAE": 0.0009645415723486411,
+      "max_abs_delta_Q_mass": 5.909178087761674e-05,
+      "max_late_low_k_absolute_rms": 0.0010936593016984103,
+      "max_relative_photon_residual": 2.1012896596775794e-17,
+      "minimum_defined_low_k_cross_r": 0.9998545337713594,
+      "missed_saturation": 0,
+      "passed": true,
+      "snapshots": 14,
+      "worst_active_low_k_error": 0.005340540819640194
+    },
+    "equal_seed_late": {
+      "MAE": 0.0005791221571478181,
+      "low_k_residual_rms": 0.0006916803708580563,
+      "phase_disagreement": 0.00067138671875
+    },
+    "late_structure_by_seed": {
+      "2521": {
+        "hard_snapshots": 1,
+        "means": {
+          "MAE": {
+            "baseline": 0.0007561455782875571,
+            "candidate": 0.0005679596805059479,
+            "no_regression": true
+          },
+          "low_k_residual_rms": {
+            "baseline": 0.0010936593016984103,
+            "candidate": 0.0006845756367857268,
+            "no_regression": true
+          },
+          "phase_disagreement": {
+            "baseline": 0.001007080078125,
+            "candidate": 0.000640869140625,
+            "no_regression": true
+          }
+        },
+        "passed": true,
+        "saturated_measured": true
+      },
+      "2522": {
+        "hard_snapshots": 1,
+        "means": {
+          "MAE": {
+            "baseline": 0.0007387176366101606,
+            "candidate": 0.0005902846337896884,
+            "no_regression": true
+          },
+          "low_k_residual_rms": {
+            "baseline": 0.0009883897484879553,
+            "candidate": 0.0006987851049303857,
+            "no_regression": true
+          },
+          "phase_disagreement": {
+            "baseline": 0.000732421875,
+            "candidate": 0.000701904296875,
+            "no_regression": true
+          }
+        },
+        "passed": true,
+        "saturated_measured": true
+      }
+    },
+    "transition_shells": {
+      "above_one_percent": 0,
+      "defined": 8,
+      "passed": true,
+      "undefined": 0
+    },
+    "passed": true,
+    "teacher_calls_in_inference": 0,
+    "model_sha256": "0ad94b5e35d096e2ee4757a7dc5acb9edb3b358bb887c1283eae590dd536ff97"
+  },
+  "archived_blind_seeds": [
+    2221,
+    2222,
+    2271,
+    2272
+  ],
+  "training_seeds": [
+    2321,
+    2322,
+    2421,
+    2422
+  ],
+  "validation_seeds": [
+    2521,
+    2522
+  ]
+}

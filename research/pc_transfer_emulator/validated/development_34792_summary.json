@@ -1,0 +1,108 @@
+{
+  "complete": true,
+  "training": 34791,
+  "evaluation": 34792,
+  "protocol_sha": "668d697236a03e7b776dae231acba6420d44dc9e2ddc3451f4da2eea615573dc",
+  "weights_sha": "1726fa4b5b579f18e8fd6060177ca7f87cb72b7c455d9ddad75083375d82a99e",
+  "all": {
+    "n": 48,
+    "source_limited": 13,
+    "strict_pass": 47,
+    "failed": [
+      [
+        6.0,
+        [
+          "core@95"
+        ]
+      ]
+    ],
+    "core_epochs": 42,
+    "core_pass": 41,
+    "false_core_empties": 0,
+    "nonzero_epochs": 42,
+    "power_phys_pass": 42,
+    "power_eight_pass": 42,
+    "mean_MAE": 0.0001155826008582665,
+    "max_morph_field_MAE": {
+      "z": 6.6,
+      "value": 0.00043705863534223503
+    },
+    "max_ledger": 3.4478394705203415e-15,
+    "core_tp": 804963,
+    "core_fn": 68,
+    "core_fp": 69,
+    "false_saturation": 0,
+    "missed_saturation": 0,
+    "physical_band": {
+      "raw": {
+        "z": 6.0,
+        "value": 0.002541552672960634
+      },
+      "normalized": {
+        "z": 6.0,
+        "value": 0.0023917365466259444
+      }
+    },
+    "eight_fundamental": {
+      "raw": {
+        "z": 6.0,
+        "value": 0.0033163647574246946
+      },
+      "normalized": {
+        "z": 6.0,
+        "value": 0.003552668911366519
+      }
+    }
+  },
+  "transitional": {
+    "n": 16,
+    "source_limited": 0,
+    "strict_pass": 15,
+    "failed": [
+      [
+        6.0,
+        [
+          "core@95"
+        ]
+      ]
+    ],
+    "core_epochs": 16,
+    "core_pass": 15,
+    "false_core_empties": 0,
+    "nonzero_epochs": 16,
+    "power_phys_pass": 16,
+    "power_eight_pass": 16,
+    "mean_MAE": 0.00031758257682554405,
+    "max_morph_field_MAE": {
+      "z": 6.6,
+      "value": 0.00043705863534223503
+    },
+    "max_ledger": 8.167057740615852e-17,
+    "core_tp": 40135,
+    "core_fn": 63,
+    "core_fp": 62,
+    "false_saturation": 0,
+    "missed_saturation": 0,
+    "physical_band": {
+      "raw": {
+        "z": 6.0,
+        "value": 0.002541552672960634
+      },
+      "normalized": {
+        "z": 6.0,
+        "value": 0.0023917365466259444
+      }
+    },
+    "eight_fundamental": {
+      "raw": {
+        "z": 6.0,
+        "value": 0.0033163647574246946
+      },
+      "normalized": {
+        "z": 6.0,
+        "value": 0.003552668911366519
+      }
+    }
+  },
+  "rows_sha": "7ac44e35d59b8943117aa4baa4c2f40a9d1913a2e0276133e53095aec9ab85cf"
+}

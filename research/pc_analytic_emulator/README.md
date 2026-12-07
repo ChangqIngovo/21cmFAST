@@ -4,6 +4,12 @@ The [pure exposure emulator](EXPOSURE_EMULATOR.md) learns saturation timing,
 spatial absorption and the global photon reserve. It uses one fixed
 inference graph for every snapshot in the supported geometries.
 
+The [late neutral-field emulator and N128 evaluation](late_campaign/README.md)
+fit the remaining neutral mass and the spatial distribution of neutral gas
+from paired seed cubes. Inference uses the native fields and frozen v2 model.
+The campaign scores early power, residual neutral structure, and exact
+ionization endpoints on separate validation, regression, and blind seeds.
+
 The [validation-gated inference workflow](finalization_20261117/README.md) adds
 optional geometry-conditioned photon budgets and balanced residual training.
 It can freeze an empirically validated surrogate route for each geometry and

@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+#PBS -P qp00
+#PBS -q normal
+#PBS -l ncpus=32,mem=128GB,jobfs=8GB,walltime=24:00:00
+#PBS -l storage=gdata/qp00+scratch/qp00
+#PBS -j oe
+set -euo pipefail
+
+work=${PC_BM_WORK:?}
+prior=${PC_BM_PRIOR:?}
+parent=${PC_BM_PARENT:?}
+threads=${PBS_NCPUS:?}
+repo=$(git -C "${PBS_O_WORKDIR:?}" rev-parse --show-toplevel)
+commit=$(basename "$work")
+if ! type module >/dev/null 2>&1; then source /etc/profile.d/modules.sh; fi
+PC_MODULES=()
+source "$parent/runtime.env"
+module --force purge
+module load "${PC_MODULES[@]}"
+pc_python=$(<"$parent/python_path.txt")
+export CXX
+CXX=$(<"$parent/compiler_path.txt")
+src=$(mktemp -d "${PBS_JOBFS:?}/pc-budget.XXXXXXXX")
+git -C "$repo" archive "$commit" research | tar -x -C "$src"
+cd "$src"
+export PYTHONPATH="$src:$(<"$parent/native_source_path.txt")"
+unset PYTHONHOME GOMP_CPU_AFFINITY OMP_PLACES
+export OMP_NUM_THREADS="$threads" OMP_THREAD_LIMIT="$threads" OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+export PYTHONUNBUFFERED=1
+experiment=research.pc_transfer_emulator.budget_match
+echo "commit=$commit task=${PC_BM_TASK:?} threads=$threads work=$work"
+if [[ "$PC_BM_TASK" == report ]]; then
+    "$pc_python" -m "$experiment.submit" finish --work "$work"
+else
+    partition=(--seed "${PC_BM_SEED:?}" --shard "${PC_BM_SHARD:?}" --shards "${PC_BM_SHARDS:?}")
+    args=(--prior "$prior" --output "$work" "${partition[@]}")
+    "$pc_python" -m "$experiment.native" "${args[@]}"
+    "$pc_python" -m "$experiment.score" "${args[@]}" --threads "$threads"
+    "$pc_python" -m "$experiment.submit" finish --work "$work" --seed "$PC_BM_SEED" --shard "$PC_BM_SHARD"
+fi

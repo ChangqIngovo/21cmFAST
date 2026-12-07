@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+#PBS -P qp00
+#PBS -q normal
+#PBS -l ncpus=32,mem=128GB,jobfs=8GB,walltime=24:00:00
+#PBS -l storage=gdata/qp00+scratch/qp00
+#PBS -j oe
+set -euo pipefail
+
+repo=$(git -C "${PBS_O_WORKDIR:?submit from the Git checkout}" rev-parse --show-toplevel)
+commit=$(git -C "$repo" rev-parse "${PC_COMMIT:-HEAD}^{commit}")
+seed=${PC_SEED:-90429}
+method=${PC_METHOD:-opacity_relu_auto}
+parent=${PC_LATE_PARENT:-/g/data/qp00/sz4640/21cmfast_runs/pc32_L256_64seeds_portable_v1}
+root=${PC_VALIDATION_ROOT:-/g/data/qp00/sz4640/21cmfast_runs/pc_field_validation}
+threads=${PBS_NCPUS:?needs a PBS allocation}
+[[ "$seed" =~ ^[1-9][0-9]*$ ]]
+case "$method" in opacity_relu_auto|opacity_relu_hybrid|opacity_relu|opaque_packed|opaque_sparse) ;; *) exit 2 ;; esac
+out="$root/reports/$method/$commit/seed$seed"
+mkdir -p "$out"
+
+if ! type module >/dev/null 2>&1; then source /etc/profile.d/modules.sh; fi
+PC_MODULES=()
+source "$parent/runtime.env"
+module --force purge
+module load "${PC_MODULES[@]}"
+pc_python=$(<"$parent/python_path.txt")
+export CXX
+CXX=$(<"$parent/compiler_path.txt")
+src=$(mktemp -d "${PBS_JOBFS:?}/pc-field-validation.XXXXXXXX")
+git -C "$repo" archive "$commit" research | tar -x -C "$src"
+cd "$src"
+export PYTHONPATH="$src:$(<"$parent/native_source_path.txt")"
+unset PYTHONHOME GOMP_CPU_AFFINITY OMP_PLACES
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+export OMP_NUM_THREADS="$threads" OMP_THREAD_LIMIT="$threads" OMP_WAIT_POLICY=PASSIVE OMP_DYNAMIC=FALSE
+if [[ "${PC_CAMPAIGN_REPORT:-0}" == 1 ]]; then
+    publish_status() {
+        local worker_exit=$?
+        trap - EXIT
+        # Partial campaigns have their own status code. Preserve this worker's exit status.
+        "$pc_python" -m research.pc_transfer_emulator.gadi_campaign status --root "$root" || true
+        exit "$worker_exit"
+    }
+    trap publish_status EXIT
+fi
+echo "commit=$commit seed=$seed threads=$threads output=$out"
+"$pc_python" -m research.pc_transfer_emulator.causal_opaque.series \
+  --seed "$seed" --box 256 --method "$method" --threads "$threads" \
+  --prepare-native --native "$root/native/seed$seed" --output "$out"
