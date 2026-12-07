@@ -113,6 +113,11 @@ densities, 47 finite volumes lie outside the closed range by at least one
 percentage point, including six coevals below nominal saturation. For the
 rising member of the outlying pair, $E/C=0.95515$ bounds the closed volume
 between 0.01961 and 0.08098, while finite transport gives 0.10621.
+Both slopes emit the same photon budget to $8\times10^{-9}$ per H.
+Finite-path escape is 0.013672 per H for falling and 0.038837 for rising.
+The extra 0.025165 escaping photons per H in the rising field explains the
+mass contrast. Subtracting the 0.003834 change in density weighting gives
+the measured +0.021331 volume contrast.
 [Full-resolution validation](verification/continuous_history_native_N128.json) ·
 [48-redshift contrasts](verification/continuous_history_native_by_redshift_N128.csv) ·
 [Per-coeval inputs and results](verification/continuous_history_native_N128.csv.gz)
@@ -157,6 +162,17 @@ both the raw and normalized 1% criteria. At $x_{\rm HI,V}=0.5$ the median
 continuous-to-finite normalized power ratio is 0.939 (range 0.584–1.139).
 The data also include the alternative normalization applied before interpolation.
 [Stage-matched shell measurements](verification/continuous_history_matched_power_N32.csv.gz)
+
+At $128^3$ we measured the spectra of 105 distinct continuous-budget
+snapshots bracketing the same five stage targets. The finite reference uses
+Gadi's archived bracketing spectra. All 60 case–target pairs are bracketed
+in both models. Among 1,860 primary shell measurements ($k=0.0313$–$0.7614$
+cMpc$^{-1}$), none satisfy both 1% tests and 55 satisfy both 5% tests using
+the interpolated target mean. At $x_{\rm HI,V}=0.5$, the median
+continuous-to-finite power ratio is 0.689 before normalization and 0.604
+after normalization, with normalized ratios from 0.388 to 1.092.
+[Science-resolution summary](verification/continuous_history_matched_power_N128.json) ·
+[Generate the shell-level inputs, brackets and ratios](continuous_history_matched.py)
 
 At $32^3$ the finite $z=7.5$ matched volume contrast is positive. Translating
 both source fields by the same half-box distance with the gas held fixed

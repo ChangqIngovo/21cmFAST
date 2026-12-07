@@ -1,0 +1,158 @@
+{
+  "all_targets": {
+    "both_models_bracketed": 60,
+    "histories_at_targets": 60,
+    "normalized": {
+      "all_shells_defined_histories": 51,
+      "joint_defined": 1581,
+      "joint_within_1pct": 0,
+      "joint_within_5pct": 50
+    },
+    "primary_shell_targets": 1860,
+    "raw_defined": 1860,
+    "target_normalized": {
+      "all_shells_defined_histories": 60,
+      "joint_defined": 1860,
+      "joint_within_1pct": 0,
+      "joint_within_5pct": 55
+    }
+  },
+  "archived_matched_power_sha256": "d3765f2195a6e05dc8cdd10b96dc230c4334463564e26299fbe88bb3bb3f1fd1",
+  "continuous": "New native Fourier spectra from verified endpoints of the complete independently regenerated 128^3 coeval history.",
+  "finite": "Published Gadi endpoint and target Fourier spectra. Endpoint mean B equals archived density-weighted neutral fraction times total capacity / grid volume in cells.",
+  "normalized_ratio": "Each endpoint's power normalized by its own squared mean B, then interpolated linearly at fixed volume-averaged neutral fraction.",
+  "observable": "B=xHI*(1+delta); closed continuous ES over finite transport.",
+  "per_target": [
+    {
+      "both_models_bracketed": 12,
+      "histories_at_targets": 12,
+      "normalized": {
+        "all_shells_defined_histories": 12,
+        "joint_defined": 372,
+        "joint_within_1pct": 0,
+        "joint_within_5pct": 32
+      },
+      "primary_shell_targets": 372,
+      "raw_defined": 372,
+      "target": 0.9,
+      "target_normalized": {
+        "all_shells_defined_histories": 12,
+        "joint_defined": 372,
+        "joint_within_1pct": 0,
+        "joint_within_5pct": 31
+      }
+    },
+    {
+      "both_models_bracketed": 12,
+      "histories_at_targets": 12,
+      "normalized": {
+        "all_shells_defined_histories": 12,
+        "joint_defined": 372,
+        "joint_within_1pct": 0,
+        "joint_within_5pct": 18
+      },
+      "primary_shell_targets": 372,
+      "raw_defined": 372,
+      "target": 0.75,
+      "target_normalized": {
+        "all_shells_defined_histories": 12,
+        "joint_defined": 372,
+        "joint_within_1pct": 0,
+        "joint_within_5pct": 24
+      }
+    },
+    {
+      "both_models_bracketed": 12,
+      "histories_at_targets": 12,
+      "normalized": {
+        "all_shells_defined_histories": 12,
+        "joint_defined": 372,
+        "joint_within_1pct": 0,
+        "joint_within_5pct": 0
+      },
+      "primary_shell_targets": 372,
+      "raw_defined": 372,
+      "target": 0.5,
+      "target_normalized": {
+        "all_shells_defined_histories": 12,
+        "joint_defined": 372,
+        "joint_within_1pct": 0,
+        "joint_within_5pct": 0
+      }
+    },
+    {
+      "both_models_bracketed": 12,
+      "histories_at_targets": 12,
+      "normalized": {
+        "all_shells_defined_histories": 9,
+        "joint_defined": 279,
+        "joint_within_1pct": 0,
+        "joint_within_5pct": 0
+      },
+      "primary_shell_targets": 372,
+      "raw_defined": 372,
+      "target": 0.25,
+      "target_normalized": {
+        "all_shells_defined_histories": 12,
+        "joint_defined": 372,
+        "joint_within_1pct": 0,
+        "joint_within_5pct": 0
+      }
+    },
+    {
+      "both_models_bracketed": 12,
+      "histories_at_targets": 12,
+      "normalized": {
+        "all_shells_defined_histories": 6,
+        "joint_defined": 186,
+        "joint_within_1pct": 0,
+        "joint_within_5pct": 0
+      },
+      "primary_shell_targets": 372,
+      "raw_defined": 372,
+      "target": 0.1,
+      "target_normalized": {
+        "all_shells_defined_histories": 12,
+        "joint_defined": 372,
+        "joint_within_1pct": 0,
+        "joint_within_5pct": 0
+      }
+    }
+  ],
+  "provenance": [
+    {
+      "IC_sha256": "fa08e4a251386db9998ab6761903a10a83f560bb946a07fb892446a20b55ec01",
+      "box_cMpc": 256.0,
+      "budgets_sha256": "65c9ef513701eca45932db0a5bb0d96c49e977bb6ff08fd574c22072c0d1a8b6",
+      "grid": 128,
+      "highres_grid": 384,
+      "library_sha256": "2272b7a673e119758e8d705e47f4120f57117200e642a739dccc3f3abcaeafef",
+      "seed": 107031,
+      "template_sha256": "7c93405fa21ba7a8f4f5555a6c34c5eb07f44744f26ce8300d5cc9546cfe7740",
+      "unique_spectral_endpoints": 35
+    },
+    {
+      "IC_sha256": "3a515839301ab9f9ecb994dd140b7314432394b8b099c245b55b0645cbfd01ed",
+      "box_cMpc": 256.0,
+      "budgets_sha256": "65c9ef513701eca45932db0a5bb0d96c49e977bb6ff08fd574c22072c0d1a8b6",
+      "grid": 128,
+      "highres_grid": 384,
+      "library_sha256": "2272b7a673e119758e8d705e47f4120f57117200e642a739dccc3f3abcaeafef",
+      "seed": 107097,
+      "template_sha256": "7c93405fa21ba7a8f4f5555a6c34c5eb07f44744f26ce8300d5cc9546cfe7740",
+      "unique_spectral_endpoints": 35
+    },
+    {
+      "IC_sha256": "3859832f77fae2bbbbe878423789b6d2637b56e0f1be7aeeda6c0f00d0a27151",
+      "box_cMpc": 256.0,
+      "budgets_sha256": "65c9ef513701eca45932db0a5bb0d96c49e977bb6ff08fd574c22072c0d1a8b6",
+      "grid": 128,
+      "highres_grid": 384,
+      "library_sha256": "2272b7a673e119758e8d705e47f4120f57117200e642a739dccc3f3abcaeafef",
+      "seed": 107137,
+      "template_sha256": "7c93405fa21ba7a8f4f5555a6c34c5eb07f44744f26ce8300d5cc9546cfe7740",
+      "unique_spectral_endpoints": 35
+    }
+  ],
+  "target_normalized_ratio": "Interpolate raw power and mean B separately, then divide by interpolated mean B squared."
+}
