@@ -23,8 +23,8 @@ can take 5 values:
    is fit by performing a calibration simulation as in (1), and taking its ratio with
    the expected global evolution.
 
-4. ``global-budget`` applies the UV count constraint inside the native C
-   ionization calculation. No preliminary parameter calibration is required.
+4. ``global-budget`` and ``continuous-budget`` impose a coeval UV count constraint
+   in the native ionization calculation without preliminary parameter calibration.
 
 Notes
 -----
@@ -239,7 +239,7 @@ def setup_photon_cons(
     if inputs is None:
         inputs = initial_conditions.inputs
 
-    if inputs.astro_options.PHOTON_CONS_TYPE in ("no-photoncons", "global-budget"):
+    if not inputs.astro_options.requires_photoncons_calibration:
         return {}
 
     from ..drivers._param_config import check_consistency_of_outputs_with_inputs

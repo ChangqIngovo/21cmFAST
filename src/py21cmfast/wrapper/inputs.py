@@ -1338,6 +1338,10 @@ class AstroOptions(InputStruct):
           Supports E-INTEGRAL centre-cell models, including Qin20. Coeval L-INTEGRAL
           ACG-only models without recombinations, spin-temperature fluctuations or
           reionization feedback use the realized sum of the cumulative photon grid.
+        * continuous-budget: For the same coeval L-INTEGRAL configuration, project
+          the maximum multiscale photon supply per hydrogen atom onto cell capacity
+          and the closed-box photon budget. The continuous-field solution uses
+          the unfiltered escaped source total and no redshift calibration.
     USE_REIONIZATION_PHOTOHEATING_FEEDBACK: bool, optional
         Whether to apply the reionization photoheating feedback on the turnover mass, see Sobacchi and Mesinger 2013 (https://arxiv.org/pdf/1301.6776).
     FIX_VCB_AVG: bool or None, optional
@@ -1442,6 +1446,7 @@ class AstroOptions(InputStruct):
         "alpha-photoncons",
         "f-photoncons",
         "global-budget",
+        "continuous-budget",
     ] = choice_field(
         default="no-photoncons",
     )
@@ -1636,6 +1641,15 @@ class AstroOptions(InputStruct):
             raise ValueError(
                 "CELL_RECOMB cannot be False when RECOMB_MODEL is 'homogeneous'!"
             )
+
+    @property
+    def requires_photoncons_calibration(self) -> bool:
+        """Whether this model requires a separate global-history calibration run."""
+        return self.PHOTON_CONS_TYPE in (
+            "z-photoncons",
+            "alpha-photoncons",
+            "f-photoncons",
+        )
 
     @PHOTON_CONS_TYPE.validator
     def _PHOTON_CONS_TYPE_vld(self, att, val):
@@ -2637,6 +2651,11 @@ class InputParameters:
     def _validate_global_budget_options(self, options):
         """Reject configurations outside the native count solver's support."""
         model = self.matter_options.SOURCE_MODEL
+        if options.PHOTON_CONS_TYPE == "continuous-budget":
+            if model != "L-INTEGRAL":
+                raise ValueError("continuous-budget requires L-INTEGRAL coeval sources")
+            if self.matter_options.STORE_ES_RADIUS:
+                raise ValueError("continuous-budget has no discrete ES crossing radius")
         if model not in ("E-INTEGRAL", "L-INTEGRAL"):
             raise ValueError(
                 "global-budget requires SOURCE_MODEL='E-INTEGRAL' or 'L-INTEGRAL'"
@@ -2663,7 +2682,7 @@ class InputParameters:
     def _astro_options_validator(self, att, val):
         if self.matter_options is None:
             return
-        if val.PHOTON_CONS_TYPE == "global-budget":
+        if val.PHOTON_CONS_TYPE in ("global-budget", "continuous-budget"):
             self._validate_global_budget_options(val)
         if val.USE_MCGS:
             if self.matter_options.V_CB_MODEL == "NONE":

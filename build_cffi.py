@@ -106,7 +106,7 @@ if "DEBUG" in os.environ:
 else:
     extra_compile_args += ["-Ofast"]
 
-libraries = ["m", "gsl", "gslcblas", "fftw3f_omp", "fftw3f"]
+libraries = ["m", "gsl", "gslcblas", "fftw3f_omp", "fftw3f", "fftw3_omp", "fftw3"]
 
 # stuff for gperftools
 if "PROFILE" in os.environ:

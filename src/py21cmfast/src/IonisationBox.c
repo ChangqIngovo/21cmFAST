@@ -3,6 +3,7 @@
 
 #include <complex.h>
 #include <float.h>
+#include <limits.h>
 #include <stdint.h>
 #include <fftw3.h>
 #include <gsl/gsl_randist.h>
@@ -141,6 +142,8 @@ struct PhotonBudgetCache {
     int nradius;
     int invalid;
     bool have_local;
+    double *peak_supply;
+    const float *raw_source;
     double *threshold;
     float *gamma;
     double *radius;
@@ -153,6 +156,7 @@ struct PhotonBudgetCache {
 
 static void pc_free_cache(struct PhotonBudgetCache *pc) {
     if (!pc) return;
+    free(pc->peak_supply);
     free(pc->threshold);
     free(pc->gamma);
     free(pc->radius);
@@ -169,7 +173,8 @@ static void pc_free_cache(struct PhotonBudgetCache *pc) {
 }
 
 static struct PhotonBudgetCache *pc_allocate_cache(int nradius, struct RadiusSpec *radii,
-                                                   TsBox *spin_temp) {
+                                                   TsBox *spin_temp,
+                                                   const float *continuous_source) {
     struct PhotonBudgetCache *pc = calloc(1, sizeof(*pc));
     if (!pc) Throw(MemoryAllocError);
     pc->ncell = (size_t)HII_TOT_NUM_PIXELS;
@@ -177,6 +182,17 @@ static struct PhotonBudgetCache *pc_allocate_cache(int nradius, struct RadiusSpe
     if (nradius <= 0 || pc->ncell > SIZE_MAX / (size_t)nradius / sizeof(double)) {
         pc_free_cache(pc);
         Throw(MemoryAllocError);
+    }
+    if (continuous_source) {
+        /* One ES score per cell suffices for the H-only coeval closure. */
+        pc->raw_source = continuous_source;
+        pc->peak_supply = calloc(pc->ncell, sizeof(double));
+        pc->xray = calloc(pc->ncell, sizeof(float));
+        if (!pc->peak_supply || !pc->xray) {
+            pc_free_cache(pc);
+            Throw(MemoryAllocError);
+        }
+        return pc;
     }
     size_t entries = pc->ncell * (size_t)nradius;
     pc->threshold = malloc(entries * sizeof(double));
@@ -411,6 +427,199 @@ static double pc_count_lagrangian_photons(const EmissivityFields *fields) {
         count += s;
     }
     return (double)count;
+}
+
+/* Center-cell ES supply per atom for the H-only Lagrangian model. At R=0
+ * the exact source array avoids round-tripping the unsmoothed field via FFT.
+ * A vacuum cell carries no weight in the projection; its photons are still
+ * counted in E and enter the positive-radius filters. */
+static void pc_record_supply(struct PhotonBudgetCache *pc, size_t j, double rho, double source) {
+    if (!isfinite(rho) || rho < 0. || !isfinite(source) || source < 0.) {
+#pragma omp atomic write
+        pc->invalid = 1;
+    } else if (rho > 0.) {
+        pc->peak_supply[j] = fmax(pc->peak_supply[j], source / rho);
+    }
+}
+
+/* Keep the original ES radii and window functions. Single-precision FFT
+ * roundoff in S_R can dominate a small yield perturbation in a dark cell
+ * next to a bright emitter, even when the input/output grids are float32. */
+static void pc_filter_supply(struct PhotonBudgetCache *pc, PerturbedField *density,
+                             struct RadiusSpec *radii, struct IonBoxConstants *consts) {
+    int dims[3] = {simulation_options_global->HII_DIM, simulation_options_global->HII_DIM,
+                   HII_D_PARA};
+    int threads = simulation_options_global->N_THREADS;
+    int window = consts->hii_filter;
+    if (window != FILTER_TOPHAT && window != FILTER_SHARP_K && window != FILTER_GAUSSIAN)
+        Throw(ValueError);
+    if (consts->M_min > radii[0].M_max_R) Throw(PhotonConsError);
+
+    for (size_t j = 0; j < pc->ncell; ++j)
+        pc_record_supply(pc, j, 1. + (double)density->density[j], pc->raw_source[j]);
+    pc->have_local = true;
+    if (pc->invalid) Throw(ValueError);
+    if (pc->nradius == 1) return;
+
+    size_t nk = (size_t)HII_KSPACE_NUM_PIXELS;
+    fftw_complex *source_k = fftw_alloc_complex(nk), *density_k = fftw_alloc_complex(nk);
+    fftw_complex *source_r = fftw_alloc_complex(nk), *density_r = fftw_alloc_complex(nk);
+    double *wavenumber = malloc(nk * sizeof(double));
+    fftw_plan forward = NULL, inverse = NULL;
+    if (source_k && density_k && source_r && density_r && wavenumber && fftw_init_threads()) {
+        fftw_plan_with_nthreads(threads);
+        forward = fftw_plan_dft_r2c_3d(dims[0], dims[1], dims[2], (double *)source_k,
+                                       source_k, FFTW_ESTIMATE);
+        inverse = fftw_plan_dft_c2r_3d(dims[0], dims[1], dims[2], source_r,
+                                       (double *)source_r, FFTW_ESTIMATE);
+    }
+    if (forward && inverse) {
+        double dk = 2. * M_PI / simulation_options_global->BOX_LEN;
+        double dk_los = dk / simulation_options_global->NON_CUBIC_FACTOR;
+#pragma omp parallel for collapse(2) num_threads(threads)
+        for (int x = 0; x < dims[0]; ++x) {
+            for (int y = 0; y < dims[1]; ++y) {
+                for (int z = 0; z < dims[2]; ++z) {
+                    size_t j = grid_index_general(x, y, z, dims);
+                    size_t k = grid_index_fftw_r(x, y, z, dims);
+                    ((double *)source_k)[k] = fmin(pc->raw_source[j], 1e20);
+                    ((double *)density_k)[k] = fmin(density->density[j], 1e6);
+                }
+                double kx = (x <= dims[0]/2 ? x : x - dims[0]) * dk;
+                double ky = (y <= dims[1]/2 ? y : y - dims[1]) * dk;
+                for (int z = 0; z <= dims[2]/2; ++z) {
+                    double kz = z * dk_los;
+                    wavenumber[grid_index_fftw_c(x, y, z, dims)] = sqrt(kx*kx + ky*ky + kz*kz);
+                }
+            }
+        }
+        fftw_execute_dft_r2c(forward, (double *)source_k, source_k);
+        fftw_execute_dft_r2c(forward, (double *)density_k, density_k);
+        double norm = 1. / pc->ncell;
+        for (int r = 1; r < pc->nradius; ++r) {
+#pragma omp parallel for num_threads(threads)
+            for (size_t k = 0; k < nk; ++k) {
+                double weight = norm * filter_function(wavenumber[k] * radii[r].R, window);
+                source_r[k] = weight * source_k[k];
+                density_r[k] = weight * density_k[k];
+            }
+            fftw_execute_dft_c2r(inverse, source_r, (double *)source_r);
+            fftw_execute_dft_c2r(inverse, density_r, (double *)density_r);
+#pragma omp parallel for collapse(2) num_threads(threads)
+            for (int x = 0; x < dims[0]; ++x) {
+                for (int y = 0; y < dims[1]; ++y) {
+                    for (int z = 0; z < dims[2]; ++z) {
+                        size_t k = grid_index_fftw_r(x, y, z, dims);
+                        double rho = fmax(1. + ((double *)density_r)[k], FRACT_FLOAT_ERR);
+                        double s = fmax(((double *)source_r)[k], 0.);
+                        pc_record_supply(pc, grid_index_general(x, y, z, dims), rho, s);
+                    }
+                }
+            }
+        }
+    }
+    bool success = forward && inverse;
+    if (forward) fftw_destroy_plan(forward);
+    if (inverse) fftw_destroy_plan(inverse);
+    fftw_free(source_k);
+    fftw_free(density_k);
+    fftw_free(source_r);
+    fftw_free(density_r);
+    free(wavenumber);
+    if (!success) Throw(MemoryAllocError);
+}
+
+struct PhotonBudgetSample {
+    double supply;
+    double atoms;
+};
+
+static int pc_compare_supply(const void *left, const void *right) {
+    double a = ((const struct PhotonBudgetSample *)left)->supply;
+    double b = ((const struct PhotonBudgetSample *)right)->supply;
+    return (a < b) - (a > b);
+}
+
+/* Choose a weighted quantile p so that the projected ionization fraction is
+ * clip(q_j - p + a, 0, 1) for a single a in [0,1]. Even a very large source
+ * contrast cannot remove a cell's unit-wide fractional interval by cancellation. */
+static void pc_center_supply(struct PhotonBudgetCache *pc, PerturbedField *density,
+                             double target) {
+    struct PhotonBudgetSample *samples = calloc(pc->ncell, sizeof(*samples));
+    if (!samples) Throw(MemoryAllocError);
+    for (size_t j = 0; j < pc->ncell; ++j) {
+        samples[j].supply = pc->peak_supply[j];
+        samples[j].atoms = 1. + (double)density->density[j];
+    }
+    qsort(samples, pc->ncell, sizeof(*samples), pc_compare_supply);
+    long double atoms = 0.;
+    size_t i = 0;
+    while (i + 1 < pc->ncell && atoms + samples[i].atoms < target) {
+        atoms += samples[i].atoms;
+        ++i;
+    }
+    double pivot = samples[i].supply;
+    free(samples);
+    for (size_t j = 0; j < pc->ncell; ++j)
+        pc->peak_supply[j] = fmax(-1., fmin(1., pc->peak_supply[j] - pivot));
+}
+
+/* Count the map in its actual output precision. Tied scores may advance
+ * together by one float ulp; select the affordable side of that interval. */
+static double pc_projected_cost(struct PhotonBudgetCache *pc, PerturbedField *density,
+                                double filling, float *output) {
+    long double cost = 0.;
+#pragma omp parallel for reduction(+ : cost) num_threads(simulation_options_global->N_THREADS)
+    for (size_t j = 0; j < pc->ncell; ++j) {
+        double rho = 1. + (double)density->density[j];
+        float neutral = rho > 0. ?
+            (float)fmax(0., fmin(1., (1. - filling) - pc->peak_supply[j])) : 1.f;
+        cost += rho * (1. - (double)neutral);
+        if (output) output[j] = neutral;
+    }
+    return (double)cost;
+}
+
+static void pc_project_budget(struct PhotonBudgetCache *pc, IonizedBox *box,
+                              IonizedBox *previous, PerturbedField *density, TsBox *spin_temp,
+                              struct IonBoxConstants *consts, double photons) {
+    if (!pc->have_local || pc->invalid) Throw(PhotonConsError);
+    long double atoms = 0.;
+    for (size_t j = 0; j < pc->ncell; ++j)
+        atoms += 1. + (double)density->density[j];
+
+    box->pc_photons = photons;
+    box->pc_count_tolerance = 8. * FLT_EPSILON * fmax(photons, DBL_MIN);
+    memset(box->ionisation_rate_G12, 0, pc->ncell * sizeof(float));
+    double cost;
+    if (photons == 0. || photons >= (double)atoms) {
+        for (size_t j = 0; j < pc->ncell; ++j)
+            box->neutral_fraction[j] = photons > 0. && density->density[j] > -1.f ? 0.f : 1.f;
+        cost = photons > 0. ? (double)atoms : 0.;
+    } else {
+        /* Unique minimizer of sum C_j (y_j - q_j)^2 subject to 0<=y<=1
+         * and sum C_j y_j = photons, where q is the maximum ES supply.
+         * At a=0 only cells strictly above the pivot consume photons; at
+         * a=1 all cells at or above it saturate, even after float rounding. */
+        pc_center_supply(pc, density, photons);
+        double lo = 0., hi = 1.;
+        for (int iter = 0; iter < 128; ++iter) {
+            double mid = lo + .5 * (hi - lo);
+            if (mid == lo || mid == hi) break;
+            double trial = pc_projected_cost(pc, density, mid, NULL);
+            ++box->pc_evaluations;
+            if (trial <= photons) {
+                lo = mid;
+                if (photons - trial <= 16. * DBL_EPSILON * photons) break;
+            } else hi = mid;
+        }
+        cost = pc_projected_cost(pc, density, lo, box->neutral_fraction);
+    }
+    ++box->pc_evaluations;
+    box->pc_ionized_atoms = box->pc_ionized_atoms_total = cost;
+    int status = photons > (double)atoms ? 2 :
+                 (photons - cost <= box->pc_count_tolerance ? 1 : 3);
+    pc_finalize_state(pc, box, previous, density, spin_temp, consts, photons, cost, status);
 }
 
 static void pc_calibrate(struct PhotonBudgetCache *pc, IonizedBox *box,
@@ -1363,7 +1572,7 @@ void calculate_conditional_nion(IonizedBox *box, IonizedBox *previous_ionize_box
     rspec->nion_conditional_ave_mcg = nion_total_mcg / HII_TOT_NUM_PIXELS;
 }
 
-int setup_radii(struct RadiusSpec **rspec_array, struct IonBoxConstants *consts) {
+static int setup_radii(struct RadiusSpec *volatile *rspec_array, struct IonBoxConstants *consts) {
     double maximum_radius = fmin(astro_params_global->R_BUBBLE_MAX,
                                  physconst.l_factor * simulation_options_global->BOX_LEN);
 
@@ -1375,12 +1584,18 @@ int setup_radii(struct RadiusSpec **rspec_array, struct IonBoxConstants *consts)
 
     double minimum_radius =
         fmax(astro_params_global->R_BUBBLE_MIN, cell_length_factor * consts->pixel_length);
+    /* The continuous closure always includes the unsmoothed cell, including
+     * when no positive grid radius fits below the configured maximum. */
+    if (astro_options_global->PHOTON_CONS_TYPE == PHOTON_CONS_CONTINUOUS_BUDGET)
+        maximum_radius = fmax(maximum_radius, minimum_radius);
 
     // minimum number such that min_R*delta^N > max_R
-    int n_radii =
-        (int)(log(maximum_radius / minimum_radius) / log(astro_params_global->DELTA_R_HII_FACTOR) +
-              1);
-    *rspec_array = malloc(sizeof(**rspec_array) * n_radii);
+    if (!(astro_params_global->DELTA_R_HII_FACTOR > 1.)) Throw(ValueError);
+    double count = log(maximum_radius / minimum_radius) / log(astro_params_global->DELTA_R_HII_FACTOR) + 1.;
+    if (!(count >= 1. && count <= INT_MAX)) Throw(ValueError);
+    int n_radii = (int)count;
+    *rspec_array = calloc((size_t)n_radii, sizeof(**rspec_array));
+    if (!*rspec_array) Throw(MemoryAllocError);
 
     // We want the following behaviour from our radius Values:
     //   The smallest radius is the cell size or global min
@@ -1761,8 +1976,10 @@ int ComputeIonizedBox(float redshift, float prev_redshift, PerturbedField *pertu
                       PerturbedField *previous_perturbed_field, IonizedBox *previous_ionize_box,
                       TsBox *spin_temp, EmissivityFields *emissivity_fields,
                       InitialConditions *ini_boxes, IonizedBox *box) {
-    int status;
-    struct PhotonBudgetCache *pc_cache = NULL;
+    int status = 0;
+    /* These allocations outlive the setjmp frame on a native error. */
+    struct PhotonBudgetCache *volatile pc_cache = NULL;
+    struct RadiusSpec *volatile radii_spec = NULL;
 
     /* C callers may reuse output structs across modes; disabled PC diagnostics
      * must not retain an earlier calibration's values. */
@@ -1788,7 +2005,9 @@ int ComputeIonizedBox(float redshift, float prev_redshift, PerturbedField *pertu
             for (index_huge j = 0; j < HII_TOT_NUM_PIXELS; ++j)
                 box->es_crossing_radius[j] = 0.f;
         }
-        bool use_global_budget =
+        bool continuous_budget =
+            astro_options_global->PHOTON_CONS_TYPE == PHOTON_CONS_CONTINUOUS_BUDGET;
+        bool use_global_budget = continuous_budget ||
             astro_options_global->PHOTON_CONS_TYPE == PHOTON_CONS_GLOBAL_BUDGET;
         bool use_source_grid_budget =
             use_global_budget && matter_options_global->SOURCE_MODEL == SOURCE_MODEL_L_INTEGRAL;
@@ -1798,6 +2017,10 @@ int ComputeIonizedBox(float redshift, float prev_redshift, PerturbedField *pertu
                 astro_options_global->IONISE_ENTIRE_SPHERE || astro_options_global->USE_EXP_FILTER ||
                 simulation_options_global->HII_DIM <= 1 || HII_D_PARA <= 1) {
                 LOG_ERROR("global-budget requires E-INTEGRAL or L-INTEGRAL, centre-cell ES, no exponential filter, and a three-dimensional grid");
+                Throw(ValueError);
+            }
+            if (continuous_budget && !use_source_grid_budget) {
+                LOG_ERROR("continuous-budget requires L-INTEGRAL coeval sources");
                 Throw(ValueError);
             }
             if (use_source_grid_budget) {
@@ -1870,18 +2093,19 @@ int ComputeIonizedBox(float redshift, float prev_redshift, PerturbedField *pertu
         }
         /////////////////////////////////   BEGIN INITIALIZATION //////////////////////////////////
 
-        struct RadiusSpec *radii_spec;
         int n_radii;
         n_radii = setup_radii(&radii_spec, &ionbox_constants);
-        if (use_global_budget) pc_cache = pc_allocate_cache(n_radii, radii_spec, spin_temp);
+        if (use_global_budget)
+            pc_cache = pc_allocate_cache(n_radii, radii_spec, spin_temp,
+                                         continuous_budget ? emissivity_fields->n_ion : NULL);
 
         // CONSTRUCT GRIDS OUTSIDE R LOOP HERE
         // if we don't have a previous ionised box, make a fake one here
         if (prev_redshift < 1)
             setup_first_z_prevbox(previous_ionize_box, previous_perturbed_field, n_radii);
 
-        struct FilteredGrids *grid_struct;
-        allocate_fftw_grids(&grid_struct);
+        struct FilteredGrids *grid_struct = NULL;
+        if (!continuous_budget) allocate_fftw_grids(&grid_struct);
 
         // Find the mass limits and average turnovers
         double mturn_acg_avg = 0., mturn_mcg_avg = 0.;
@@ -1924,7 +2148,17 @@ int ComputeIonizedBox(float redshift, float prev_redshift, PerturbedField *pertu
         double unconditional_nion = box->nion_unconditional_acg + box->nion_unconditional_mcg;
 
         // TODO: change this from an if-else to an early-exit / cleanup call
-        if (unconditional_nion < HII_ROUND_ERR && !use_global_budget) {  // way too small to ionize anything...
+        if (continuous_budget) {
+            pc_filter_supply(pc_cache, perturbed_field, radii_spec, &ionbox_constants);
+            pc_project_budget(pc_cache, box, previous_ionize_box, perturbed_field, spin_temp,
+                              &ionbox_constants, source_grid_photons);
+            if (!matter_options_global->MINIMIZE_MEMORY)
+                set_ionized_temperatures(box, perturbed_field, spin_temp, &ionbox_constants);
+            box->nion_unconditional_acg = source_grid_photons / HII_TOT_NUM_PIXELS;
+            box->nion_unconditional_mcg = 0.;
+            for (size_t j = 0; j < pc_cache->ncell; ++j) global_xH += box->neutral_fraction[j];
+            global_xH /= pc_cache->ncell;
+        } else if (unconditional_nion < HII_ROUND_ERR && !use_global_budget) {  // way too small to ionize anything...
             LOG_DEBUG("Unconditional N_ion %.3e too small to ionize, stopping early",
                       unconditional_nion);
             global_xH = set_fully_neutral_box(box, spin_temp, perturbed_field, &ionbox_constants);
@@ -2097,22 +2331,17 @@ int ComputeIonizedBox(float redshift, float prev_redshift, PerturbedField *pertu
         }
 
         LOG_DEBUG("global_xH = %e", global_xH);
-        free_fftw_grids(grid_struct);
+        if (grid_struct) free_fftw_grids(grid_struct);
 
         // This function checks for allocation so don't worry about double-freeing tables
         free_conditional_tables();
-
-        free(radii_spec);
-        pc_free_cache(pc_cache);
-        pc_cache = NULL;
 
         LOG_DEBUG("finished!\n");
 
     }  // End of Try()
 
-    Catch(status) {
-        pc_free_cache(pc_cache);
-        return (status);
-    }
-    return (0);
+    Catch(status) {}
+    free(radii_spec);
+    pc_free_cache(pc_cache);
+    return status;
 }

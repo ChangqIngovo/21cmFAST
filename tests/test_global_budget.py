@@ -144,11 +144,14 @@ def lagrangian_inputs(qin20_inputs):
     ).clone(node_redshifts=())
 
 
+@pytest.mark.parametrize("mode", ["global-budget", "continuous-budget"])
 @pytest.mark.parametrize("alpha", [-0.5, 0.5])
-def test_lagrangian_ledger_uses_realized_escaped_photons(lagrangian_inputs, alpha):
+def test_lagrangian_ledger_uses_realized_escaped_photons(lagrangian_inputs, alpha, mode):
     from py21cmfast import run_coeval
 
-    inputs = lagrangian_inputs.evolve_input_structs(ALPHA_ESC=alpha, F_ESC10_ACG=-1.22)
+    inputs = lagrangian_inputs.evolve_input_structs(
+        ALPHA_ESC=alpha, F_ESC10_ACG=-1.22, PHOTON_CONS_TYPE=mode
+    )
     coeval = run_coeval(inputs=inputs, out_redshifts=8, write=False, regenerate=True)[0]
     box = coeval.ionized_box
     source = coeval.emissivity_fields.get("n_ion").astype(np.longdouble)
@@ -179,3 +182,37 @@ def test_lagrangian_ledger_uses_realized_escaped_photons(lagrangian_inputs, alph
 def test_lagrangian_global_budget_validates_supported_physics(lagrangian_inputs, setting):
     with pytest.raises(ValueError, match="L-INTEGRAL global-budget"):
         lagrangian_inputs.evolve_input_structs(**setting)
+
+
+def test_continuous_budget_rejects_eulerian_input(qin20_inputs):
+    with pytest.raises(ValueError, match="continuous-budget requires L-INTEGRAL"):
+        qin20_inputs.evolve_input_structs(PHOTON_CONS_TYPE="continuous-budget")
+
+
+@pytest.mark.parametrize("maximum_radius", [1.0, 4.0])
+def test_continuous_budget_recovers_local_supply_with_one_radius(lagrangian_inputs, maximum_radius):
+    """With only the cell radius, feasible local counts already solve the projection."""
+    from py21cmfast import run_coeval
+
+    inputs = lagrangian_inputs.evolve_input_structs(
+        PHOTON_CONS_TYPE="continuous-budget", R_BUBBLE_MAX=maximum_radius, POP2_ION=10.0
+    )
+    coeval = run_coeval(inputs=inputs, out_redshifts=8, write=False, regenerate=True)[0]
+    source = coeval.emissivity_fields.get("n_ion").astype(float)
+    capacity = 1 + coeval.perturbed_field.get("density").astype(float)
+    supply = source / capacity
+    assert 0 < supply.max() < 1
+    expected = 1 - supply
+    np.testing.assert_allclose(
+        coeval.ionized_box.get("neutral_fraction"),
+        expected,
+        rtol=0,
+        atol=np.finfo("f4").eps,
+    )
+
+
+def test_continuous_budget_rejects_discrete_crossing_output(lagrangian_inputs):
+    with pytest.raises(ValueError, match="crossing radius"):
+        lagrangian_inputs.evolve_input_structs(
+            PHOTON_CONS_TYPE="continuous-budget", STORE_ES_RADIUS=True
+        )
