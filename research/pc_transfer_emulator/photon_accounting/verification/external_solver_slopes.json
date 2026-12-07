@@ -11,7 +11,7 @@
     32
   ],
   "c2ray_native_counter_definition": "(field ions + native traced-surface counter - emitted)/emitted; the native surface counter combines finite-boundary outflow and subbox stopping",
-  "c2ray_largest_abs_counter_discrepancy": 0.03122447638819844,
+  "c2ray_largest_abs_counter_discrepancy": 0.03463361170121913,
   "paired_comparisons": [
     {
       "z": 6.5,
@@ -180,6 +180,20 @@
       "min_delta_xHI_V_pp": 11.503704247593305,
       "max_delta_xHI_V_pp": 11.503704247593305,
       "mean_delta_xHI_M_pp": 10.55268299768073
+    },
+    {
+      "z": 6.5,
+      "arm": "matched",
+      "N": 32,
+      "method": "C2Ray_t16_tol1e-06",
+      "seeds": [
+        107031
+      ],
+      "n_seed": 1,
+      "mean_delta_xHI_V_pp": 3.385474356158116,
+      "min_delta_xHI_V_pp": 3.385474356158116,
+      "max_delta_xHI_V_pp": 3.385474356158116,
+      "mean_delta_xHI_M_pp": 3.306555132707309
     },
     {
       "z": 6.5,
