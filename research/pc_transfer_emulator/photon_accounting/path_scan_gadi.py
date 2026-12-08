@@ -87,6 +87,7 @@ def _show_report(work: Path, base: Path, only_if_ready: bool = False) -> None:
         "expected",
         "complete",
         "terminal_stability_passed",
+        "primary_fractional_power_tolerance",
     )
     sys.stdout.write(
         json.dumps({key: result[key] for key in keys if key in result}, indent=2) + "\n"
@@ -180,8 +181,12 @@ def main() -> None:
         )
     ).resolve()
     if args.action == "submit":
+        if args.work is not None:
+            cli.error("--work selects an existing run for status or plot")
         _submit(repo, work, base)
     else:
+        if args.work is not None:
+            work = args.work.resolve()
         manifest = work / "campaign.json"
         if not manifest.is_file():
             cli.exit(1, f"No submitted path scan at {work}\n")

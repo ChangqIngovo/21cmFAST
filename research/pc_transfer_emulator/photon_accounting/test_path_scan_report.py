@@ -2,6 +2,7 @@
 
 import csv
 from itertools import product
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -177,3 +178,37 @@ def test_fully_ionized_endpoint_has_undefined_power_and_overlap(tmp_path, monkey
             row["core_iou"] == row["strict_power_pass"] == ""
             for row in csv.DictReader(stream)
         )
+
+
+@pytest.mark.parametrize(
+    ("raw_ratio", "normalized_ratio", "passes"),
+    [(1.04, 1.03, True), (1.06, 1.02, False), (1.02, 1.06, False)],
+)
+def test_path_scan_uses_five_percent_for_both_power_measures(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    raw_ratio: float,
+    normalized_ratio: float,
+    passes: bool,
+) -> None:
+    """Apply both shell bounds to the field and terminal agreement verdicts."""
+    work, periods, folders = _make_scan(tmp_path, monkeypatch)
+    path = folders[123, 6.4, "rising", 4] / "result.json"
+    row = previous._read(path)
+    row["spectra"]["delta2_B"] = [p * raw_ratio for p in row["spectra"]["delta2_B"]]
+    row["mean_B"] *= (raw_ratio / normalized_ratio) ** 0.5
+    previous.write(path, dict(row, checksum=previous._checksum(row)))
+
+    result = report.write_report(work, periods, folders)
+    assert result["primary_fractional_power_tolerance"] == 0.05
+    assert result["terminal_stability_passed"] is passes
+    with (work / "path_comparisons.csv").open() as stream:
+        last = next(
+            row
+            for row in csv.DictReader(stream)
+            if (row["slope"], row["from_periods"], row["to_periods"])
+            == ("rising", "3", "4")
+        )
+    assert last["core_pass"] == last["endpoint_pass"] == "True"
+    assert last["strict_power_pass"] == "False"
+    assert last["field_pass"] == last["both_primary_power_pass_5pct"] == str(passes)

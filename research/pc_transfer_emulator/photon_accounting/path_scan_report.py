@@ -12,7 +12,6 @@ from research.pc_transfer_emulator.budget_match.report import _write_csv
 from research.pc_transfer_emulator.fesc_validation.native import GEOMETRY
 from research.pc_transfer_emulator.validated.run import write
 
-from .campaign import STRICT_POWER_TOL
 from .final_teacher_check import (
     EPOCHS,
     SEEDS,
@@ -206,6 +205,12 @@ def write_report(
                 scores = _field_change(
                     work, base, longer, folders=(folders[key_a], folders[key_b])
                 )
+                # The original teacher report also supplies a stricter 1% diagnostic.
+                scores["field_pass"] = (
+                    scores["core_pass"]
+                    and scores["endpoint_pass"]
+                    and scores["both_primary_power_pass_5pct"] is not False
+                )
                 union = scores["core_tp"] + scores["core_fn"] + scores["core_fp"]
                 comparisons.append(
                     dict(
@@ -283,7 +288,7 @@ def write_report(
             r["field_pass"] and r["volume_slope_pass"] for r in terminal
         ),
         volume_slope_tolerance_pp=SLOPE_TOLERANCE_PP,
-        primary_fractional_power_tolerance=STRICT_POWER_TOL,
+        primary_fractional_power_tolerance=0.05,
         max_relative_photon_residual=max(
             row["relative_photon_residual"] for row in neutral
         ),

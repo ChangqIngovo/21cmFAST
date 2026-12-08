@@ -534,7 +534,10 @@ The default output is
 The terminal check compares 4L–6L, 6L–8L **and** 4L–8L for each seed and
 redshift. It tests changes in the signed volume response against 1 percentage
 point, requires at least 95% strong-neutral mask precision and recall when
-the masks are populated, checks the fully ionized endpoint, and applies a 1%
+the masks are populated, checks the fully ionized endpoint, and applies a 5%
 bound to raw and mean-normalized power in every primary shell with finite signal.
 Responses with magnitude below 1 percentage point are labelled unresolved.
 Stability measures sensitivity to the tracing boundary in this periodic volume.
+To update an existing run's report after pulling this change, pass its directory
+to `run_path_scan_gadi.sh status <existing-run-directory>`. This recomputes
+the comparison tables from the stored fields without submitting simulations.

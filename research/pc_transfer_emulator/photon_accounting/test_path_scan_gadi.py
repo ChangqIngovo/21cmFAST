@@ -112,3 +112,21 @@ def test_plot_action_uses_archived_reports(
     monkeypatch.setattr(gadi.subprocess, "run", lambda argv, **_kw: calls.append(argv))
     gadi.main()
     assert calls[0][-2:] == [str(work), "--slices"]
+
+
+def test_status_can_rescore_an_earlier_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Read the archived work directory after pulling a report-only update."""
+    work = tmp_path / "old"
+    work.mkdir()
+    (work / "campaign.json").write_text(json.dumps({"base": str(tmp_path / "base")}))
+    monkeypatch.setattr(
+        gadi.sys, "argv", ["path_scan_gadi", "status", "--work", str(work)]
+    )
+    monkeypatch.setattr(gadi.subprocess, "check_output", lambda *_a, **_kw: "new")
+    monkeypatch.setenv("USER", "test")
+    calls = []
+    monkeypatch.setattr(gadi, "_show_report", lambda *args: calls.append(args))
+    gadi.main()
+    assert calls == [(work, tmp_path / "base")]
