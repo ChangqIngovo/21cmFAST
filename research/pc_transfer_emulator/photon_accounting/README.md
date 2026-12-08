@@ -488,3 +488,53 @@ To reproduce the independent field comparison in a compiled checkout, use
 --include-fine --threads 3` on one command line.
 
 [Run SCRIPT and C²-Ray on the same L256 photon and density fields](external_comparison.md).
+
+## Late neutral structure versus tracing length
+
+With the 48-case teacher-check run complete, submit all additional lengths from
+the Gadi checkout:
+
+```bash
+bash research/pc_transfer_emulator/photon_accounting/run_path_scan_gadi.sh submit
+```
+
+The scan uses the same archived 256 cMpc box, 128³ grid, three seeds, two
+redshifts (6.4 and 6.5), and matched escaped photon budgets for the rising
+and falling escape-fraction models. Angular sampling (96 directions) and
+emission stepping (32 doses) are fixed. The source-centred tracing cube has
+side length 1, 2, 3, 4, 6 or 8 times the box side. The distance to the exit
+depends on direction. All lengths propagate through periodic repetitions of
+the same matter and source fields at fixed redshift.
+
+The run reuses the 24 archived 1L and 2L results at commit `66d64f0`. The
+48 PBS jobs cover 3L, 4L, 6L and 8L. Photons accumulate and are counted in a
+single copy of the periodic box. As a cross-check, both 3L jobs at seed
+107031, z=6.4 first repeat the 2L calculation and compare its neutral mask,
+spectrum and inventories to the archived explicit tiling. Each job requests
+32 CPUs and checkpoints completed doses. Repeat `submit` to resume unfinished
+cases following a walltime interruption.
+
+```bash
+bash research/pc_transfer_emulator/photon_accounting/run_path_scan_gadi.sh status
+bash research/pc_transfer_emulator/photon_accounting/run_path_scan_gadi.sh plot
+```
+
+The final worker produces the tables. Run `plot` after completion for the PDF.
+The default output is
+`/g/data/qp00/$USER/21cmfast_runs/pc_path_scan_L256_v1/<submitted commit>/`.
+
+| File | Contents |
+| --- | --- |
+| `slope_response.csv` | Paired rising minus falling volume- and mass-weighted neutral fractions in percentage points at each length |
+| `neutral_structure.csv` | Neutral fractions, counts of cells with xHI > 0.9, and photons crossing the boundary or left in flight |
+| `path_comparisons.csv` | Pairwise mask overlap, precision, recall, IoU, and raw and mean-normalized power of B = xHI(1 + δ) |
+| `summary.json` | Progress, complete-scan slope and field stability at the three longest lengths, and photon ledger |
+| `path_scan.pdf` | Seed-resolved response curves and co-registered central slices of the strong-neutral mask |
+
+The terminal check compares 4L–6L, 6L–8L **and** 4L–8L for each seed and
+redshift. It tests changes in the signed volume response against 1 percentage
+point, requires at least 95% strong-neutral mask precision and recall when
+the masks are populated, checks the fully ionized endpoint, and applies a 1%
+bound to raw and mean-normalized power in every primary shell with finite signal.
+Responses with magnitude below 1 percentage point are labelled unresolved.
+Stability measures sensitivity to the tracing boundary in this periodic volume.

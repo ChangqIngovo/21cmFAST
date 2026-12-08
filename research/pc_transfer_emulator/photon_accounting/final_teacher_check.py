@@ -75,7 +75,10 @@ def _solve_doses(
     threads: int,
     work: Path,
     identity: dict,
+    *,
+    folded: bool = False,
 ) -> tuple:
+    """Advance all doses, optionally storing a single copy of the periodic field."""
     periods, directions, doses = settings
     c = np.asarray(c, dtype=np.float64)
     s = np.asarray(s, dtype=np.float64)
@@ -100,9 +103,10 @@ def _solve_doses(
             or not 0 <= state["completed"] <= doses
         ):
             raise ValueError(f"Damaged or stale dose checkpoint {checkpoint}")
-    shape = (periods,) * 3
-    source = np.tile(s / doses, shape)
-    capacity = np.tile(c, shape)
+    copies = 1 if folded else periods
+    shape = (copies,) * 3
+    source = s / doses if copies == 1 else np.tile(s / doses, shape)
+    capacity = c if copies == 1 else np.tile(c, shape)
     cells = len(c)
     for step in range(state["completed"], doses):
         # The monolithic solver thresholds each dose against the original
@@ -120,13 +124,14 @@ def _solve_doses(
         result = solver.solve(
             source,
             capacity,
-            box_len=box * periods,
+            box_len=box * copies,
+            source_cube_periods=periods if folded else 1,
             redshift=z,
             nH_mean_comoving_cm3=CAMPAIGN_NH,
             sigma_cm2=CAMPAIGN_SIGMA,
             directions=directions,
             exposure_steps=1,
-            initial_ionized=np.tile(ions, shape),
+            initial_ionized=ions if copies == 1 else np.tile(ions, shape),
             boundary="source_periodic_cube",
             threads=threads,
             max_sweeps=1000000,
@@ -142,8 +147,8 @@ def _solve_doses(
             raise ValueError("Incomplete dose or photon accounting failure")
         entire = result["ionized"]
         ions = entire[:cells, :cells, :cells].copy()
-        if periods > 1:
-            for i, j, k in product(range(periods), repeat=3):
+        if copies > 1:
+            for i, j, k in product(range(copies), repeat=3):
                 block = entire[
                     i * cells : (i + 1) * cells,
                     j * cells : (j + 1) * cells,
@@ -153,8 +158,8 @@ def _solve_doses(
                     raise ValueError("Periodic copies lost translation symmetry")
         state.update(
             completed=step + 1,
-            escaped=state["escaped"] + audit["escaped_photons"] / periods**3,
-            pending=state["pending"] + audit["remaining_photons"] / periods**3,
+            escaped=state["escaped"] + audit["escaped_photons"] / copies**3,
+            pending=state["pending"] + audit["remaining_photons"] / copies**3,
             ions_sha256=_digest(ions),
         )
         archive(
@@ -185,6 +190,24 @@ def _solve_doses(
 
 def _run(work: Path, matched: Path, case: str, threads: int) -> None:
     seed, z, slope, variant = CASES[case]
+    _run_settings(
+        work, matched, case, threads, seed, z, slope, variant, SETTINGS[variant]
+    )
+
+
+def _run_settings(
+    work: Path,
+    matched: Path,
+    case: str,
+    threads: int,
+    seed: int,
+    z: float,
+    slope: str,
+    variant: str,
+    settings: tuple[int, int, int],
+    *,
+    folded: bool = False,
+) -> None:
     folder = matched / "native" / f"fid_{slope}" / f"seed{seed}" / f"z{z:g}"
     match = native.read_match(folder)
     receipt = json.loads((folder / "stock_receipt.json").read_text())
@@ -206,13 +229,17 @@ def _run(work: Path, matched: Path, case: str, threads: int) -> None:
         "z": z,
         "variant": variant,
         "slope": slope,
-        "settings": list(SETTINGS[variant]),
+        "settings": list(settings),
         "archive_sha256": match["archive_sha256"],
         "target_archive_sha256": match["target_archive_sha256"],
         "ic_sha256": match["initial_density_sha256"],
         "arrays": receipt["array_sha256"],
-        "kernel": solver.build_identity(),
+        "kernel": solver.build_identity(
+            source_cube_periods=settings[0] if folded else 1
+        ),
     }
+    if folded:
+        identity["periodic_storage"] = "fundamental_box"
     out = work / case
     out.mkdir(parents=True, exist_ok=True)
     path = out / "result.json"
@@ -227,10 +254,11 @@ def _run(work: Path, matched: Path, case: str, threads: int) -> None:
             fields["c"],
             z,
             256.0,
-            SETTINGS[variant],
+            settings,
             threads,
             out,
             identity,
+            folded=folded,
         )
         if variant == "production":
             result["max_abs_archived_mean_error"] = max(
@@ -259,10 +287,14 @@ def _read(path: Path) -> dict:
     return result
 
 
-def _field_change(work: Path, base: dict, refined: dict) -> dict:
+def _field_change(
+    work: Path, base: dict, refined: dict, *, folders: tuple[Path, Path] | None = None
+) -> dict:
+    if folders is None:
+        folders = (work / base["identity"]["case"], work / refined["identity"]["case"])
     masks = []
-    for row in (base, refined):
-        path = work / row["identity"]["case"] / "core.npz"
+    for row, folder in zip((base, refined), folders, strict=True):
+        path = folder / "core.npz"
         with np.load(path, allow_pickle=False) as data:
             core = data["core"]
         if _digest(core) != row["core_sha256"]:
@@ -403,7 +435,12 @@ def _submit(repo: Path, work: Path, matched: Path) -> None:
     parent = Path(previous["parent"])
     if previous["commit"] != MATCHED_COMMIT:
         raise ValueError("Expected the original matched-budget campaign")
-    for name in ("runtime.env", "python_path.txt", "compiler_path.txt", "native_source_path.txt"):
+    for name in (
+        "runtime.env",
+        "python_path.txt",
+        "compiler_path.txt",
+        "native_source_path.txt",
+    ):
         if not (parent / name).is_file():
             raise FileNotFoundError(parent / name)
     for seed, z, slope in product(SEEDS, EPOCHS, SLOPES):

@@ -27,16 +27,45 @@ import numpy as np
 from research.pc_matched.rt import MPC_CM
 from research.pc_matched.rt import directions as angular_quadrature
 
-_LIBRARY = None
-_IDENTITY = None
+_LIBRARIES: dict[bool, ctypes.CDLL] = {}
+_IDENTITIES: dict[bool, dict[str, Any]] = {}
 _LOCK = threading.Lock()
 
 
-def _library() -> ctypes.CDLL:
-    global _LIBRARY, _IDENTITY
+def _extended_cube_source(frozen: Path, directory: Path) -> Path:
+    """Specialize the frozen characteristic kernel's cap while retaining its operators."""
+    snapshot = frozen.read_bytes()
+    if (
+        hashlib.sha256(snapshot).hexdigest()
+        != "05e067f72f8f2c78ed6f6297bc13d9e72324dd5c25140a38f023a43de0b29a52"
+    ):
+        raise RuntimeError("Extended tracing requires the archived transport kernel")
+    # The frozen file is also included verbatim by the independent packed
+    # reference. Generate an opt-in translation unit with a separate trace
+    # width; rolling still uses the physical grid width n.
+    edits = (
+        (
+            b"double cell_coefficient, int exposure_steps, int boundary,",
+            b"double cell_coefficient, int exposure_steps, int boundary, int trace_cells,",
+        ),
+        (
+            b"const int lower=-(n/2),upper=n/2-1+n%2;",
+            b"const int lower=-(trace_cells/2),upper=trace_cells/2-1+trace_cells%2;",
+        ),
+    )
+    for old, new in edits:
+        if snapshot.count(old) != 1:
+            raise RuntimeError("Unexpected characteristic kernel cap or ABI")
+        snapshot = snapshot.replace(old, new, 1)
+    source = directory / "extended_transport.cpp"
+    source.write_bytes(snapshot)
+    return source
+
+
+def _library(extended_cube: bool = False) -> ctypes.CDLL:
     with _LOCK:
-        if _LIBRARY is not None:
-            return _LIBRARY
+        if extended_cube in _LIBRARIES:
+            return _LIBRARIES[extended_cube]
         source = Path(__file__).with_name("transport_kernel.cpp")
         compiler = shutil.which(os.environ.get("CXX", "g++"))
         if compiler is None:
@@ -51,6 +80,8 @@ def _library() -> ctypes.CDLL:
         flags = ["-O3", "-std=c++17", "-shared", "-fPIC", "-fopenmp"]
         directory = Path(tempfile.mkdtemp(prefix="pc_analytic_kernel_"))
         binary = directory / "transport.so"
+        if extended_cube:
+            source = _extended_cube_source(source, directory)
         subprocess.run(
             [compiler, *flags, str(source), "-o", str(binary)],
             check=True,
@@ -58,7 +89,7 @@ def _library() -> ctypes.CDLL:
             text=True,
             timeout=180,
         )
-        _IDENTITY = {
+        _IDENTITIES[extended_cube] = {
             "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
             "compiler": compiler,
             "compiler_version": version,
@@ -95,6 +126,7 @@ def _library() -> ctypes.CDLL:
             ctypes.c_double,
             ctypes.c_int,
             ctypes.c_int,
+            *([ctypes.c_int] if extended_cube else []),
             ctypes.c_double,
             ctypes.c_int64,
             ctypes.c_void_p,
@@ -111,20 +143,29 @@ def _library() -> ctypes.CDLL:
             ctypes.c_void_p,
         ]
         library.analytic_shared_cell.restype = ctypes.c_int
-        _LIBRARY = library
+        _LIBRARIES[extended_cube] = library
         return library
 
 
-def build_identity() -> dict[str, Any]:
+def build_identity(*, source_cube_periods: int = 1) -> dict[str, Any]:
     """Return the compiled kernel's source and compiler provenance.
+
+    Parameters
+    ----------
+    source_cube_periods : int, optional
+        Width in input box lengths. One selects the frozen transport kernel;
+        longer finite paths share the opt-in kernel with an independent cap.
 
     Returns
     -------
     dict
         Source SHA256, compiler path/version and build flags.
     """
-    _library()
-    return dict(_IDENTITY)
+    if type(source_cube_periods) is not int or source_cube_periods < 1:
+        raise ValueError("source_cube_periods must be a positive integer")
+    extended_cube = source_cube_periods > 1
+    _library(extended_cube)
+    return dict(_IDENTITIES[extended_cube])
 
 
 def _angles(
@@ -157,7 +198,9 @@ def _angles(
     return vectors, weights
 
 
-def _boundary_code(boundary: str, transport_mode: str) -> int:
+def _boundary_parameters(
+    boundary: str, transport_mode: str, source_cube_periods: int, grid_cells: int
+) -> tuple[int, int]:
     codes = {"periodic": 0, "open": 1, "source_periodic_cube": 2}
     if boundary not in codes:
         raise ValueError(
@@ -167,7 +210,14 @@ def _boundary_code(boundary: str, transport_mode: str) -> int:
         raise ValueError("transport_mode must be 'characteristic' or 'interpolated'")
     if boundary == "source_periodic_cube" and transport_mode != "characteristic":
         raise ValueError("source_periodic_cube requires characteristic transport")
-    return codes[boundary]
+    if type(source_cube_periods) is not int or source_cube_periods < 1:
+        raise ValueError("source_cube_periods must be a positive integer")
+    if source_cube_periods != 1 and boundary != "source_periodic_cube":
+        raise ValueError("Extended tracing requires the source_periodic_cube boundary")
+    trace_cells = source_cube_periods * grid_cells
+    if trace_cells > np.iinfo(np.int32).max:
+        raise ValueError("Source-centred tracing extent exceeds the supported range")
+    return codes[boundary], trace_cells
 
 
 def solve(
@@ -182,6 +232,7 @@ def solve(
     exposure_steps: int = 16,
     threads: int = 1,
     boundary: str = "periodic",
+    source_cube_periods: int = 1,
     transport_mode: str = "characteristic",
     transport_fraction: float = 0.5,
     exhaustion_tolerance: float = 1e-7,
@@ -234,8 +285,14 @@ def solve(
         totals and stopping decisions independent of the worker count.
     boundary : {'periodic', 'open', 'source_periodic_cube'}, optional
         Global periodic recycling, fixed open box, or one source-centred periodic
-        cube followed by escape. The latter uses integer offsets from -N//2
-        through N//2-1+N%2, matching the C2-Ray tracing domain.
+        cube followed by escape. The latter uses integer offsets from -(N//2)
+        through N//2-1+N%2 by default, matching the C2-Ray tracing domain.
+    source_cube_periods : int, optional
+        Width of the source-centred tracing cube in periodic box lengths.
+        Rays visit the same periodic medium until they leave this cube. The
+        offset bounds above use N times this factor. Source, ionized, retained
+        and escaped inventories always refer to one input box. Applies only
+        to source_periodic_cube when different from one.
     transport_mode : {'characteristic', 'interpolated'}, optional
         Exact integer voxel crossings with full-chord absorption (default), or
         the previous diffusive translation scheme for diagnostic comparisons.
@@ -308,7 +365,9 @@ def solve(
         raise ValueError("Transport fraction must lie in (0,1] and tolerance in (0,1)")
     if not exhaustion_tolerance <= batch_tail_tolerance < 1:
         raise ValueError("batch_tail_tolerance must be >= exhaustion_tolerance and < 1")
-    boundary_code = _boundary_code(boundary, transport_mode)
+    boundary_code, trace_cells = _boundary_parameters(
+        boundary, transport_mode, source_cube_periods, source.shape[0]
+    )
     vectors, weights = _angles(directions, rotation, emission_weights)
     angular_source = np.ascontiguousarray(weights[:, None, None, None] * source)
     if np.iscomplexobj(initial_ionized):
@@ -333,7 +392,8 @@ def solve(
     coefficient = sigma_cm2 * nH_mean_comoving_cm3 * (1 + redshift) ** 2 * dx
     if not math.isfinite(coefficient):
         raise ValueError("Physical opacity exceeds the floating-point range")
-    library = _library()
+    extended_cube = source_cube_periods > 1
+    library = _library(extended_cube)
     started = time.perf_counter()
     arguments = (
         source.shape[0],
@@ -355,6 +415,7 @@ def solve(
             coefficient,
             exposure_steps,
             boundary_code,
+            *((trace_cells,) if extended_cube else ()),
             exhaustion_tolerance,
             max_sweeps,
             *outputs,
@@ -444,6 +505,7 @@ def solve(
     }
     metadata = {
         "box_len_cMpc": float(box_len),
+        **({"source_cube_periods": source_cube_periods} if extended_cube else {}),
         "redshift": float(redshift),
         "nH_mean_comoving_cm3": float(nH_mean_comoving_cm3),
         "sigma_cm2": float(sigma_cm2),

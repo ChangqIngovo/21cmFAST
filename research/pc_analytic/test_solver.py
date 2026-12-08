@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from research.pc_analytic.absorption import absorbed
-from research.pc_analytic.solver import _library, solve
+from research.pc_analytic.solver import _library, build_identity, solve
 from research.pc_matched.rt import MPC_CM, directions
 
 OPTIONS = {
@@ -398,6 +398,83 @@ def test_source_periodic_cube_uses_source_relative_even_grid_bounds() -> None:
     np.testing.assert_array_equal(
         translated["ionized"], np.roll(backwards["ionized"], 2, axis=0)
     )
+
+
+@pytest.mark.parametrize(
+    ("n", "periods", "threads"), [(4, 1, 1), (3, 2, 2), (3, 3, 1), (4, 4, 2)]
+)
+def test_source_cube_periods_match_explicit_tiling(
+    n: int, periods: int, threads: int
+) -> None:
+    """Match every tiled field and the per-box ledger through multiple doses."""
+    rng = np.random.default_rng(708)
+    source = rng.uniform(0.0, 1.2, (n, n, n))
+    capacity = rng.uniform(0.2, 1.6, source.shape)
+    initial = rng.uniform(0.1, 0.8, source.shape) * capacity
+    params = {
+        "boundary": "source_periodic_cube",
+        "exposure_steps": 2,
+        "directions": 24,
+        "sigma_cm2": 2e-20,
+        "threads": threads,
+    }
+    folded = run(
+        source,
+        capacity,
+        box_len=float(n),
+        initial_ionized=initial,
+        source_cube_periods=periods,
+        **params,
+    )
+    repeats = (periods,) * 3
+    tiled = run(
+        np.tile(source, repeats),
+        np.tile(capacity, repeats),
+        box_len=float(n * periods),
+        initial_ionized=np.tile(initial, repeats),
+        **params,
+    )
+    for result in (folded, tiled):
+        assert result["audit"]["complete"]
+        assert result["audit"]["ledger_passed"]
+        assert result["audit"]["escaped_photons"] > 0
+    assert folded["audit"]["sweeps"] == tiled["audit"]["sweeps"]
+    for field in ("ionized", "remaining_radiation"):
+        np.testing.assert_allclose(
+            np.tile(folded[field], repeats), tiled[field], rtol=0, atol=2e-13
+        )
+    np.testing.assert_allclose(
+        folded["escaped"], tiled["escaped"] / periods**3, rtol=2e-13, atol=1e-14
+    )
+
+
+def test_extended_cube_keeps_frozen_kernel_identity() -> None:
+    """Archive provenance survives compiling both implementations in one worker."""
+    frozen = build_identity()
+    assert (
+        frozen["source_sha256"]
+        == "05e067f72f8f2c78ed6f6297bc13d9e72324dd5c25140a38f023a43de0b29a52"
+    )
+    extended = build_identity(source_cube_periods=2)
+    assert extended["source_sha256"] != frozen["source_sha256"]
+    assert build_identity(source_cube_periods=8) == extended
+    assert build_identity(source_cube_periods=1) == frozen
+
+
+@pytest.mark.parametrize(
+    ("boundary", "periods"),
+    [
+        ("open", 2),
+        ("periodic", 2),
+        ("source_periodic_cube", 0),
+        ("source_periodic_cube", 2**31),
+    ],
+)
+def test_invalid_source_cube_periods(boundary: str, periods: int) -> None:
+    """Reject invalid extents and requests to extend an incompatible boundary."""
+    grid = np.ones((2, 2, 2))
+    with pytest.raises(ValueError, match=r"tracing|source_cube_periods"):
+        run(grid, grid, boundary=boundary, source_cube_periods=periods)
 
 
 @pytest.mark.parametrize(
