@@ -541,3 +541,25 @@ Stability measures sensitivity to the tracing boundary in this periodic volume.
 To update an existing run's report after pulling this change, pass its directory
 to `run_path_scan_gadi.sh status <existing-run-directory>`. This recomputes
 the comparison tables from the stored fields without submitting simulations.
+
+## Angular convergence at 8L
+
+At z = 6.5, compare the six archived 8L fields at 96 directions against runs
+at 384 directions. Each pair uses the same seed, escape-fraction slope, source
+and density grids, photon budget and 32 emission doses. From the Gadi checkout:
+
+```bash
+bash research/pc_transfer_emulator/photon_accounting/run_angular_gadi.sh submit
+bash research/pc_transfer_emulator/photon_accounting/run_angular_gadi.sh status
+```
+
+The first command submits six PBS jobs (32 CPUs per job). Repeat it to resume
+unfinished jobs from their dose checkpoints. The last worker writes
+`/g/data/qp00/$USER/21cmfast_runs/pc_angular_checks_L256_v1/<submitted commit>/summary.json`.
+The `fields` entries give the raw and mean-normalized power errors relative to
+96 directions, together with precision, recall and IoU for the xHI > 0.9 mask.
+The field check requires primary-shell power errors ≤5% wherever defined,
+precision and recall ≥95% for populated masks, and matching fully ionized
+endpoints. The `slopes` entries give the rising-minus-falling neutral fractions
+at both angular resolutions. The paired volume response must change by at most
+one percentage point for each seed.

@@ -106,10 +106,16 @@ def primary_power(mine, reference, primary, mean_b, reference_mean_b):
     ratios = p[valid] / target[valid]
     raw_error = abs(ratios-1.)
     means_defined = reference_mean_b > 0 and mean_b > 0
-    norm_error = abs(ratios * (reference_mean_b/mean_b)**2 - 1.) if means_defined else np.array([])
+    normalized = ratios * (reference_mean_b/mean_b)**2 if means_defined else np.array([])
+    norm_error = abs(normalized-1.)
     total, raw_n, norm_n = len(target), len(raw_error), len(norm_error)
-    raw_pass = bool(total and raw_n == total and np.all(raw_error <= .05))
-    norm_pass = bool(total and norm_n == total and np.all(norm_error <= .05))
+
+    def passes_5pct(values):
+        # Comparing ratios directly includes both representable boundary values.
+        return bool(total and len(values) == total and np.all((values >= .95) & (values <= 1.05)))
+
+    raw_pass = passes_5pct(ratios)
+    norm_pass = passes_5pct(normalized)
     signal = reference_mean_b > 0
     return dict(primary_shells=total, primary_defined=raw_n, primary_undefined=total-raw_n,
                 primary_all_defined=bool(total and raw_n == total), primary_normalized_defined=norm_n,

@@ -98,6 +98,23 @@ class AccountingCampaignTests(unittest.TestCase):
         self.assertTrue(normalized_only["both_primary_power_pass_5pct"])
         self.assertFalse(campaign._strict_primary_power(normalized_only))
 
+    def test_five_percent_power_limits_are_inclusive(self):
+        primary = np.array([True])
+        for ratio, accepted in (
+            (np.nextafter(.95, 0.), False), (.95, True),
+            (1.05, True), (np.nextafter(1.05, np.inf), False),
+        ):
+            with self.subTest(ratio=ratio):
+                same_mean = campaign.primary_power([ratio], [1.], primary, 1., 1.)
+                for flag in ("primary_power_pass_5pct", "primary_normalized_power_pass_5pct",
+                             "both_primary_power_pass_5pct"):
+                    self.assertEqual(same_mean[flag], accepted)
+                # The mean ratio doubles, giving four times the raw power ratio.
+                scaled = campaign.primary_power([ratio / 4.], [1.], primary, .5, 1.)
+                self.assertFalse(scaled["primary_power_pass_5pct"])
+                self.assertEqual(scaled["primary_normalized_power_pass_5pct"], accepted)
+                self.assertFalse(scaled["both_primary_power_pass_5pct"])
+
     def test_slope_resolution_distinguishes_missing_and_reversed_responses(self):
         group = {n: {m: {"xHI_volume": .3, "xHI_mass": .3} for m in campaign.METHODS} for n in campaign.CASES}
         for arm in ("matched", "original"):

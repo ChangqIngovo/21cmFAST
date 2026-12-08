@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 
 from research.pc_transfer_emulator.fesc_validation.submit import current_job
@@ -94,8 +95,10 @@ def _show_report(work: Path, base: Path, only_if_ready: bool = False) -> None:
     )
 
 
-def _submit(repo: Path, work: Path, base: Path) -> None:
-    design = _preflight(work, base)
+def _dispatch_cases(
+    repo: Path, work: Path, design: dict, cases: Iterable[str], driver: str
+) -> None:
+    """Submit outstanding cases to the archived worker under a single lock."""
     logs = work / "logs"
     logs.mkdir(parents=True, exist_ok=True)
     with (work / "submit.lock").open("a") as lock:
@@ -109,9 +112,8 @@ def _submit(repo: Path, work: Path, base: Path) -> None:
         )
         path = work / "jobs.json"
         jobs = json.loads(path.read_text()) if path.is_file() else {}
-        folders = case_folders(work, base)
-        for case, key in NEW_CASES.items():
-            receipt = folders[key] / "result.json"
+        for case in cases:
+            receipt = work / case / "result.json"
             if receipt.is_file():
                 _read(receipt)
                 continue
@@ -126,6 +128,7 @@ def _submit(repo: Path, work: Path, base: Path) -> None:
             history.append(attempt)
             _save(path, jobs)
             env = {
+                "PC_PATH_DRIVER": driver,
                 "PC_PATH_CASE": case,
                 "PC_PATH_WORK": str(work),
                 "PC_PATH_PARENT": design["parent"],
@@ -144,6 +147,10 @@ def _submit(repo: Path, work: Path, base: Path) -> None:
             sys.stdout.write(f"{case} {job}\n")
             sys.stdout.flush()
         _save(path, jobs)
+
+
+def _submit(repo: Path, work: Path, base: Path) -> None:
+    _dispatch_cases(repo, work, _preflight(work, base), NEW_CASES, "path_scan_gadi")
     _show_report(work, base)
 
 

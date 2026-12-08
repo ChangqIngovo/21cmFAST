@@ -15,7 +15,6 @@ from research.pc_transfer_emulator.validated.run import write
 from .final_teacher_check import (
     EPOCHS,
     SEEDS,
-    SETTINGS,
     SLOPE_TOLERANCE_PP,
     SLOPES,
     _digest,
@@ -36,7 +35,9 @@ OBSERVABLES = (
 )
 
 
-def _record(key: tuple[int, float, str, int], folder: Path) -> dict:
+def _record(
+    key: tuple[int, float, str, int], folder: Path, *, directions: int = 96
+) -> dict:
     seed, z, slope, periods = key
     row = _read(folder / "result.json")
     who = row["identity"]
@@ -46,7 +47,7 @@ def _record(key: tuple[int, float, str, int], folder: Path) -> dict:
         slope,
         folder.name,
         folder.parent.name,
-    ) or who["settings"] != [periods, *SETTINGS["production"][1:]]:
+    ) or who["settings"] != [periods, directions, 32]:
         raise ValueError(f"Unexpected case identity or transport settings at {folder}")
     emitted, boundary, pending = [
         row[k] for k in ("emitted_per_H", "boundary_per_H", "pending_per_H")
@@ -108,6 +109,20 @@ def _slope_response(
         "volume_sign": _sign(volume),
         "mass_sign": _sign(mass),
     }
+
+
+def _field_change_5pct(
+    work: Path, base: dict, refined: dict, folders: tuple[Path, Path]
+) -> dict:
+    scores = _field_change(work, base, refined, folders=folders)
+    # The historical teacher report also records a stricter 1% diagnostic.
+    scores["field_pass"] = (
+        scores["core_pass"]
+        and scores["endpoint_pass"]
+        and scores["both_primary_power_pass_5pct"] is not False
+    )
+    union = scores["core_tp"] + scores["core_fn"] + scores["core_fp"]
+    return {"core_iou": scores["core_tp"] / union if union else None, **scores}
 
 
 def write_report(
@@ -202,16 +217,9 @@ def write_report(
                     raise ValueError(
                         f"Path lengths have different kernels within a revision or emission at {key_a}, {key_b}"
                     )
-                scores = _field_change(
-                    work, base, longer, folders=(folders[key_a], folders[key_b])
+                scores = _field_change_5pct(
+                    work, base, longer, (folders[key_a], folders[key_b])
                 )
-                # The original teacher report also supplies a stricter 1% diagnostic.
-                scores["field_pass"] = (
-                    scores["core_pass"]
-                    and scores["endpoint_pass"]
-                    and scores["both_primary_power_pass_5pct"] is not False
-                )
-                union = scores["core_tp"] + scores["core_fn"] + scores["core_fp"]
                 comparisons.append(
                     dict(
                         seed=seed,
@@ -227,7 +235,6 @@ def write_report(
                         * (longer["xHI_volume"] - base["xHI_volume"]),
                         xHI_mass_change_pp=100.0
                         * (longer["xHI_mass"] - base["xHI_mass"]),
-                        core_iou=scores["core_tp"] / union if union else None,
                         **scores,
                     )
                 )

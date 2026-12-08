@@ -25,5 +25,10 @@ export PYTHONPATH="$src:$(<"$parent/native_source_path.txt")"
 export OMP_NUM_THREADS="${PBS_NCPUS:?}" OMP_THREAD_LIMIT="$PBS_NCPUS" OMP_DYNAMIC=FALSE
 export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 export PYTHONUNBUFFERED=1
-exec "$runtime_python" -m research.pc_transfer_emulator.photon_accounting.path_scan_gadi worker \
+driver=${PC_PATH_DRIVER:-path_scan_gadi}
+case "$driver" in
+    path_scan_gadi|angular_gadi) ;;
+    *) echo "Unknown study driver: $driver" >&2; exit 2 ;;
+esac
+exec "$runtime_python" -m "research.pc_transfer_emulator.photon_accounting.$driver" worker \
     --work "$work" --case "${PC_PATH_CASE:?}" --threads "$PBS_NCPUS"
