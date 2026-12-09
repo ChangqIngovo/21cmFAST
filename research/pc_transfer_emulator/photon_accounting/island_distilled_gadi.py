@@ -17,6 +17,7 @@ from . import island_front_compare as paired
 from . import island_front_path_model as front
 from . import island_history_steps as history
 from . import island_path_forecast as legacy
+from . import island_pbs_recovery as recovery
 from . import island_sparse_gadi as archived
 from . import island_spatial_gadi as spatial
 from . import island_successor_gadi as campaign
@@ -796,7 +797,10 @@ def schedule_after_training(
         prepare = []
         if upstream or adopted is None or not spatial.ready(output, True):
             prepare.append(launch("adopt", upstream, metadata=True))
-        legacy = _live_legacy_scores(output, pending, field_jobs or {})
+        wave = recovery.CURRENT.get()
+        if wave and (prepare or any((field_jobs or {}).values())):
+            return recovery.PENDING
+        legacy = {} if wave else _live_legacy_scores(output, pending, field_jobs or {})
         scores = {}
         for case in pending:
             if task_id(case) in legacy:
@@ -806,6 +810,8 @@ def schedule_after_training(
                 scores[case] = launch(
                     case_id(case), list(dict.fromkeys([*prepare, *inputs]))
                 )
+        if wave:
+            return recovery.PENDING if scores else launch("report", [], metadata=True)
         return _report_dependencies(output, registered, scores, prepare, launch)
 
 

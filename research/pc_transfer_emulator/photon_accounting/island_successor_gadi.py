@@ -16,6 +16,7 @@ from statistics import median
 from research.pc_transfer_emulator.fesc_validation.submit import current_job
 from research.pc_transfer_emulator.gadi_campaign.submit import JOB_ID, _pbs, _save
 
+from . import island_pbs_recovery as recovery
 from . import island_successor_gadi_score as long
 from . import island_teacher_path_gadi as teachers
 from . import island_v3_gadi_data as data
@@ -256,6 +257,9 @@ def _launch(
     check_dependencies=False,
 ):
     """Reconnect to a previous allocation before creating a new attempt."""
+    wave = recovery.CURRENT.get()
+    if wave and not wave.permit(owner, name, deps, worker):
+        return recovery.PENDING
     (owner / "logs").mkdir(parents=True, exist_ok=True)
     with _lock(owner, lock_name or registry):
         file = owner / f"{registry}.json"
@@ -274,6 +278,8 @@ def _launch(
                     previous["verified_dependencies"] = dep
                 if previous != prior:
                     _save(file, jobs)
+                if wave:
+                    wave.record(owner, name, worker, live, previous["log"])
                 return live
         tag = hashlib.sha256(f"{owner}/{name}/{len(attempts)}".encode()).hexdigest()[
             :12
@@ -294,7 +300,7 @@ def _launch(
         )
         cmd = [
             "qsub",
-            *(["-f"] if name.startswith("report") or len(attempts) > 1 else []),
+            *(["-f"] if wave or name.startswith("report") or len(attempts) > 1 else []),
             *(["-l", resources] if resources else []),
             "-N",
             record["name"],
@@ -304,12 +310,16 @@ def _launch(
             "-v",
             ",".join(env),
         ]
+        if wave:
+            wave.reserve(owner, name, worker, file, record)
         proc = _pbs(cmd, env={**os.environ, **env}, cwd=repo, input=script)
         job = proc.stdout.strip()
         if proc.returncode or not JOB_ID.fullmatch(job):
             raise RuntimeError(f"qsub failed for {name}: {proc.stderr} {proc.stdout}")
         record["job_id"] = job
         _save(file, jobs)
+        if wave:
+            wave.record(owner, name, worker, job, record["log"])
         sys.stdout.write(f"{name} {job}\n")
         return job
 

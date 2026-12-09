@@ -1,10 +1,12 @@
 """Submit the native-emulator campaign and return its PBS dependency endpoint."""
 
 import argparse
+import fcntl
 import json
 import os
 import subprocess
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 
@@ -16,6 +18,7 @@ def read(path):
 PRIOR_SPATIAL = "a93304020c23d7d4e87f297abcde48cb4a3dfe2b"
 PRIOR_BASE = "531281dd2b043bef5914fde22978616e0194de69"
 PARALLEL_SPATIAL = "dae014b270d5527e964de09daf16bcfd4b864914"
+REPORT_REPAIR = "78fec2295ccd5421a54dfc7fdc74af906f63a250"
 
 
 def _has_spatial_campaign(root: Path, revision: str) -> bool:
@@ -31,25 +34,44 @@ def _has_spatial_campaign(root: Path, revision: str) -> bool:
 
 def campaign_revision(args):
     """Keep partial and active PBS campaigns at their original scientific output path."""
+    if owner := getattr(args, "recovery_owner", None):
+        return owner.parent.name
     if not args.action.startswith("spatial") and args.action != "train-spatial":
-        return args.revision
-    if _has_spatial_campaign(args.root, args.revision):
         return args.revision
     origins = [
         sha
-        for sha in (PARALLEL_SPATIAL, PRIOR_SPATIAL)
+        for sha in (REPORT_REPAIR, PARALLEL_SPATIAL, PRIOR_SPATIAL)
         if sha != args.revision and _has_spatial_campaign(args.root, sha)
     ]
-    if not origins:
+    if origins:
+        parent = subprocess.check_output(
+            ["git", "-C", args.repo, "show", "-s", "--format=%P", args.revision],
+            text=True,
+        ).strip()
+        if parent == PRIOR_SPATIAL:
+            origins = [sha for sha in origins if sha == PRIOR_SPATIAL]
+        elif parent == PARALLEL_SPATIAL:
+            origins = [sha for sha in origins if sha != REPORT_REPAIR]
+        elif parent != REPORT_REPAIR:
+            origins = []
+    options = [args.revision, *origins]
+    if args.action in ("spatial-reset", "spatial-recover") or (
+        args.action == "spatial-status" and getattr(args, "forecast", [])
+    ):
+        full = [
+            (args.root / sha / "spatial").resolve()
+            for sha in options
+            if (args.root / sha / "spatial" / "reference_plan.json").is_file()
+        ]
+        requested = getattr(args, "forecast", [])
+        if len(requested) == 1 and Path(requested[0]).resolve() in full:
+            return Path(requested[0]).resolve().parent.name
+        if len(full) == 1 and not requested:
+            return full[0].parent.name
+        raise ValueError(f"Specify one existing full spatial campaign from {full}")
+    if _has_spatial_campaign(args.root, args.revision):
         return args.revision
-    parent = subprocess.check_output(
-        ["git", "-C", args.repo, "show", "-s", "--format=%P", args.revision], text=True
-    ).strip()
-    if parent == PARALLEL_SPATIAL:
-        return origins[0]
-    if parent == PRIOR_SPATIAL and PRIOR_SPATIAL in origins:
-        return PRIOR_SPATIAL
-    return args.revision
+    return origins[0] if origins else args.revision
 
 
 def _resolve_runtime(args) -> Path:
@@ -117,6 +139,21 @@ def status(output, training):
                     f"Scored {present}/{result['expected']}. Report: {receipt}\n"
                 )
                 return
+    reset = output / "reset_status.json"
+    if not training and reset.exists():
+        controller = output / "recovery_state.json"
+        state = read(controller) if controller.is_file() else {}
+        phase = state.get("phase", read(reset)["phase"])
+        sys.stdout.write(
+            f"Recovery: {phase}. Recorded active workers: {len(state.get('active', {}))}.\n"
+        )
+        if state.get("error"):
+            sys.stdout.write(f"{state['error']}\n")
+        present_scores = sum(1 for _ in (output / "scores").glob("*.json"))
+        sys.stdout.write(
+            f"Saved field scores: {count if count is not None else present_scores}. Output: {output}\n"
+        )
+        return
     registry = output / "successor_jobs.json"
     jobs = read(registry) if registry.is_file() else {}
     terminal = "standalone_fit" if training else "report"
@@ -227,7 +264,14 @@ def submit(args):
     quick = args.action.startswith("spatial-quick")
     if quick:
         output = output / "late-only"
-    if (previous / "campaign.json").is_file():
+    if getattr(args, "recovery_owner", None):
+        bound = g.data.read_result(output / "reference_plan.json")
+        study, work, previous, fine, coarse = (
+            Path(bound[key]) for key in ("study", "work", "previous", "fine", "coarse")
+        )
+        if (study / "campaign.json").is_file():
+            angular = Path(read(study / "campaign.json")["angular"])
+    elif (previous / "campaign.json").is_file():
         up = read(previous / "campaign.json")
         fine, coarse = Path(up["fine"]), Path(up["coarse"])
     else:
@@ -277,6 +321,40 @@ def submit(args):
     return job, output / "summary.json"
 
 
+@contextmanager
+def _controller_lock(output):
+    """Give one submitter exclusive control of this full campaign's queue."""
+    output.mkdir(parents=True, exist_ok=True)
+    with (output / "controller.lock").open("a") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SystemExit(f"A controller is already active at {output}") from None
+        yield
+
+
+def _recover_campaign(args, output):
+    """Finish a single clean cancellation before restarting the surviving receipts."""
+    from research.pc_transfer_emulator.gadi_campaign.submit import _save
+
+    from .island_pbs_recovery import recover
+    from .island_pbs_reset import cancel_campaign
+
+    marker = output / "reset_status.json"
+    record = read(marker) if marker.is_file() else {}
+    if record.get("phase") != "cancelled":
+        if args.action != "spatial-reset":
+            raise SystemExit("Run spatial-reset to reconcile the old PBS queue first.")
+        _save(marker, {"phase": "cancelling"})
+        evidence = cancel_campaign(output)
+        _save(marker, {"phase": "cancelled", "evidence": str(evidence)})
+    args.recovery_owner = output
+    args.forecast = []
+    args.action = "spatial-submit"
+    recover(args, output)
+    sys.stdout.write(f"Recovery complete. Report: {output / 'summary.json'}\n")
+
+
 def main():
     """Submit the requested PBS graph or print a progress snapshot."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -294,6 +372,8 @@ def main():
             "spatial-submit",
             "spatial-quick",
             "spatial-quick-submit",
+            "spatial-reset",
+            "spatial-recover",
             "train",
             "spatial-train",
             "train-spatial",
@@ -320,7 +400,25 @@ def main():
             out /= "train"
         status(out, "train" in args.action)
         return
-    job, result = submit(args)
+    if args.action in (
+        "spatial-reset",
+        "spatial-recover",
+        "spatial",
+        "spatial-run",
+        "spatial-submit",
+    ):
+        output = (args.root / campaign_revision(args) / "spatial").resolve()
+        with _controller_lock(output):
+            if args.action in ("spatial-reset", "spatial-recover"):
+                _recover_campaign(args, output)
+                return
+            if (output / "reset_status.json").exists():
+                raise SystemExit(
+                    f"Recovery is registered at {output}. Use spatial-recover or spatial-status."
+                )
+            job, result = submit(args)
+    else:
+        job, result = submit(args)
     sys.stdout.write(
         (f"Final PBS job: {job}" if job else "Output already available.") + "\n"
     )

@@ -95,3 +95,68 @@ def test_unrelated_commit_does_not_claim_running_jobs(tmp_path, monkeypatch, par
     _write(args.root / submit.PARALLEL_SPATIAL / "spatial" / "successor_jobs.json", {})
     monkeypatch.setattr(submit.subprocess, "check_output", lambda *a, **k: parent)
     assert submit.campaign_revision(args) == args.revision
+
+
+def test_reset_owner_must_have_a_full_reference_plan(tmp_path, monkeypatch):
+    """Require the full campaign directory when compatible runs have shared the branch."""
+    args = _args(tmp_path, "spatial-reset")
+    monkeypatch.setattr(
+        submit.subprocess, "check_output", lambda *a, **k: submit.REPORT_REPAIR
+    )
+    first = args.root / submit.PRIOR_SPATIAL / "spatial"
+    other = args.root / submit.REPORT_REPAIR / "spatial"
+    _write(first / "reference_plan.json", {})
+    _write(other / "train" / "campaign.json", {})
+    assert submit.campaign_revision(args) == first.parent.name
+    _write(other / "reference_plan.json", {})
+    with pytest.raises(ValueError, match="Specify one existing"):
+        submit.campaign_revision(args)
+    args.forecast = [str(first)]
+    assert submit.campaign_revision(args) == first.parent.name
+    args.forecast = [str(first / "train")]
+    with pytest.raises(ValueError, match="Specify one existing"):
+        submit.campaign_revision(args)
+
+
+def test_reset_verified_before_recovery_and_idempotent(tmp_path, monkeypatch):
+    """A repeated command after a disconnect must not cancel the new workers."""
+    from . import island_pbs_recovery as staged
+    from . import island_pbs_reset as cancel
+
+    output = tmp_path / "run" / "spatial"
+    output.mkdir(parents=True)
+    calls = []
+
+    def cancel_jobs(out):
+        assert out == output
+        calls.append("cancel")
+        if calls.count("cancel") == 1:
+            raise RuntimeError("PBS unavailable")
+        return output / "evidence.json"
+
+    def recover(args, out):
+        assert args.recovery_owner == out
+        assert args.action == "spatial-submit"
+        assert not args.forecast
+        calls.append("recover")
+
+    monkeypatch.setattr(cancel, "cancel_campaign", cancel_jobs)
+    monkeypatch.setattr(staged, "recover", recover)
+    args = _args(tmp_path, "spatial-reset")
+    with pytest.raises(RuntimeError, match="unavailable"):
+        submit._recover_campaign(args, output)
+    assert submit.read(output / "reset_status.json")["phase"] == "cancelling"
+    for action in ("spatial-reset", "spatial-recover", "spatial-reset"):
+        args.action = action
+        submit._recover_campaign(args, output)
+    assert calls == ["cancel", "cancel", "recover", "recover", "recover"]
+
+
+def test_two_live_controllers_exclude_each_other(tmp_path):
+    """Lock before performing any destructive or submitting operation."""
+    with (
+        submit._controller_lock(tmp_path),
+        pytest.raises(SystemExit, match="already active"),
+        submit._controller_lock(tmp_path),
+    ):
+        pytest.fail("another controller acquired the lock")

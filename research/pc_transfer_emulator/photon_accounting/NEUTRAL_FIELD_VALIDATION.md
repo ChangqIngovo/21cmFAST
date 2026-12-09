@@ -148,6 +148,16 @@ The submission command returns the final PBS report job ID and output path once 
 
 If the client loses the final `qsub` reply, rerun `spatial-submit` from the same checkout and output root. The launcher looks up the previous report by its PBS name, reconnects to active scoring jobs and skips fields with saved scores. A new full report uses dependency groups of at most 24 jobs. The returned `Result` path points to the campaign's original output directory.
 
+If a failed prerequisite triggers a series of PBS dependency deletions, use the full spatial campaign directory printed by the launcher:
+
+```bash
+bash research/pc_transfer_emulator/photon_accounting/run_distilled_gadi.sh spatial-reset /path/to/existing/spatial
+```
+
+This records prior failures in `pbs_reset_*.json`, cancels both current and superseded allocations identified by the campaign, and waits for consumers to leave the queue before cancelling producers. Producers serving jobs outside the campaign are retained. The controller then uses the registered inputs and completed checkpoints. It submits one pilot per job family and releases further workers in parallel after their inputs exist. A worker failure with a missing output stops submission and records the job ID and log in `recovery_state.json`.
+
+The command stays in the foreground until the report completes. For a detachable controller, run it in a Gadi persistent session. Repeating the command after a disconnect reconnects to staged jobs. In a second terminal, `spatial-status` prints the recorded state and score count.
+
 ```bash
 qstat -u "$USER"
 bash research/pc_transfer_emulator/photon_accounting/run_distilled_gadi.sh spatial-status

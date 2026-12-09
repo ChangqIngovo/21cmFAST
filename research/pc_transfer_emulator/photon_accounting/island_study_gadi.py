@@ -13,6 +13,7 @@ from pathlib import Path
 from research.pc_transfer_emulator.fesc_validation.submit import current_job
 from research.pc_transfer_emulator.gadi_campaign.submit import JOB_ID, _pbs, _save
 
+from . import island_pbs_recovery as recovery
 from .angular_check import SCAN_COMMIT
 from .angular_gadi import COMPLETED_ANGULAR_COMMIT
 from .final_teacher_check import _read
@@ -116,8 +117,10 @@ def _dispatch(
             task for task in [*design["cases"], "report"] if not _complete(work, task)
         ]
         live = {}
+        wave = recovery.CURRENT.get()
+        deferred = {}
         # Check every failed task before permitting any automatic resubmission.
-        for task in tasks:
+        for task in () if wave else tasks:
             history = jobs.get(task, [])
             live[task] = current_job(history[-1]) if history else None
             if watching and history and not live[task] and not _complete(work, task):
@@ -128,10 +131,17 @@ def _dispatch(
                 continue
             history = jobs.setdefault(task, [])
             latest = history[-1] if history else {}
-            job = live[task]
             dependencies = list(pending) if task == "report" else []
+            if wave and not wave.permit(work, task, dependencies, PBS_SCRIPT):
+                deferred[task] = recovery.PENDING
+                if task != "report":
+                    pending.append(recovery.PENDING)
+                continue
+            job = current_job(latest) if wave else live[task]
             # A previously queued report may still depend on a failed, replaced transport.
             if job and set(dependencies).issubset(latest.get("dependencies", [])):
+                if wave:
+                    wave.record(work, task, PBS_SCRIPT, job, latest["log"])
                 if task != "report":
                     pending.append(job)
                 continue
@@ -154,6 +164,7 @@ def _dispatch(
             }
             command = [
                 "qsub",
+                *(["-f"] if wave else []),
                 "-N",
                 attempt["name"],
                 "-o",
@@ -163,19 +174,23 @@ def _dispatch(
             ]
             if dependencies:
                 command.extend(["-W", "depend=afterany:" + ":".join(dependencies)])
+            if wave:
+                wave.reserve(work, task, PBS_SCRIPT, path, attempt)
             run = _pbs(command, cwd=repo, env={**os.environ, **env}, input=script)
             job = run.stdout.strip()
             if run.returncode or not JOB_ID.fullmatch(job):
                 raise RuntimeError(f"qsub failed for {task}: {run.stdout} {run.stderr}")
             attempt["job_id"] = job
             _save(path, jobs)
+            if wave:
+                wave.record(work, task, PBS_SCRIPT, job, attempt["log"])
             if task != "report":
                 pending.append(job)
             sys.stdout.write(f"{task} {job}\n")
             sys.stdout.flush()
         _save(path, jobs)
         return {
-            task: jobs[task][-1]["job_id"]
+            task: deferred[task] if task in deferred else jobs[task][-1]["job_id"]
             for task in tasks
             if not _complete(work, task)
         }
