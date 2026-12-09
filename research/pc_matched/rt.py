@@ -25,7 +25,7 @@ import numpy as np
 LIGHT_SPEED_CM_S = 2.99792458e10
 MPC_CM = 3.0856775814913673e24
 DEFAULT_CROSS_SECTION_CM2 = 6.3e-18 * (13.6 / 18.0) ** 3
-SUPPORTED_DIRECTION_COUNTS = (6, 24, 26, 96, 384)
+SUPPORTED_DIRECTION_COUNTS = (6, 24, 26, 96, 384, 1536)
 _LOCK = RLock()
 
 
@@ -59,10 +59,10 @@ def directions(count: int) -> tuple[np.ndarray, np.ndarray]:
 
     Parameters
     ----------
-    count : {6, 24, 26, 96, 384}
+    count : {6, 24, 26, 96, 384, 1536}
         Six Cartesian directions, or all normalized nonzero vectors in
         ``{-1, 0, 1}**3`` for 26. Both retain their equal weights. The refinable
-        24/96/384 sequence uses 2/4/8 cells per side of each cube face, unit
+        24/96/384/1536 sequence uses 2/4/8/16 cells per side of each cube face, unit
         directions through face-cell centres, and exact rectangular solid-angle
         weights. Face rectangles cover the sphere without gaps or overlaps.
 
@@ -146,7 +146,7 @@ def evolve_interval(
         ``[N,N,N]`` arrays. Capacity is held fixed during the calculation.
     photons : numpy.ndarray
         Carried directional photon counts ``[D,N,N,N]`` in the same units,
-        with ``D`` in ``{6,24,26,96,384}`` (see :func:`directions`).
+        with ``D`` in ``{6,24,26,96,384,1536}`` (see :func:`directions`).
     rate_start, rate_end : numpy.ndarray
         Nonnegative photon emissivities per cell per second at interval ends.
         Their linear time interpolation is integrated exactly in each substep.

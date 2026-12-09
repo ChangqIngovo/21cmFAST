@@ -32,7 +32,7 @@ def test_angular_bank_is_positive_and_isotropic(count: int) -> None:
     assert weights.sum() == pytest.approx(1.0)
 
 
-@pytest.mark.parametrize("count", [24, 96, 384])
+@pytest.mark.parametrize("count", [24, 96, 384, 1536])
 def test_cubed_sphere_has_full_cubic_symmetry(count: int) -> None:
     """Every signed coordinate permutation preserves directions and weights."""
     vectors, weights = directions(count)
@@ -48,7 +48,7 @@ def test_cubed_sphere_continuum_angular_integrals_converge() -> None:
     """Refinement recovers independently known smooth sphere integrals."""
     axis = np.array([1.0, 2.0, 3.0]) / np.sqrt(14)
     errors = []
-    for count in (24, 96, 384):
+    for count in (24, 96, 384, 1536):
         vectors, weights = directions(count)
         actual = np.array([weights @ vectors[:, 0] ** 4,
                            weights @ (vectors[:, 0] ** 2 * vectors[:, 1] ** 2),
@@ -60,7 +60,7 @@ def test_cubed_sphere_continuum_angular_integrals_converge() -> None:
     assert np.max(errors[-1]) < 6e-4
 
 
-@pytest.mark.parametrize("count", [24, 96, 384])
+@pytest.mark.parametrize("count", [24, 96, 384, 1536])
 def test_cubed_sphere_isotropic_source_uses_solid_angle_weights(count: int) -> None:
     """The finite-volume kernel injects angular photon counts with their weights."""
     capacity = np.ones((2, 2, 2))

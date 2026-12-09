@@ -609,3 +609,66 @@ floating-point inequality; the histogram separates nonzero changes of at most
 1e-6 from larger changes. A distant island has every cell more than one grid
 spacing from the other mask. Island membership and shell neighbours use the
 same periodic face connectivity as the morphology report.
+
+### Independent neutral-island test at z = 6.5
+
+The 256 cMpc study holds the 128³ grid, eight box lengths and 32 emission doses
+fixed. The first calculation revisits the 48-cell 96-direction island in
+seed 107097, rising. Its mean neutral fraction fell from 0.957 to 0.209 at
+384 directions. All 48 cells became less neutral and 40 fell below xHI = 0.5.
+The 1536-direction calculation measures the same 48 cells
+and their original 110-cell shell, retaining the coordinates in the output.
+
+| Sample | Independent seeds | Angles per source field | Use |
+| --- | ---: | --- | --- |
+| Historical focus | 1 | archived 96, 384 and new 1536 | Track the original island |
+| Training | 4 | 96, 384 | Fit continuous neutral fractions for both escape-fraction slopes |
+| Validation | 2 | 96, 384 | Select the frozen model or one of three corrections |
+| Blind | 2 | 384, 1536 | Score the frozen and selected models for both slopes |
+
+Every forecast uses only the native source and hydrogen-capacity grids.
+The baseline uses the released angular dose network in `dose_network/l64_model.json`.
+The three corrections predict a continuous residual with uniform weights,
+upweighted strong-neutral cells, or additional weight on small stable islands.
+The blind reference is the 1536-direction field. An island is a periodic,
+face-connected component of cells with xHI > 0.9. A stable island overlaps its
+coarser counterpart with IoU > 0.5. The report counts recovered stable islands,
+predicted islands with zero reference overlap, and all predictions without an
+IoU > 0.5 match. It records precision, recall and raw and normalized power
+against the finer teacher. The nominal power tolerance is 5%. The paired
+rising-minus-falling volume response uses a one-percentage-point tolerance.
+
+From the Gadi checkout, start the campaign and monitor it in a persistent terminal:
+
+```bash
+bash research/pc_transfer_emulator/photon_accounting/run_island_study_gadi.sh watch
+```
+
+This submits 33 transport jobs (five at 1536 directions) and one dependent
+report job. Each allocation requests 32 CPUs, 128 GB and 24 hours. The monitor
+reattaches to submitted jobs and resumes a walltime-limited transport after a
+verified dose advance. Use `submit` to queue without a monitor or `status` to
+inspect progress. A stopped monitor can be restarted with `watch`.
+
+Outputs are under `/g/data/qp00/$USER/21cmfast_runs/pc_island_study_L256_v1/<commit>/`.
+`convergence.json` appears when the historical focus finishes. The final
+`study_results.md` summarizes the blind results. `study_model.json` contains
+the validation-selected model, `blind.json` the field and island metrics, and
+`blind_fields/` the per-grid forecasts. `summary.json` records completion
+and the scientific pass criteria separately.
+
+To reproduce the auxiliary 32 cMpc experiment on four synthetic 16³ native
+fields using the compiled solver, run the following from the repository root:
+
+```bash
+python -m research.pc_transfer_emulator.photon_accounting.island_pilot --work /path/to/pilot --threads 2
+```
+
+The pilot fits two fields, selects among three models on a third and scores a
+fourth against 1536 directions. Results are written to `pilot_summary.json`.
+On its held-out realization, the selected island-weighted correction reduced
+the full-field MAE from 0.07750 to 0.02736 and the number of zero-overlap
+predictions from five to zero. It recovered two of four stable islands;
+the frozen baseline recovered three. The correction's maximum raw and
+normalized power errors were 10.52% and 14.08% across three primary shells.
+The full output is available in [the pilot results](verification/island_pilot_N16.json).

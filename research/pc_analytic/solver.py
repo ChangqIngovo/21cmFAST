@@ -276,7 +276,7 @@ def solve(
     sigma_cm2 : float
         Monochromatic photoionization cross section, in cm^2.
     directions : int, optional
-        Positive cubically symmetric quadrature size: 6, 24, 26, 96 or 384.
+        Positive cubically symmetric quadrature size: 6, 24, 26, 96, 384 or 1536.
     exposure_steps : int, optional
         Number of simultaneous source-dose batches.
     threads : int, optional
