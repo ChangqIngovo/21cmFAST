@@ -62,7 +62,9 @@ def _submit(repo: Path, work: Path, scan: Path) -> None:
 def main() -> None:
     """Launch, resume, or report the angular validation in the archived Python runtime."""
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", choices=("submit", "status", "worker", "morphology"))
+    cli.add_argument(
+        "action", choices=("submit", "status", "worker", "morphology", "xhi")
+    )
     cli.add_argument("--work", type=Path)
     cli.add_argument("--case", choices=CASES)
     cli.add_argument("--threads", type=int)
@@ -81,11 +83,16 @@ def main() -> None:
     repo = Path(__file__).resolve().parents[3]
     runs = Path("/g/data/qp00") / os.environ["USER"] / "21cmfast_runs"
     root = Path(os.getenv("PC_ANGULAR_ROOT", runs / "pc_angular_checks_L256_v1"))
-    if args.action == "morphology":
-        from .angular_morphology import report_morphology
-
+    if args.action in ("morphology", "xhi"):
         work = (args.work or root / COMPLETED_ANGULAR_COMMIT).resolve()
-        report_morphology(work)
+        if args.action == "xhi":
+            from .angular_xhi_report import report_xhi
+
+            report_xhi(work)
+        else:
+            from .angular_morphology import report_morphology
+
+            report_morphology(work)
         return
     commit = subprocess.check_output(
         ["git", "-C", repo, "rev-parse", "HEAD"], text=True

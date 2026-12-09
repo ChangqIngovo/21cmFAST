@@ -582,3 +582,30 @@ Islands are face-connected components of the full mask, joined across periodic
 faces. A `no_overlap` island shares zero cells with the other mask. A
 `distant` island also has every cell more than one grid spacing from the
 other mask. The report gives both island counts and sizes in grid cells.
+
+### Continuous neutral fractions from the final checkpoints
+
+From the Gadi checkout, read all twelve 32-dose checkpoints and their matched
+native hydrogen capacities:
+
+```bash
+bash research/pc_transfer_emulator/photon_accounting/run_angular_gadi.sh xhi
+```
+
+The command selects the completed `c11b5bf` angular run by default and also
+accepts an explicit angular run directory. It reconstructs each field in
+double precision as `1 - ions/c`, verifies the input fingerprints, final dose,
+photon inventory, stored means and masks, then compares all six pairs at
+z = 6.5 and 8L. The files appear in `angular_xhi/` under that run directory.
+
+| Output | Contents |
+| --- | --- |
+| `summary.json` | Full-field signed bias, MAE, RMS, absolute-difference histogram and quantiles. The same statistics are given for cells above 0.9 in both masks, only at 96, only at 384, or in neither. Also includes overlap at thresholds 0.85, 0.90 and 0.95. |
+| `seed<seed>_<slope>.npz` | Three aligned 128³ float64 arrays per pair: `xHI_96`, `xHI_384`, and `delta_xHI = xHI_384 - xHI_96`. All cells are included, even those with identical values. |
+| `island_107097_rising.json` | Both xHI values and their signed difference at each cell of the largest distant 96-only island and its external one-grid shell. Includes zero-based grid indices and separate island and shell summaries. |
+
+Differences are in units of neutral fraction. The `unequal_cells` count uses exact
+floating-point inequality; the histogram separates nonzero changes of at most
+1e-6 from larger changes. A distant island has every cell more than one grid
+spacing from the other mask. Island membership and shell neighbours use the
+same periodic face connectivity as the morphology report.
