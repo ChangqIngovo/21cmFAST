@@ -31,5 +31,6 @@ if [[ ${PC_PATH_ACTION:-run} == report ]]; then
     exec "$(<"$runtime/python_path.txt")" -m research.pc_transfer_emulator.photon_accounting.island_teacher_path_gadi finish --study "$study" --output "$output"
 fi
 "$(<"$runtime/python_path.txt")" -m research.pc_transfer_emulator.photon_accounting.island_teacher_path_audit run "${args[@]}" \
-    --arm "${PC_PATH_ARM:?Set to rising or falling}" --periods "${PC_PATH_PERIODS:?Set to 8, 12 or 16}" --threads "$PBS_NCPUS"
+    --arm "${PC_PATH_ARM:?Set to rising or falling}" --periods "${PC_PATH_PERIODS:?Set to 8, 12 or 16}" --threads "$PBS_NCPUS" --directions "${PC_PATH_DIRECTIONS:-1536}"
+if [[ ${PC_PATH_ACTION:-run} == single ]]; then exit 0; fi
 exec "$(<"$runtime/python_path.txt")" -m research.pc_transfer_emulator.photon_accounting.island_teacher_path_gadi finish --study "$study" --output "$output"

@@ -50,10 +50,12 @@ def _library():
 
 
 class _Geometry:
-    def __init__(self, n, q):
+    def __init__(self, n, q, periods):
         self.library = _library()
         v, w = directions(q)
-        self.handle = self.library.pc_event_paths(n, 8, q, v.ctypes.data, w.ctypes.data)
+        self.handle = self.library.pc_event_paths(
+            n, periods, q, v.ctypes.data, w.ctypes.data
+        )
         if not self.handle:
             raise MemoryError("Cannot allocate angular event geometry")
 
@@ -63,8 +65,19 @@ class _Geometry:
 
 
 @lru_cache(maxsize=6)
-def _geometry(n, q):
-    return _Geometry(n, q)
+def _geometry(n, q, periods=8):
+    return _Geometry(n, q, periods)
+
+
+def checked_periods(periods):
+    """Validate a finite source-centred domain in units of the native box length."""
+    if (
+        isinstance(periods, (bool, np.bool_))
+        or not isinstance(periods, (int, np.integer))
+        or not 1 <= periods <= 24
+    ):
+        raise ValueError("Expected a whole number of periodic box lengths from 1 to 24")
+    return int(periods)
 
 
 def _inputs(source, capacity, redshift, box_len):
@@ -97,8 +110,9 @@ def transport_features(
     times=(),
     escape_only=False,
     escape_times=(),
+    periods=8,
 ):
-    """Compute normalized exposure, opening times and boundary flux on the periodic 8L grid.
+    """Compute normalized exposure, opening times and boundary flux on the finite, source-centred periodic domain.
 
     Native rates are constant over one unit of time. When a cell absorbs its
     capacity, all ray groups waiting there advance to the next closed cell. An
@@ -110,8 +124,9 @@ def transport_features(
     if not np.isfinite(diffuse_fraction) or diffuse_fraction < 0:
         raise ValueError("Invalid angular source partition")
     n = len(c)
-    hi = _geometry(n, directions)
-    lo = _geometry(n, diffuse_directions)
+    periods = checked_periods(periods)
+    hi = _geometry(n, directions, periods)
+    lo = _geometry(n, diffuse_directions, periods)
     x, t, r = (np.empty_like(c, order="C") for _ in range(3))
     times, extra = (
         np.ascontiguousarray(v, dtype=np.float64) for v in (times, escape_times)

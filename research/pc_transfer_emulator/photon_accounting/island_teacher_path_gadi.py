@@ -23,26 +23,26 @@ WORKER = "research/pc_transfer_emulator/photon_accounting/island_teacher_path_au
 CASES = tuple(product(path.teacher.SLOPES, path.PERIODS))
 
 
-def _focal_identity(ident, arm, period):
+def _focal_identity(ident, arm, period, directions=path.ORDER):
     required = {
         "cohort": "historical",
         "seed": 107097,
         "arm": arm,
         "z": path.Z,
         "periods": period,
-        "directions": path.ORDER,
+        "directions": directions,
         "doses": path.DOSES,
     }
     return all(ident.get(k) == v for k, v in required.items())
 
 
-def _ready(study, output, arm, period):
-    case = output / "historical" / arm / f"path{period}"
+def _ready(study, output, arm, period, directions=path.ORDER):
+    case = path.case_dir(output, "historical", arm, period, directions)
     checkpoint = case / "checkpoint.npz"
     if (case / "result.json").is_file():
         record = path.receipt.read_result(case / "result.json")
         if (
-            not _focal_identity(record["identity"], arm, period)
+            not _focal_identity(record["identity"], arm, period, directions)
             or not checkpoint.is_file()
         ):
             raise ValueError(f"Invalid completed focal field at {case}")
@@ -61,7 +61,7 @@ def _ready(study, output, arm, period):
         seal = state.pop("checksum")
         if (
             seal != path.teacher._checksum(state)
-            or not _focal_identity(state["identity"], arm, period)
+            or not _focal_identity(state["identity"], arm, period, directions)
             or not 0 <= state["completed"] <= path.DOSES
         ):
             raise ValueError(f"Invalid focal dose checkpoint at {checkpoint}")

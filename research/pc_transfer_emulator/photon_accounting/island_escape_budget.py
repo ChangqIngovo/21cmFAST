@@ -119,7 +119,7 @@ def terminal_escape(s, c, onset, *, directions=1536):
     return float(photons[-1])
 
 
-def _native_history(s, c, anchor, *, spacing=None):
+def _native_history(s, c, anchor, *, spacing=None, periods=8):
     from .island_transport_surrogate import transport_features
 
     if s.max() == 0:
@@ -136,7 +136,13 @@ def _native_history(s, c, anchor, *, spacing=None):
     pivot = np.ascontiguousarray(s * (anchor * c.mean() / s.mean()))
     times = np.arange(count + 1, dtype=float) / count
     info = transport_features(
-        pivot, c, times=times, directions=1536, diffuse_fraction=0.02, escape_only=True
+        pivot,
+        c,
+        times=times,
+        directions=1536,
+        diffuse_fraction=0.02,
+        escape_only=True,
+        periods=periods,
     )
     return {
         "times": times,
@@ -178,7 +184,7 @@ def _curve_arrays(times, history, horizon, rate):
     )
 
 
-def _phase_value(x, h, r, energy, beta, packet):
+def _phase_value(x, h, r, energy, beta, packet, periods=8):
     amount = np.asarray(energy, dtype=float)
 
     # Very few rays may have emerged in the first resolved escape interval.
@@ -204,8 +210,25 @@ def _phase_value(x, h, r, energy, beta, packet):
         out=np.where(amount_seen > 0, np.inf, 0.0),
         where=active > 0,
     )
-    shifted = amount + np.clip(np.sqrt(np.maximum(0, age)), beta / 3.0, beta) * packet
-    val = np.interp(shifted, x, h) + r * np.maximum(shifted - x[-1], 0.0)
+    phase = np.clip(np.sqrt(np.maximum(0, age)), beta / 3.0, beta)
+    shifted = amount + phase * packet
+    val = lookup(shifted)
+    if periods > 8:
+        # Long paths admit a more restricted set of pulse arrival times.
+        # Integrate the native instantaneous flux over centred subintervals
+        # of each packet. Window narrowing is an empirical transfer model.
+        # Subtract the full window so 8L recovers the parent phase exactly.
+        halfwidth = 0.5 * np.sqrt(8.0 / periods)
+        correction = np.zeros_like(amount)
+        for index in range(32):
+            centre = amount + (index - 31.5 + phase) * packet
+            narrow = (
+                lookup(centre + halfwidth * packet)
+                - lookup(centre - halfwidth * packet)
+            ) / (2.0 * halfwidth)
+            full = lookup(centre + 0.5 * packet) - lookup(centre - 0.5 * packet)
+            correction += narrow - full
+        val = np.maximum(0.0, val + correction)
     return val * np.divide(
         amount, shifted, out=np.zeros_like(amount), where=shifted > 0.0
     )
@@ -365,12 +388,16 @@ def response_from_history(
     anchor_emitted_per_H,
     escape_rate_per_H=None,
     packet_emitted_per_H=None,
+    periods=8,
     redshift=6.5,
     box_len=256.0,
 ):
     """Calibrate one fixed-pattern angular curve, limiting d(unused)/d(surplus) to [0,1]."""
     s, c = _fields(source, capacity, redshift, box_len)
     _configuration(model, c, box_len)
+    from .island_transport_surrogate import checked_periods
+
+    periods = checked_periods(periods)
     x, h, r = _curve_arrays(
         times, escape_history_per_H, anchor_emitted_per_H, escape_rate_per_H
     )
@@ -386,7 +413,7 @@ def response_from_history(
     # Independent endpoint forecasts always emit 32 packets. An explicit
     # packet reproduces a truncated cumulative 32-dose training trajectory.
     packet = q / 32.0 if packet_emitted_per_H is None else packet_emitted_per_H
-    raw = _phase_value(x, h, r, q, model["phase_doses"], packet)
+    raw = _phase_value(x, h, r, q, model["phase_doses"], packet, periods)
     saturated = (x >= 1) & (1.0 - x + h <= 1.0e-12)
     if np.any(saturated):
         # The total reserve must reach E-H at complete ionization. Bounding the
@@ -420,15 +447,17 @@ def response_from_history(
     return {"surplus": d.tolist(), "unused": unused, "slope": slope}
 
 
-def prepare_response(model, source, capacity, *, redshift=6.5, box_len=256.0):
+def prepare_response(
+    model, source, capacity, *, redshift=6.5, box_len=256.0, periods=8
+):
     """Prepare a reusable response on a shape-normalized high-angle field."""
     s, c = _fields(source, capacity, redshift, box_len)
     anchor = model["anchor_emitted_per_H"]
     energy = float(s.mean() / c.mean())
     extent = max(1.0625 * anchor, 1.04 * energy + anchor / 1024)
-    history = _native_history(s, c, extent, spacing=anchor / 1024)
+    history = _native_history(s, c, extent, spacing=anchor / 1024, periods=periods)
     return response_from_history(
-        model, s, c, **history, redshift=redshift, box_len=box_len
+        model, s, c, **history, redshift=redshift, box_len=box_len, periods=periods
     )
 
 

@@ -87,7 +87,7 @@ def _inputs(source, parent, arm, *, need_baseline=True):
     return src, cap, old
 
 
-def _identity(source, arm, s, c, p):
+def _identity(source, arm, s, c, p, directions=ORDER):
     seed, box = _case(source, arm)
     return {
         "experiment": "domain_length",
@@ -97,7 +97,7 @@ def _identity(source, arm, s, c, p):
         "z": Z,
         "box": box,
         "periods": p,
-        "directions": ORDER,
+        "directions": directions,
         "doses": DOSES,
         "s": teacher._digest(s),
         "c": teacher._digest(c),
@@ -133,14 +133,23 @@ def _state(path, s, c, identity):
     return 1.0 - ions / c, {"escaped": escaped, "pending": pending}
 
 
-def run(source, parent, out, arm, p, threads):
+def case_dir(out, source, arm, period, directions):
+    """Return the registered location of a fine reference or its matched coarse control."""
+    if directions == 384 and source == "historical" and period in (12, 16):
+        return out / source / arm / f"path{period}_d384"
+    if directions == ORDER:
+        return out / source / arm / f"path{period}"
+    raise ValueError("Unregistered matched path or angular order")
+
+
+def run(source, parent, out, arm, p, threads, *, directions=ORDER):
     """Resume one matched folded transport, or reuse the verified archived 8L field."""
     periods = DEVELOPMENT_PERIODS if source == "controlled" else PERIODS
     if p not in periods or not 1 <= threads <= 32:
         raise ValueError("Invalid path length or thread count")
     s, c, old = _inputs(source, parent, arm, need_baseline=p == 8)
-    ident = _identity(source, arm, s, c, p)
-    folder = out / source / arm / f"path{p}"
+    ident = _identity(source, arm, s, c, p, directions)
+    folder = case_dir(out, source, arm, p, directions)
     folder.mkdir(parents=True, exist_ok=True)
     with (folder / "solve.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -151,7 +160,7 @@ def run(source, parent, out, arm, p, threads):
             c,
             Z,
             ident["box"],
-            (p, ORDER, DOSES),
+            (p, directions, DOSES),
             threads,
             folder,
             ident,
@@ -415,9 +424,18 @@ if __name__ == "__main__":
     cli.add_argument("--arm", choices=(*epochs.ARMS, *teacher.SLOPES))
     cli.add_argument("--periods", choices=DEVELOPMENT_PERIODS, type=int)
     cli.add_argument("--threads", type=int, default=1)
+    cli.add_argument("--directions", choices=(384, ORDER), type=int, default=ORDER)
     opts = cli.parse_args()
     if opts.action == "run" and opts.arm and opts.periods:
-        run(opts.cohort, opts.parent, opts.output, opts.arm, opts.periods, opts.threads)
+        run(
+            opts.cohort,
+            opts.parent,
+            opts.output,
+            opts.arm,
+            opts.periods,
+            opts.threads,
+            directions=opts.directions,
+        )
     elif opts.action == "report":
         report(opts.cohort, opts.parent, opts.output)
     else:

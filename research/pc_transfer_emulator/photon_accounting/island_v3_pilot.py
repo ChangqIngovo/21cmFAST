@@ -445,8 +445,13 @@ def serve(bundle, native, output, *, redshift, box_len, threads):
         name = b["selected"]
     else:
         raise ValueError("Unknown native forecast schema")
-    if _checksum(b) != seal or b["source_sha256"] != _sources():
+    if _checksum(b) != seal:
         raise ValueError("Incompatible inference bundle")
+    if b["source_sha256"] != _sources():
+        # An 8L bundle from the parent release remains usable in this extension.
+        from .island_path_forecast import compatible_parent_sources
+
+        compatible_parent_sources(b["source_sha256"])
     with np.load(native, allow_pickle=False) as f:
         if "s" in f and "c" in f:
             s, c = f["s"], f["c"]

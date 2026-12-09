@@ -189,3 +189,24 @@ def test_independent_native_fluence_matches_open_grid_path_integrals():
     )
     assert photons[-1] > 1.0e-6
     assert rate[-1] == pytest.approx(native["escape_rate_per_H"], rel=2.0e-11)
+
+
+def test_long_path_subdose_flux_and_parent_limit():
+    """Long paths integrate finite packet flux; 8L retains its original phase."""
+    x = np.arange(1_025) / 1_024
+    h = np.maximum(0.0, x - 0.68) ** 2 / 15.0
+    energy, phase = 0.86, 0.33
+    packet = energy / 32
+    raw = budget._phase_value(x, h, 0.0, energy, phase, packet)
+    assert budget._phase_value(x, h, 0.0, energy, phase, packet, 8) == raw
+    corrected = budget._phase_value(x, h, 0.0, energy, phase, packet, 16)
+
+    def integral(half):
+        centre = (np.arange(32) + 0.5 + phase) * packet
+        return np.sum(
+            np.interp(centre + half * packet, x, h)
+            - np.interp(centre - half * packet, x, h)
+        ) / (2 * half)
+
+    expected = raw + (integral(0.5 * np.sqrt(0.5)) - integral(0.5)) / (1 + phase / 32)
+    assert corrected == pytest.approx(expected, abs=1e-14)

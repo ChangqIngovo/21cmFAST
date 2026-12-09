@@ -268,6 +268,11 @@ def response_check(name, model, s, c, *, redshift, box_len, threads=1):
         predict_native(name, model, s * factor, c, **geo)[0]
         for factor in (0.999, 0.99999, 1.0, 1.00001, 1.001)
     ]
+    return response_metrics(fields)
+
+
+def response_metrics(fields):
+    """Score the five ordered source-fluence perturbations on one native grid."""
     maximum = max(float((b - a).max()) for a, b in itertools.pairwise(fields))
     reversed_cells = np.logical_or.reduce(
         [b - a > MONOTONE_TOL for a, b in itertools.pairwise(fields)]

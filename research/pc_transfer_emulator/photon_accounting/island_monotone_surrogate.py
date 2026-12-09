@@ -50,7 +50,7 @@ def _horizon(scale):
     return min(_MAX_HORIZON, float(needed) / _PER_PIVOT)
 
 
-def _history(anchor, c, angles, horizon):
+def _history(anchor, c, angles, horizon, periods=8):
     # Capture all angular arrival events at fixed yield intervals. Both the
     # neutral field and the independent escape ledger use the same source rays.
     steps = round(_PER_PIVOT * horizon)
@@ -65,6 +65,7 @@ def _history(anchor, c, angles, horizon):
         diffuse_fraction=0.1,
         times=fractions,
         escape_times=escape_times,
+        periods=periods,
     )
     event["escape_times"] = escape_times
     ref_index = _PER_PIVOT - 1
@@ -94,8 +95,8 @@ def _basis(anchor, c, z, box, raw, derivative):
     ]
 
 
-def _canonical(anchor, c, z, box, angles, horizon):
-    event, fractions, ref = _history(anchor, c, angles, horizon)
+def _canonical(anchor, c, z, box, angles, horizon, periods=8):
+    event, fractions, ref = _history(anchor, c, angles, horizon, periods)
     at = event["history"][ref]
     delta = (fractions[ref] - fractions[ref - 1]) * horizon
     rate = np.maximum(0.0, (event["history"][ref - 1] - at) / delta)
@@ -238,9 +239,15 @@ def prepare(
     box_len=256.0,
     threads=None,
     max_source_scale=1.0,
+    retain_front=False,
+    periods=8,
+    phase_mode="parent_phase",
 ):
     """Encode the source shape once for any normalization on this native field."""
     s, c = _fields(source, capacity, redshift, box_len)
+    periods = transport.checked_periods(periods)
+    if phase_mode not in ("parent_phase", "finite_pulse"):
+        raise ValueError("Unknown finite dose phase parameterization")
     _configuration(model, c, box_len, threads)
     if not np.isfinite(max_source_scale) or max_source_scale < 1.0:
         raise ValueError("Maximum cached source multiplier must be finite and >=1")
@@ -250,6 +257,8 @@ def prepare(
             "anchor": s,
             "capacity": c,
             "energy": 0.0,
+            "periods": periods,
+            "phase_mode": phase_mode,
             "pivot": model["pivot"],
             "redshift": redshift,
             "box_len": box_len,
@@ -257,10 +266,16 @@ def prepare(
     anchor = np.array(s * (model["pivot"] / energy), order="C")
     horizon = _horizon(energy * max_source_scale / model["pivot"])
     optical, fractions, ref, upper, cols, disclosure = _canonical(
-        anchor, c, redshift, box_len, model["angles"], horizon
+        anchor, c, redshift, box_len, model["angles"], horizon, periods
     )
     correction = sum(coef * v for coef, v in zip(model["readout"], cols, strict=True))
     history = optical["history"]
+    if "front_calibration" in model:
+        from . import island_front_residual
+
+        correction += island_front_residual.correction(
+            model["front_calibration"], history, ref, upper, c, _PER_PIVOT
+        )
     native_ref = np.clip(1 - history[ref] / np.maximum(upper, 1.0e-12), 0, 1)
     # Keep both endpoints fixed. Every learned cell correction is a monotone
     # piecewise-linear map of that cell's native nonlocal absorbed fraction.
@@ -284,10 +299,12 @@ def prepare(
         )
     np.clip(slab, 0, 1, out=slab)
     np.maximum.accumulate(slab, axis=0, out=slab)
-    return {
+    state = {
         "anchor": anchor,
         "capacity": c,
         "energy": energy,
+        "periods": periods,
+        "phase_mode": phase_mode,
         "pivot": model["pivot"],
         "redshift": redshift,
         "box_len": box_len,
@@ -296,9 +313,19 @@ def prepare(
         "curve": slab,
         "budget": model["budget"],
         "response": budget.response_from_history(
-            model["budget"], anchor, c, redshift=redshift, box_len=box_len, **disclosure
+            model["budget"],
+            anchor,
+            c,
+            redshift=redshift,
+            box_len=box_len,
+            periods=periods if phase_mode == "finite_pulse" else 8,
+            **disclosure,
         ),
     }
+
+    if retain_front:
+        state["front_context"] = (history, ref, upper, _PER_PIVOT)
+    return state
 
 
 def from_prepared(prepared, source_scale=1.0):
@@ -324,6 +351,8 @@ def from_prepared(prepared, source_scale=1.0):
                 c,
                 redshift=prepared["redshift"],
                 box_len=prepared["box_len"],
+                periods=prepared.get("periods", 8),
+                phase_mode=prepared.get("phase_mode", "parent_phase"),
             )
         )
     if en == 0:
@@ -368,6 +397,8 @@ def from_prepared(prepared, source_scale=1.0):
                 c,
                 redshift=prepared["redshift"],
                 box_len=prepared["box_len"],
+                periods=prepared.get("periods", 8),
+                phase_mode=prepared.get("phase_mode", "parent_phase"),
                 max_source_scale=max(1.0, extra),
             )
             return from_prepared(extended)
@@ -396,9 +427,14 @@ def predict(
     redshift=6.5,
     box_len=256.0,
     threads=None,
+    periods=8,
+    phase_mode="parent_phase",
 ):
     """Forecast from native sources and hydrogen capacities at the requested yield."""
     s, c = _fields(source, capacity, redshift, box_len)
+    periods = transport.checked_periods(periods)
+    if phase_mode not in ("parent_phase", "finite_pulse"):
+        raise ValueError("Unknown finite dose phase parameterization")
     _configuration(model, c, box_len, threads)
     direct = source_limited.predict(s, c, redshift, box_len=box_len)
     if direct is not None:
@@ -406,7 +442,16 @@ def predict(
         audit = old._audit(s, c, x, r)
     else:
         x, audit = from_prepared(
-            prepare(model, s, c, redshift=redshift, box_len=box_len, threads=threads)
+            prepare(
+                model,
+                s,
+                c,
+                redshift=redshift,
+                box_len=box_len,
+                threads=threads,
+                periods=periods,
+                phase_mode=phase_mode,
+            )
         )
     audit.update(
         encoder_threads=1,
