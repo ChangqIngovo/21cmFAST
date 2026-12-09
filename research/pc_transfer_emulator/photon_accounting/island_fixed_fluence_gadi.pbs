@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+#PBS -P qp00
+#PBS -q normal
+#PBS -l ncpus=1,mem=180GB,jobfs=8GB,walltime=48:00:00
+#PBS -l storage=gdata/qp00+scratch/qp00
+#PBS -j oe
+set -euo pipefail
+repo=$(git -C "${PBS_O_WORKDIR:?}" rev-parse --show-toplevel)
+runtime=${PC_FIXED_RUNTIME:?}
+if ! type module >/dev/null 2>&1; then source /etc/profile.d/modules.sh; fi
+PC_MODULES=()
+source "$runtime/runtime.env"
+module --force purge
+module load "${PC_MODULES[@]}"
+CXX=$(<"$runtime/compiler_path.txt")
+export CXX
+src=$(mktemp -d "${PBS_JOBFS:?}/pc-fixed-fluence.XXXXXXXX")
+git -C "$repo" archive "${PC_FIXED_REVISION:?}" research tools/validate_lagrangian_slope.py | tar -x -C "$src"
+cd "$src"
+unset PYTHONHOME GOMP_CPU_AFFINITY OMP_PLACES
+export PYTHONPATH="$src:$(<"$runtime/native_source_path.txt")"
+export OMP_NUM_THREADS="${PBS_NCPUS:?}" OMP_THREAD_LIMIT="$PBS_NCPUS" OMP_DYNAMIC=FALSE
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1
+exec "$(<"$runtime/python_path.txt")" -m research.pc_transfer_emulator.photon_accounting.island_fixed_fluence_gadi worker --output "${PC_FIXED_OUTPUT:?}" --revision "$PC_FIXED_REVISION" --arm "${PC_FIXED_ARM:?}"
