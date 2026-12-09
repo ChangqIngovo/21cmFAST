@@ -342,6 +342,7 @@ def test_each_shared_training_stage_waits_only_for_its_own_reference(
     calls = {}
 
     def launch(repo, rev, owner, name, script, env, deps, **options):
+        assert options["check_dependencies"]
         calls[name] = set(filter(None, deps))
         return name
 

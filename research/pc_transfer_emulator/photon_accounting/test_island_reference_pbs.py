@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from . import island_reference_pbs as refs
 
 
@@ -48,6 +50,7 @@ def test_cold_reference_graph(tmp_path, monkeypatch):
     monkeypatch.delenv("PC_SPATIAL_REFERENCE_LANES", raising=False)
     calls = _capture(monkeypatch)
     result = refs.schedule_references(*args)
+    assert all(options["check_dependencies"] for *_, options in calls.values())
     v3, front, score = (args[i].name for i in (5, 4, 8))
     expected = list(refs.distilled.cases())
     assert set(result.fields) == set(expected)
@@ -137,7 +140,21 @@ def test_quick_reuses_entire_late_archive(tmp_path, monkeypatch):
     for task in refs.v3._plan("history", refs.v3.data.HISTORY_SEEDS)[0]:
         dest = refs.v3._receipt(work, task)
         dest.parent.mkdir()
-        dest.touch()
+        dest.write_text(
+            json.dumps(
+                refs.v3.data.signed(
+                    {
+                        "identity": {
+                            "case": refs.v3._name(task),
+                            "commit": work.name,
+                            "settings": [8, 1536, 32],
+                        },
+                        "method": "folded_transport",
+                    }
+                )
+            )
+        )
+        (dest.parent / "checkpoint.npz").touch()
     previous.mkdir()
     spec = {
         "study": str(study),
@@ -203,3 +220,56 @@ def test_legacy_partial_path_reads_only_state(tmp_path):
         # No cube is needed to decide what to queue. It is checked by the score worker.
         np.savez(folder / "checkpoint.npz", state=json.dumps(state))
         assert refs._path_exists(*arg) == (dose == 32)
+
+
+def test_partial_folded_and_zero_emission_references(tmp_path, monkeypatch):
+    """A signed folded field needs its checkpoint. Zero-emission fields need no cube."""
+    args = _setup(tmp_path)
+    work = args[5]
+    task = refs.v3._plan("late", refs.v3.data.HISTORY_SEEDS)[0][0]
+    receipt = refs.v3._receipt(work, task)
+    receipt.parent.mkdir(parents=True)
+    ident = {
+        "commit": work.name,
+        "case": refs.v3._name(task),
+        "settings": [8, 1536, 32],
+    }
+    for method in ("exact_zero_emission", "folded_transport"):
+        receipt.write_text(
+            json.dumps(refs.v3.data.signed({"identity": ident, "method": method}))
+        )
+        if method == "exact_zero_emission":
+            refs._check_v3_archives(work, True)
+    monkeypatch.setattr(
+        refs.original,
+        "schedule_original_cases",
+        lambda *a: pytest.fail("PBS submitted"),
+    )
+    with pytest.raises(FileNotFoundError) as err:
+        refs.schedule_references(*args, late_only=True)
+    assert str(receipt.parent / "checkpoint.npz") in str(err.value)
+
+
+def test_ready_history_requires_each_native_epoch(tmp_path):
+    """The pinned native worker exits on an existing signed ready receipt."""
+    work = tmp_path
+    seed, scenario = refs.v3.data.HISTORY_SEEDS[0], "fid_flat"
+    receipt = refs.v3._receipt(work, ("native", seed, scenario))
+    receipt.parent.mkdir(parents=True)
+    epochs = refs.v3.data.EPOCHS
+    receipt.write_text(
+        json.dumps(
+            refs.v3.data.signed({"seed": seed, "scenario": scenario, "epochs": epochs})
+        )
+    )
+    (receipt.parent / "native_run.json").touch()
+    for z in epochs:
+        (receipt.parent / f"z{z:g}.json").touch()
+        (receipt.parent / f"z{z:g}.npz").touch()
+    refs._check_v3_archives(work, False)
+    missing = receipt.parent / f"z{epochs[-1]:g}.npz"
+    missing.unlink()
+    with pytest.raises(FileNotFoundError) as err:
+        refs._check_v3_archives(work, False)
+    assert str(missing) in str(err.value)
+    refs._check_v3_archives(work, True)

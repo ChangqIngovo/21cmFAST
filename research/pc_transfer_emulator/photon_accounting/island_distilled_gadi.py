@@ -641,24 +641,87 @@ def report(output: Path, identity: dict | None, *, write: bool) -> dict:
     return result
 
 
-def _live_legacy_scores(output: Path, pending: list[Case]) -> dict[str, str]:
+def _live_legacy_scores(
+    output: Path, pending: list[Case], field_jobs: dict[Case, list[str]]
+) -> dict[str, str]:
     """Reconnect already-queued older groups and singles before scheduling missing fields."""
     file = output / "successor_jobs.json"
     if not file.is_file():
         return {}
-    groups = {task_id(c) for c in pending}
+    deps = {}
+    for case in pending:
+        deps.setdefault(task_id(case), set()).update(field_jobs.get(case, ()))
     live = {}
     with campaign._lock(output, "successor_jobs"):
         jobs = json.loads(file.read_text())
-        for key in sorted(groups & jobs.keys()):
+        for key in sorted(deps.keys() & jobs.keys()):
             attempt = jobs[key][-1]
             # Per-field jobs submitted by this driver have recorded dependencies.
             if "dependencies" not in attempt:
                 job = campaign.current_job(attempt)
-                if job:
+                if job and campaign._covers_dependencies(job, attempt, deps[key]):
                     live[key] = job
+                    attempt["verified_dependencies"] = sorted(deps[key])
         _save(file, jobs)
     return live
+
+
+# Keep qsub -W depend requests short even when all 206 fields are pending.
+REPORT_FANIN = 24
+
+
+def _report_dependencies(output, registered, scores, prepare, launch):
+    """Reuse a covering flat report, or submit a bounded tree of PBS afterok joins."""
+    direct = list(dict.fromkeys([*prepare, *scores.values()]))
+    registry = output / "successor_jobs.json"
+    previous_joins = False
+    if registry.is_file():
+        with campaign._lock(output, "successor_jobs"):
+            jobs = campaign._read(registry)
+            previous_joins = any(task.startswith("report_join_") for task in jobs)
+            attempts = jobs.get("report", [])
+            if attempts:
+                previous = attempts[-1]
+                # An earlier flat qsub might have reached PBS before its ID was saved.
+                # Recover by name only if the recorded direct parents could cover this run.
+                if "dependencies" not in previous or set(direct) <= set(
+                    previous["dependencies"]
+                ):
+                    live = campaign.current_job(previous)
+                    covers = live and campaign._covers_dependencies(
+                        live, previous, direct
+                    )
+                    if covers and "dependencies" not in previous:
+                        previous["verified_dependencies"] = sorted(direct)
+                    _save(registry, jobs)
+                    if covers:
+                        return live
+    if len(direct) <= REPORT_FANIN and not previous_joins:
+        return launch("report", direct, metadata=True)
+
+    # Fixed case positions keep a partially completed group's identity on resubmission.
+    # An afterok only needs still-pending parents; completed fields have signed receipts.
+    layer = [scores.get(case) for case in registered]
+    level = 0
+    while len(layer) + len(prepare) > REPORT_FANIN:
+        next_layer = []
+        for group, start in enumerate(range(0, len(layer), REPORT_FANIN)):
+            parents = list(
+                dict.fromkeys(p for p in layer[start : start + REPORT_FANIN] if p)
+            )
+            join = (
+                launch(f"report_join_{level}_{group}", parents, metadata=True)
+                if parents
+                else None
+            )
+            next_layer.append(join)
+        layer = next_layer
+        level += 1
+    return launch(
+        "report",
+        list(dict.fromkeys([*prepare, *(j for j in layer if j)])),
+        metadata=True,
+    )
 
 
 def schedule_after_training(
@@ -686,6 +749,8 @@ def schedule_after_training(
             "PC_DISTILLED_RUNTIME": cfg["runtime"],
         }
         options = {"resources": metadata_resources} if metadata else {}
+        if task.startswith("report_join_"):
+            options["resources"] = "ncpus=1,mem=1GB,jobfs=1GB,walltime=00:05:00"
         return campaign._launch(
             repo,
             worker_revision,
@@ -701,6 +766,13 @@ def schedule_after_training(
     with campaign._lock(output, "submit"):
         campaign._pin(output / "campaign.json", data.signed(cfg))
         registered = list(cases(cfg["multi_epoch"]))
+        # Signed score contents and model identities are verified by the report worker.
+        # On resubmission, checking their atomic paths here avoids loading full coevals.
+        pending = [
+            c
+            for c in registered
+            if not (output / "scores" / (case_id(c) + ".json")).is_file()
+        ]
         upstream = list(dict.fromkeys([*train_jobs, *reference_jobs]))
         adopted = _adopted_identity(output, cfg)
         summary = output / "summary.json"
@@ -717,30 +789,24 @@ def schedule_after_training(
                 and record["model_identity"] == adopted
                 and record["expected"] == record["completed"] == len(registered)
                 and not record["missing"]
+                and not pending
             ):
                 return None
 
         prepare = []
         if upstream or adopted is None or not spatial.ready(output, True):
             prepare.append(launch("adopt", upstream, metadata=True))
-        # Signed score contents and model identities are verified by the report worker.
-        # On resubmission, checking their atomic paths here avoids loading full coevals.
-        pending = [
-            c
-            for c in registered
-            if not (output / "scores" / (case_id(c) + ".json")).is_file()
-        ]
-        legacy = _live_legacy_scores(output, pending)
-        scores = list(legacy.values())
+        legacy = _live_legacy_scores(output, pending, field_jobs or {})
+        scores = {}
         for case in pending:
-            if task_id(case) not in legacy:
+            if task_id(case) in legacy:
+                scores[case] = legacy[task_id(case)]
+            else:
                 inputs = (field_jobs or {}).get(case, ())
-                scores.append(
-                    launch(case_id(case), list(dict.fromkeys([*prepare, *inputs])))
+                scores[case] = launch(
+                    case_id(case), list(dict.fromkeys([*prepare, *inputs]))
                 )
-        # Legacy jobs need no new adoption step themselves. The final report must
-        # wait for both the signed adopted identity and all outstanding field scores.
-        return launch("report", list(dict.fromkeys([*prepare, *scores])), metadata=True)
+        return _report_dependencies(output, registered, scores, prepare, launch)
 
 
 def schedule(output: Path, cfg: dict) -> None:

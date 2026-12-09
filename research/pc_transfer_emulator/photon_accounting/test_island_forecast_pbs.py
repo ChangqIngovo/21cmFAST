@@ -15,7 +15,10 @@ def test_forecast_queue_and_reuse(tmp_path, monkeypatch):
     )
     native.write_bytes(b"source-A")
 
-    def launch(repo, revision, owner, task, script, env, deps, *, resources):
+    def launch(
+        repo, revision, owner, task, script, env, deps, *, resources, check_dependencies
+    ):
+        assert check_dependencies
         calls.append((owner, task, script, env, deps, resources))
         return "42.gadi-pbs"
 
@@ -85,3 +88,80 @@ def test_inputs_protected_and_active_request_preserved(tmp_path, monkeypatch):
         forecast.data.read_result(owners[0] / "request.json")["request"]["redshift"]
         == 6.5
     )
+
+
+def test_forecast_rebinds_parent_when_awaited_model_appears(tmp_path, monkeypatch):
+    """A newly available input preserves the worker manifest but rechecks pending PBS jobs."""
+    from types import SimpleNamespace
+
+    model, native, dest = (tmp_path / n for n in ("model", "in", "out"))
+    native.write_text("coeval")
+    args = tmp_path, "rev", tmp_path, tmp_path, model, native, dest, 6.5, 256, 8
+    submissions = []
+
+    def submit(cmd, **options):
+        submissions.append(cmd)
+        return SimpleNamespace(
+            returncode=0, stdout=f"{20 + len(submissions)}.server", stderr=""
+        )
+
+    monkeypatch.setattr(forecast.campaign, "_pbs", submit)
+    monkeypatch.setattr(
+        forecast.campaign.subprocess, "check_output", lambda *args, **kw: "PBS worker"
+    )
+    monkeypatch.setattr(
+        forecast.campaign, "current_job", lambda attempt: attempt["job_id"]
+    )
+    assert forecast.submit_prediction(*args, deps=["11.server"]) == "21.server"
+    model.write_text("weights")
+    assert forecast.submit_prediction(*args, deps=["11.server"]) == "21.server"
+    assert forecast.submit_prediction(*args, deps=["12.server"]) == "22.server"
+    assert forecast.submit_prediction(*args, deps=["12.server"]) == "22.server"
+    assert len(submissions) == 2
+    assert "depend=afterok:12.server" in submissions[-1]
+    (manifest,) = (tmp_path / "predictions").glob("*/request.json")
+    assert forecast.data.read_result(manifest)["inputs"][0] is None
+
+
+def test_superseded_forecast_cannot_publish(tmp_path, monkeypatch):
+    """A forecast resubmitted during compute owns the sole output publication."""
+    model, native, dest = (tmp_path / n for n in ("model", "native", "out"))
+    model.write_text("model")
+    native.write_text("coeval")
+    submitted = []
+
+    def launch(repo, rev, owner, *args, **kwargs):
+        submitted.append(owner)
+        forecast.campaign._save(
+            owner / "successor_jobs.json",
+            {
+                "predict": [{"job_id": "42.gadi", "name": "original"}],
+            },
+        )
+        return "42.gadi"
+
+    monkeypatch.setattr(forecast.campaign, "_launch", launch)
+    forecast.submit_prediction(
+        tmp_path, "rev", tmp_path, tmp_path, model, native, dest, 6.5, 256, 8
+    )
+    (owner,) = submitted
+    monkeypatch.setenv("PBS_JOBID", "42.gadi")
+    monkeypatch.setenv("PBS_JOBNAME", "original")
+
+    def predict(args):
+        Path(args[args.index("--output") + 1]).write_bytes(b"stale")
+        forecast.campaign._save(
+            owner / "successor_jobs.json",
+            {
+                "predict": [{"job_id": "43.gadi", "name": "replacement"}],
+            },
+        )
+
+    monkeypatch.setattr(forecast.spatial, "main", predict)
+    forecast.worker(owner)
+    assert not dest.exists()
+    assert not (owner / "result.json").exists()
+    monkeypatch.setattr(
+        forecast.spatial, "main", lambda args: pytest.fail("superseded PBS worker ran")
+    )
+    forecast.worker(owner)

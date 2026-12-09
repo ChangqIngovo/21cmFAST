@@ -189,6 +189,57 @@ def _calibration(output, parent):
     return attach(parent, output / "front.json")["front_calibration_sha256"]
 
 
+def _pbs_attributes(job, *, history=False):
+    """Read the small PBS state and dependency attributes, including wrapped values."""
+    result = _pbs(["qstat", "-xf" if history else "-f", job])
+    if result.returncode:
+        if re.search(r"Unknown Job Id|Job has finished", result.stderr, re.IGNORECASE):
+            return {}
+        raise RuntimeError(
+            f"Cannot inspect PBS dependencies for {job}: {result.stderr.strip()}"
+        )
+    attrs = {}
+    key = None
+    for line in result.stdout.splitlines():
+        field = re.match(r"^[ \t]+([\w.]+)\s+=\s*(.*)$", line)
+        if field:
+            key = field[1]
+            attrs[key] = field[2]
+        elif key and line[:1].isspace():
+            attrs[key] += line.strip()
+    if "job_state" not in attrs:
+        raise RuntimeError(f"Missing PBS job_state for {job}")
+    return attrs
+
+
+def _covers_dependencies(job, attempt, deps):
+    """Recover afterok edges for old submissions that did not record their parents."""
+    required = set(deps)
+    if "dependencies" in attempt:
+        return required <= set(attempt["dependencies"])
+    if required <= set(attempt.get("verified_dependencies", ())):
+        return True
+    attrs = _pbs_attributes(job)
+    if attrs.get("job_state") in {None, "C", "F", "X"}:
+        return False
+    afterok = set()
+    for clause in attrs.get("depend", "").split(","):
+        kind, *parents = clause.split(":")
+        if kind == "afterok":
+            afterok.update(parent.split("@")[0] for parent in parents)
+    for parent in sorted(required):
+        if parent.split("@")[0] not in afterok:
+            # PBS may have removed an already-satisfied dependency. Never accept
+            # an absent edge to a live replacement or a failed predecessor.
+            state = _pbs_attributes(parent, history=True)
+            if (
+                state.get("job_state") not in {"C", "F"}
+                or state.get("Exit_status") != "0"
+            ):
+                return False
+    return True
+
+
 def _launch(
     repo,
     revision,
@@ -213,14 +264,16 @@ def _launch(
         dep = sorted({d for d in deps if d})
         if attempts:
             previous = attempts[-1]
+            prior = previous.copy()
             live = current_job(previous)
             if live and (
-                not check_dependencies
-                or (
-                    "dependencies" in previous
-                    and set(dep) <= set(previous["dependencies"])
-                )
+                not check_dependencies or _covers_dependencies(live, previous, dep)
             ):
+                if check_dependencies and "dependencies" not in previous:
+                    # Keep legacy entries identifiable for group-score migration.
+                    previous["verified_dependencies"] = dep
+                if previous != prior:
+                    _save(file, jobs)
                 return live
         tag = hashlib.sha256(f"{owner}/{name}/{len(attempts)}".encode()).hexdigest()[
             :12
@@ -241,6 +294,7 @@ def _launch(
         )
         cmd = [
             "qsub",
+            *(["-f"] if name.startswith("report") or len(attempts) > 1 else []),
             *(["-l", resources] if resources else []),
             "-N",
             record["name"],

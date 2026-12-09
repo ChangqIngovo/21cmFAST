@@ -82,8 +82,8 @@ def submit_prediction(
             raise FileNotFoundError(paths[states.index(None)])
         cfg = {"request": request, "inputs": states}
         manifest = owner / "request.json"
-        if manifest.is_file() and data.read_result(manifest) != cfg:
-            prior = data.read_result(manifest)
+        prior = data.read_result(manifest) if manifest.is_file() else None
+        if prior is not None and prior != cfg:
             registry = owner / "successor_jobs.json"
             attempts = (
                 campaign._read(registry).get("predict", []) if registry.exists() else []
@@ -93,13 +93,17 @@ def submit_prediction(
                     old is None or old == now
                     for old, now in zip(prior["inputs"], states, strict=True)
                 ):
-                    return job
-                raise ValueError(
-                    f"Forecast {dest} has a different active request in PBS job {job}"
-                )
+                    # The worker may already have read this manifest. Recheck its
+                    # PBS parents even when missing inputs have since appeared.
+                    cfg = prior
+                else:
+                    raise ValueError(
+                        f"Forecast {dest} has a different active request in PBS job {job}"
+                    )
         if _published(owner, request, states):
             return None
-        campaign._save(manifest, data.signed(cfg))
+        if prior != cfg:
+            campaign._save(manifest, data.signed(cfg))
         env = {
             "PC_DISTILLED_TASK": "predict",
             "PC_DISTILLED_OUTPUT": str(owner),
@@ -114,14 +118,29 @@ def submit_prediction(
             _WORKER,
             env,
             dependencies,
+            check_dependencies=True,
             resources="ncpus=1,mem=8GB,jobfs=1GB,walltime=01:00:00",
         )
+
+
+def _current_worker(owner):
+    job = os.getenv("PBS_JOBID")
+    if not job:
+        return True
+    active = campaign._read(owner / "successor_jobs.json")["predict"][-1]
+    # The submitter saves the attempt name before qsub returns the server ID.
+    if active.get("job_id"):
+        return active["job_id"] == job
+    return active["name"] == os.getenv("PBS_JOBNAME")
 
 
 def worker(owner: Path) -> None:
     """Run the model in its PBS allocation and atomically publish the forecast."""
     with campaign._lock(owner, "worker"):
-        cfg = data.read_result(owner / "request.json")
+        with campaign._lock(owner, "submit"):
+            if not _current_worker(owner):
+                return
+            cfg = data.read_result(owner / "request.json")
         request, original = cfg["request"], cfg["inputs"]
         states = _states(request)
         if None in states or any(
@@ -153,8 +172,15 @@ def worker(owner: Path) -> None:
                     str(request["periods"]),
                 ]
             )
-            if states != _states(request):
-                raise ValueError("Forecast inputs changed during prediction")
-            staged.replace(dest)
-        result = {"request": request, "inputs": states, "forecast": _file_state(dest)}
-        campaign._save(owner / "result.json", data.signed(result))
+            with campaign._lock(owner, "submit"):
+                if not _current_worker(owner):
+                    return
+                if states != _states(request):
+                    raise ValueError("Forecast inputs changed during prediction")
+                staged.replace(dest)
+                result = {
+                    "request": request,
+                    "inputs": states,
+                    "forecast": _file_state(dest),
+                }
+                campaign._save(owner / "result.json", data.signed(result))

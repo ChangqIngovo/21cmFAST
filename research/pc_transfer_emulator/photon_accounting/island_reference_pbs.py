@@ -33,6 +33,61 @@ def _unique(*groups):
     return sorted({j for group in groups for j in group if j})
 
 
+def _check_v3_archives(work, late_only):
+    """Check retained companions of finished producers before submitting their consumers."""
+    mode = "late" if late_only else "history"
+    for phase in v3._plan(mode, v3.data.HISTORY_SEEDS):
+        for task in phase:
+            op = task[0]
+            if op not in ("transport", "native"):
+                continue
+            if (
+                op == "transport"
+                and task[1] in v3.data.HISTORY_SEEDS
+                and task[-1] == 384
+            ):
+                _, seed, z, arm, _ = task
+                matched = (
+                    work
+                    / "matched_history"
+                    / "native"
+                    / f"fid_{arm}"
+                    / f"seed{seed}"
+                    / f"z{z:g}"
+                )
+                original._matched_archive_exists(matched)
+            receipt = v3._receipt(work, task)
+            if not receipt.is_file():
+                continue
+            row = v3.data.read_result(receipt)
+            if op == "native":
+                if (row["seed"], row["scenario"], row["epochs"]) != (
+                    task[1],
+                    task[2],
+                    list(v3.data.EPOCHS),
+                ):
+                    raise ValueError(f"Unexpected native history at {receipt}")
+                required = ["native_run.json"]
+                for z in row["epochs"]:
+                    required.extend((f"z{z:g}.json", f"z{z:g}.npz"))
+            else:
+                ident = row["identity"]
+                if (ident["commit"], ident["case"], ident["settings"]) != (
+                    work.name,
+                    v3._name(task),
+                    [8, task[-1], 32],
+                ):
+                    raise ValueError(f"Unexpected angular reference at {receipt}")
+                if row["method"] == "exact_zero_emission":
+                    continue
+                if row["method"] != "folded_transport":
+                    raise ValueError(f"Unknown angular reference method at {receipt}")
+                required = ["checkpoint.npz"]
+            for name in required:
+                if not (receipt.parent / name).is_file():
+                    raise FileNotFoundError(receipt.parent / name)
+
+
 class _ReferenceQueue:
     """Pass only physical dependencies unless a concurrency limit is requested."""
 
@@ -78,6 +133,7 @@ def _submit_v3(repo, study, work, cfg, task, deps):
         registry="jobs",
         lock_name="submit",
         record_fields=record,
+        check_dependencies=True,
         resources=resources,
     )
 
@@ -119,14 +175,7 @@ def _plan_v3(repo, study, work, original_jobs, queue, late_only):
         # Either original angular run produces the same matched coeval before its
         # transport. Use an existing coeval immediately; otherwise the 384 job
         # guarantees its availability.
-        src = (
-            []
-            if all(
-                (folder / f).is_file()
-                for f in ("match.json", "native.npz", "stock_receipt.json")
-            )
-            else prior(seed, arm, 384)
-        )
+        src = [] if original._matched_archive_exists(folder) else prior(seed, arm, 384)
         labels = run(("transport", seed, v3.data.LATE, arm, 1536), src)
         inputs[seed, arm] = _unique(src, labels)
         late_labels[seed, arm] = _unique(inputs[seed, arm], prior(seed, arm, 384))
@@ -183,13 +232,20 @@ def _plan_v3(repo, study, work, original_jobs, queue, late_only):
 
 
 def _path_exists(study, root, arm, period, order):
+    # The pinned scorer reads the old archive first when both labels exist.
+    if (
+        period == 8
+        and order == 1536
+        and original._complete(study, f"seed107097_z6.5_{arm}_path8_d1536")
+    ):
+        return True
     folder = paths.path.case_dir(root, "historical", arm, period, order)
     checkpoint = folder / "checkpoint.npz"
     if (folder / "result.json").is_file():
         row = paths.path.receipt.read_result(folder / "result.json")
-        if not checkpoint.is_file() or not paths._focal_identity(
-            row["identity"], arm, period, order
-        ):
+        if not checkpoint.is_file():
+            raise FileNotFoundError(checkpoint)
+        if not paths._focal_identity(row["identity"], arm, period, order):
             raise ValueError(f"Wrong or incomplete reference at {folder}")
         return True
     # Legacy paths sometimes have a complete checkpoint without a separate
@@ -206,11 +262,7 @@ def _path_exists(study, root, arm, period, order):
             raise ValueError(f"Wrong or incomplete dose metadata at {checkpoint}")
         if state["completed"] == paths.path.DOSES:
             return True
-    return (
-        period == 8
-        and order == 1536
-        and (study / f"seed107097_z6.5_{arm}_path8_d1536" / "result.json").is_file()
-    )
+    return False
 
 
 def _plan_paths(repo, study, fine, coarse, previous, original_jobs, queue):
@@ -247,7 +299,14 @@ def _plan_paths(repo, study, fine, coarse, previous, original_jobs, queue):
         name = f"{arm}_{period}"
         if order == 384:
             return successor._launch(
-                repo, revision, root, name + "_d384", paths.WORKER, env, parents
+                repo,
+                revision,
+                root,
+                name + "_d384",
+                paths.WORKER,
+                env,
+                parents,
+                check_dependencies=True,
             )
         return successor._launch(
             repo,
@@ -257,6 +316,7 @@ def _plan_paths(repo, study, fine, coarse, previous, original_jobs, queue):
             paths.WORKER,
             env,
             parents,
+            check_dependencies=True,
             registry="jobs",
             lock_name="submit",
         )
@@ -317,7 +377,7 @@ def schedule_references(
         or (lanes is not None and lanes < 1)
     ):
         raise ValueError("Invalid pinned reference revision or number of PBS lanes")
-    original_jobs = original.schedule_original_cases(repo, study, angular, runtime)
+    _check_v3_archives(work, late_only)
     queue = _ReferenceQueue(lanes)
     spec = {
         k: str(p)
@@ -338,6 +398,7 @@ def schedule_references(
             raise ValueError(f"Reference paths differ from {manifest}")
     with successor._lock(output, "reference_plan"):
         successor._pin(output / "reference_plan.json", distilled.data.signed(spec))
+    original_jobs = original.schedule_original_cases(repo, study, angular, runtime)
     training, fit_deps, fields = _plan_v3(
         repo, study, work, original_jobs, queue, late_only
     )
@@ -355,6 +416,7 @@ def schedule_references(
                 "PC_DISTILLED_OUTPUT": str(output),
             },
             fit_deps,
+            check_dependencies=True,
             resources="ncpus=1,mem=4GB,jobfs=1GB,walltime=00:30:00",
         )
         fit_deps = [prep]
@@ -372,6 +434,7 @@ def schedule_references(
                 "PC_SUCC_RUNTIME": str(runtime),
             },
             _unique(fit_deps, *training.values()),
+            check_dependencies=True,
         )
         fit_deps = [fit]
     if not late_only:

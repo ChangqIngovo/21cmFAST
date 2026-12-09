@@ -146,6 +146,8 @@ bash research/pc_transfer_emulator/photon_accounting/run_distilled_gadi.sh spati
 
 The submission command returns the final PBS report job ID and output path once the dependency graph has been queued. You can disconnect at that point. The login process reads manifests and schedules jobs. Workers generate missing references, train, predict and calculate statistics. PBS holds dependent jobs until the requisite inputs have been produced. Each missing coeval has its own scoring job. It depends on its fitted model and its own reference fields. Seed histories and the two angular orders can run concurrently. PBS chooses how many ready jobs run. To impose a smaller limit on the newly submitted reference jobs, set `PC_SPATIAL_REFERENCE_LANES` to a positive integer. Previously queued four-epoch score jobs are reused. The status command reads job and score-file metadata once.
 
+If the client loses the final `qsub` reply, rerun `spatial-submit` from the same checkout and output root. The launcher looks up the previous report by its PBS name, reconnects to active scoring jobs and skips fields with saved scores. A new full report uses dependency groups of at most 24 jobs. The returned `Result` path points to the campaign's original output directory.
+
 ```bash
 qstat -u "$USER"
 bash research/pc_transfer_emulator/photon_accounting/run_distilled_gadi.sh spatial-status

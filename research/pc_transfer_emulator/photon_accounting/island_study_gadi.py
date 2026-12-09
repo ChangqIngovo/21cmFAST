@@ -56,6 +56,16 @@ def _design(work: Path, angular: Path) -> dict:
     }
 
 
+def _matched_archive_exists(folder: Path) -> bool:
+    """Check the files in an atomically published matched directory."""
+    if not folder.exists():
+        return False
+    for filename in ("match.json", "native.npz", "stock_receipt.json"):
+        if not (folder / filename).is_file():
+            raise FileNotFoundError(folder / filename)
+    return True
+
+
 def _complete(work: Path, task: str) -> bool:
     if task == "report":
         summary = work / "summary.json"
@@ -63,13 +73,25 @@ def _complete(work: Path, task: str) -> bool:
             summary.is_file()
             and json.loads(summary.read_text()).get("complete") is True
         )
+    # The pinned prospective worker can regenerate an absent matched directory.
+    # An existing directory was published atomically and its contents are reused.
+    native_missing = False
+    if task in STUDY_CASES:
+        seed, z, arm, order = STUDY_CASES[task]
+        folder = (
+            work / "prospective" / "native" / f"fid_{arm}" / f"seed{seed}" / f"z{z:g}"
+        )
+        native_missing = not _matched_archive_exists(folder) and order == 384
     receipt = work / task / "result.json"
     if not receipt.is_file():
         return False
     identity = _read(receipt)["identity"]
     if (identity["commit"], identity["case"]) != (work.name, task):
         raise ValueError(f"Unexpected study result at {receipt}")
-    return True
+    for filename in ("core.npz", "checkpoint.npz"):
+        if not (receipt.parent / filename).is_file():
+            raise FileNotFoundError(receipt.parent / filename)
+    return not native_missing
 
 
 def _dispatch(
@@ -172,7 +194,9 @@ def schedule_original_cases(
         previous = json.loads(manifest.read_text())
         if previous["commit"] != study.name or Path(previous["parent"]) != runtime:
             raise ValueError("Original study revision or runtime differs")
-        if _complete(study, "report"):
+        if _complete(study, "report") and all(
+            _complete(study, case) for case in previous["cases"]
+        ):
             return {}
         angular = Path(previous["angular"])
     design = _design(study, angular)
@@ -186,7 +210,7 @@ def schedule_original(
 ) -> list[str]:
     """Queue missing original-study workers and return the report dependency."""
     jobs = schedule_original_cases(repo, study, angular, runtime)
-    return [jobs["report"]] if "report" in jobs else []
+    return [jobs["report"]] if "report" in jobs else list(jobs.values())
 
 
 def _watch(repo: Path, work: Path, design: dict) -> None:

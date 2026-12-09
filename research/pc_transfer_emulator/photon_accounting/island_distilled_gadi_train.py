@@ -406,6 +406,7 @@ def submit(
                 g.WORKER,
                 env,
                 [*shared, *(ids.get(d) for d in deps)],
+                check_dependencies=True,
                 **(
                     {"resources": "ncpus=1,mem=32GB,jobfs=8GB,walltime=24:00:00"}
                     if task == "standalone_fit"

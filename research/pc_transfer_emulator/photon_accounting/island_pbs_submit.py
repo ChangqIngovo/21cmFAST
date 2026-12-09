@@ -15,53 +15,126 @@ def read(path):
 
 PRIOR_SPATIAL = "a93304020c23d7d4e87f297abcde48cb4a3dfe2b"
 PRIOR_BASE = "531281dd2b043bef5914fde22978616e0194de69"
+PARALLEL_SPATIAL = "dae014b270d5527e964de09daf16bcfd4b864914"
+
+
+def _has_spatial_campaign(root: Path, revision: str) -> bool:
+    spatial = root / revision / "spatial"
+    # The reference planner records its plan before the training and scoring
+    # manifests exist. A partial qsub run can already own live jobs at this point.
+    return any(
+        (spatial / part / name).is_file()
+        for part in ("", "late-only", "train")
+        for name in ("reference_plan.json", "campaign.json", "successor_jobs.json")
+    )
 
 
 def campaign_revision(args):
-    """Reconnect the scheduler-only update to an existing production campaign."""
+    """Keep partial and active PBS campaigns at their original scientific output path."""
     if not args.action.startswith("spatial") and args.action != "train-spatial":
         return args.revision
-    prior = args.root / PRIOR_SPATIAL / "spatial"
-    if not any((prior / f).is_file() for f in ("train/campaign.json", "campaign.json")):
+    if _has_spatial_campaign(args.root, args.revision):
         return args.revision
-    parents = subprocess.check_output(
+    origins = [
+        sha
+        for sha in (PARALLEL_SPATIAL, PRIOR_SPATIAL)
+        if sha != args.revision and _has_spatial_campaign(args.root, sha)
+    ]
+    if not origins:
+        return args.revision
+    parent = subprocess.check_output(
         ["git", "-C", args.repo, "show", "-s", "--format=%P", args.revision], text=True
     ).strip()
-    if parents == PRIOR_SPATIAL:
+    if parent == PARALLEL_SPATIAL:
+        return origins[0]
+    if parent == PRIOR_SPATIAL and PRIOR_SPATIAL in origins:
         return PRIOR_SPATIAL
     return args.revision
+
+
+def _resolve_runtime(args) -> Path:
+    """Locate the native environment from the same campaign used for PBS submission."""
+    root = args.root / campaign_revision(args)
+    spatial = args.action.startswith("spatial") or args.action == "train-spatial"
+    owner = root / "spatial" if spatial else root
+    alternate = root if spatial else root / "spatial"
+    manifests = [owner / "train" / "campaign.json", owner / "campaign.json"]
+    if args.action.startswith("spatial-quick"):
+        manifests.insert(0, owner / "late-only" / "campaign.json")
+    for folder in (owner, owner / "late-only"):
+        plan = folder / "reference_plan.json"
+        if plan.is_file():
+            manifests.append(Path(read(plan)["study"]) / "campaign.json")
+    manifests.extend(
+        [
+            alternate / "train" / "campaign.json",
+            args.study / "campaign.json",
+            args.angular / "campaign.json",
+        ]
+    )
+    for path in manifests:
+        if path.is_file():
+            record = read(path)
+            runtime = record.get("runtime") or record.get("parent")
+            if runtime:
+                return Path(runtime)
+    raise SystemExit(
+        "Set PC_DISTILLED_RUNTIME to the existing native runtime directory."
+    )
 
 
 def status(output, training):
     """Use small manifests and directory entries; only the PBS report job aggregates fields."""
     receipt = output / ("trained.json" if training else "summary.json")
+    count = None
     if receipt.is_file():
         result = read(receipt)
         if training:
-            sys.stdout.write(f"Trained model: {result['model']}" + "\n")
-            return
-        if result.get("complete"):
-            sys.stdout.write(
-                f"Scored {result['completed']}/{result['expected']}. Report: {receipt}"
-                + "\n"
-            )
-            return
+            missing = [
+                Path(result[k])
+                for k in ("model", "example_output")
+                if not Path(result[k]).is_file()
+            ]
+            if not missing:
+                sys.stdout.write(f"Trained model: {result['model']}" + "\n")
+                return
+            for path in missing:
+                sys.stdout.write(f"Missing training output: {path}\n")
+        elif result.get("complete"):
+            scores = output / "scores"
+            expected_files = {
+                f"{pair['cohort']}_{pair['seed']}_{arm}_z{pair['z']:g}_p{pair['periods']}.json"
+                for pair in result["slopes"]
+                for arm in ("falling", "rising")
+            }
+            present = sum((scores / name).is_file() for name in expected_files)
+            if present != result["expected"]:
+                count = (
+                    f"{present}/{result['expected']}. Report requires reconciliation"
+                )
+            else:
+                sys.stdout.write(
+                    f"Scored {present}/{result['expected']}. Report: {receipt}\n"
+                )
+                return
     registry = output / "successor_jobs.json"
-    if not registry.is_file():
-        sys.stdout.write(f"No PBS submissions recorded at {output}" + "\n")
-        return
-    jobs = read(registry)
+    jobs = read(registry) if registry.is_file() else {}
     terminal = "standalone_fit" if training else "report"
     attempts = jobs.get(terminal, [])
     jid = attempts[-1].get("job_id") if attempts else None
     sys.stdout.write(f"Output: {output}" + "\n")
     if jid:
         sys.stdout.write(f"Final PBS job: {jid}. Inspect with qstat -x {jid}" + "\n")
-    if not training:
+    elif attempts:
         sys.stdout.write(
-            f"Saved field scores: {sum(1 for _ in (output / 'scores').glob('*.json'))}"
-            + "\n"
+            "Final PBS job ID unconfirmed. Rerun the same submission command to reconcile.\n"
         )
+    elif not jobs:
+        sys.stdout.write("No PBS submissions recorded.\n")
+    if not training:
+        if count is None:
+            count = sum(1 for _ in (output / "scores").glob("*.json"))
+        sys.stdout.write(f"Saved field scores: {count}\n")
 
 
 def submit(args):
@@ -209,6 +282,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, required=True)
     parser.add_argument("--revision", required=True)
+    parser.add_argument("--resolve-runtime", action="store_true")
     parser.add_argument("--root", type=Path, required=True)
     for name in ("runtime", "study", "work", "previous", "angular", "path-root"):
         parser.add_argument("--" + name, type=Path)
@@ -233,6 +307,9 @@ def main():
     )
     parser.add_argument("forecast", nargs="*")
     args = parser.parse_args()
+    if args.resolve_runtime:
+        sys.stdout.write(f"{_resolve_runtime(args)}\n")
+        return
     if args.action.endswith("status"):
         out = args.root / campaign_revision(args)
         if args.action.startswith("spatial"):

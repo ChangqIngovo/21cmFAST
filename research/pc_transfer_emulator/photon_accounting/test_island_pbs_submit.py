@@ -184,3 +184,28 @@ def test_submission_failure_can_be_retried(batch, monkeypatch):
     retry = run("train-spatial")
     assert retry.returncode == 0, retry.stdout + retry.stderr
     assert jobs()[-1]["id"] in retry.stdout
+
+
+def test_status_checks_expected_score_files(tmp_path, capsys):
+    """An unrelated file cannot stand in for a missing registered score."""
+    from . import island_pbs_submit as driver
+
+    scores = tmp_path / "scores"
+    scores.mkdir()
+    pair = {"cohort": "history", "seed": 123, "z": 6.5, "periods": 8}
+    (tmp_path / "summary.json").write_text(
+        json.dumps({"complete": True, "expected": 2, "completed": 2, "slopes": [pair]})
+    )
+    (scores / "unrelated.json").touch()
+    (scores / "history_123_falling_z6.5_p8.json").touch()
+    (tmp_path / "successor_jobs.json").write_text(
+        json.dumps({"report": [{"name": "attempt"}]})
+    )
+    driver.status(tmp_path, False)
+    message = capsys.readouterr().out
+    assert "1/2" in message
+    assert "unconfirmed" in message
+    assert "Scored 2/2" not in message
+    (scores / "history_123_rising_z6.5_p8.json").touch()
+    driver.status(tmp_path, False)
+    assert "Scored 2/2" in capsys.readouterr().out

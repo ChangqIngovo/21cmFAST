@@ -53,11 +53,16 @@ def test_cold_start_uses_only_pbs_for_validation(tmp_path, monkeypatch, full):
     assert calls["adopt"][0] == ["11.pbs", "12.pbs"]
     fields = {g.case_id(c) for c in g.cases(full)}
     assert len(fields) == (206 if full else 8)
-    assert fields == set(calls) - {"adopt", "report"}
+    joins = {name for name in calls if name.startswith("report_join_")}
+    assert fields == set(calls) - {"adopt", "report"} - joins
     assert all(
         calls[t] == (["adopt.pbs"], {"check_dependencies": True}) for t in fields
     )
-    assert set(calls["report"][0]) == {"adopt.pbs", *(f"{t}.pbs" for t in fields)}
+    report_parents = set(calls["report"][0])
+    for join in joins:
+        report_parents.remove(f"{join}.pbs")
+        report_parents.update(calls[join][0])
+    assert report_parents == {"adopt.pbs", *(f"{t}.pbs" for t in fields)}
     for task in ("adopt", "report"):
         assert "ncpus=1," in calls[task][1]["resources"]
     assert g.data.read_result(output / "campaign.json") == cfg
@@ -131,6 +136,11 @@ def test_worker_adopts_bound_models_and_scheduler_reuses_published_cases(
     g._save(output / "summary.json", g.data.signed(result))
     assert g.schedule_after_training(output, cfg, [], []) is None
     assert calls == [("report", [])]
+    missing = g.case_id(case_list[0])
+    (output / "scores" / (missing + ".json")).unlink()
+    calls.clear()
+    assert g.schedule_after_training(output, cfg, [], []) == "report"
+    assert calls == [(missing, []), ("report", [missing])]
     doc = json.loads((output / "summary.json").read_text())
     doc["completed"] = 7
     (output / "summary.json").write_text(json.dumps(doc))
@@ -179,8 +189,18 @@ def test_history_scores_wait_only_for_local_labels_and_reuse_older_groups(
         return f"{name}.pbs"
 
     monkeypatch.setattr(g.campaign, "_launch", queue)
-    refs = {c: [f"ref{i}.pbs"] for i, c in enumerate(selected)}
-    for stage in ("running", "ended"):
+    refs = {c: [f"{i + 10}.pbs"] for i, c in enumerate(selected)}
+    parents = ":".join(refs[c][0] for c in same_group)
+
+    def state(job, *, history=False):
+        if job == "33.pbs":
+            return {"job_state": "H", "depend": "afterok:" + parents}
+        return {"job_state": "Q"}
+
+    monkeypatch.setattr(g.campaign, "_pbs_attributes", state)
+    for stage in ("running", "replaced", "ended"):
+        if stage == "replaced":
+            refs = {**refs, first: ["123.pbs"]}
         calls.clear()
         report = g.schedule_after_training(
             output, cfg, ["train.pbs"], ["front.pbs"], field_jobs=refs
@@ -201,7 +221,8 @@ def test_history_scores_wait_only_for_local_labels_and_reuse_older_groups(
                     assert calls[g.case_id(c)] == ["adopt.pbs", *refs[c]]
             assert g.case_id(done) not in calls
             assert "33.pbs" not in calls["report"]
-        live.clear()
+        if stage == "replaced":
+            live.clear()
 
 
 def test_single_history_worker_scores_one_epoch(tmp_path, monkeypatch):
@@ -239,6 +260,10 @@ def test_final_report_reattaches_only_to_a_covering_pbs_dependency(
     calls = []
 
     def submit(cmd, **opts):
+        if cmd[0] == "qstat":
+            return SimpleNamespace(
+                returncode=0, stdout="    job_state = Q\n", stderr=""
+            )
         calls.append(cmd)
         return SimpleNamespace(
             returncode=0, stdout=f"{100 + len(calls)}.gadi", stderr=""
@@ -270,3 +295,34 @@ def test_final_report_reattaches_only_to_a_covering_pbs_dependency(
     assert reserve(["1.gadi", "3.gadi"]) == "102.gadi"
     assert len(calls) == 2
     assert "depend=afterok:1.gadi:3.gadi" in calls[-1]
+    assert all("-f" in cmd for cmd in calls)
+
+
+def test_legacy_afterok_edges_and_released_dependencies(monkeypatch):
+    """Recover matching held jobs, and distinguish successful parents from replacements."""
+    from types import SimpleNamespace
+
+    parent = {"job_state": "F", "Exit_status": "0"}
+
+    def qstat(cmd):
+        if cmd == ["qstat", "-f", "72.gadi"]:
+            raw = "    job_state = H\n    depend = afterany:2.gadi,afterok:1.gadi@host:\n\t3.gadi\n    Priority = 0"
+        else:
+            assert cmd in (["qstat", "-xf", "2.gadi"], ["qstat", "-xf", "4.gadi"])
+            raw = "\n".join(f"    {k} = {v}" for k, v in parent.items())
+        return SimpleNamespace(returncode=0, stdout=raw, stderr="")
+
+    monkeypatch.setattr(g.campaign, "_pbs", qstat)
+    cover = g.campaign._covers_dependencies
+    assert cover("72.gadi", {}, ["1.gadi", "3.gadi", "4.gadi"])
+    parent.update(job_state="Q")
+    assert not cover("72.gadi", {}, ["2.gadi"])
+    parent.update(job_state="F", Exit_status="1")
+    assert not cover("72.gadi", {}, ["4.gadi"])
+    monkeypatch.setattr(
+        g.campaign,
+        "_pbs",
+        lambda cmd: SimpleNamespace(returncode=1, stdout="", stderr="server down"),
+    )
+    with pytest.raises(RuntimeError, match="server down"):
+        cover("72.gadi", {}, ["4.gadi"])

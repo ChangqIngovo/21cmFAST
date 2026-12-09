@@ -27,20 +27,8 @@ case "$action" in
         work=${PC_ISLAND_SUCCESSOR_WORK:-${PC_ISLAND_V3_ROOT:-$runs/pc_island_v3_L256}/$parent}
         runtime=${PC_DISTILLED_RUNTIME:-}
         if [[ -z $runtime ]]; then
-            runtime=$(python3 - "$output/spatial/train/campaign.json" "$output/train/campaign.json" "$study/campaign.json" "$angular/campaign.json" <<'PYR'
-import json, sys
-from pathlib import Path
-for p in map(Path, sys.argv[1:]):
-    if p.is_file():
-        cfg = json.loads(p.read_text())
-        runtime = cfg.get("runtime") or cfg.get("parent")
-        if runtime:
-            print(runtime)
-            break
-else:
-    raise SystemExit("Set PC_DISTILLED_RUNTIME to the existing native runtime directory.")
-PYR
-)
+            runtime=$(PYTHONPATH="$repo" python3 -m research.pc_transfer_emulator.photon_accounting.island_pbs_submit \
+                "${args[@]}" --study "$study" --angular "$angular" --resolve-runtime "$action")
         fi
         PC_MODULES=()
         source "$runtime/runtime.env"

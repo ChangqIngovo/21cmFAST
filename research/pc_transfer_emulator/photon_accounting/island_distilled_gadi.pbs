@@ -5,6 +5,8 @@
 #PBS -l storage=gdata/qp00+scratch/qp00
 #PBS -j oe
 set -euo pipefail
+# PBS releases this job after its score dependencies succeed. No runtime is needed.
+if [[ ${PC_DISTILLED_TASK:?} == report_join_* ]]; then exit 0; fi
 repo=$(git -C "${PBS_O_WORKDIR:?}" rev-parse --show-toplevel)
 runtime=${PC_DISTILLED_RUNTIME:?}
 if ! type module >/dev/null 2>&1; then source /etc/profile.d/modules.sh; fi
