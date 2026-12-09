@@ -12,7 +12,7 @@ extern "C" int native_angles(int n, int ndir, int depth, int threads,
     const int32_t* start, const int32_t* offset, const double* weight,
     const double* source, const double* atoms, double* current,
     double near_gain, double far_gain, double* near, double* far, double* escape) {
-    if (n < 8 || n > 128 || ndir != 96 || depth < 1 || threads < 1 || threads > 32) return 1;
+    if (n < 8 || n > 128 || (ndir != 96 && ndir != 384) || depth < 1 || threads < 1 || threads > 32) return 1;
     constexpr int groups = 32;
     const int count = n*n*n;
     const size_t N = static_cast<size_t>(count);

@@ -27,7 +27,12 @@ from .pretraining_audit import SPLITS
 
 
 def _cached_frozen(
-    path: Path, source: np.ndarray, capacity: np.ndarray, threads: int
+    path: Path,
+    source: np.ndarray,
+    capacity: np.ndarray,
+    threads: int,
+    *,
+    read_only: Path | None = None,
 ) -> tuple:
     signature = _checksum(
         {
@@ -39,8 +44,10 @@ def _cached_frozen(
             "box_cMpc": 256.0,
         }
     )
-    if path.exists():
-        with np.load(path, allow_pickle=False) as cache:
+    for candidate in (path, read_only):
+        if candidate is None or not candidate.exists():
+            continue
+        with np.load(candidate, allow_pickle=False) as cache:
             if str(cache["inputs"]) == signature:
                 field, reserve = cache["xHI"], float(cache["reserve"])
                 if str(cache["receipt"]) == _checksum([_digest(field), reserve]):
@@ -56,7 +63,7 @@ def _cached_frozen(
     return field, reserve
 
 
-def _samples(work: Path, split: str, threads: int):
+def _samples(work: Path, split: str, threads: int, *, cache_dir: Path | None = None):
     coarse, fine = (384, 1536) if split == "blind" else (96, 384)
     for seed in SPLITS[split]:
         for slope in SLOPES:
@@ -66,8 +73,16 @@ def _samples(work: Path, split: str, threads: int):
             native, ref = load_prospective(work, high)
             row = read_prospective(work, high)
             source, capacity = native["s"], native["c"]
-            path = work / "frozen_cache" / f"seed{seed}_{slope}.npz"
-            prior, reserve = _cached_frozen(path, source, capacity, threads)
+            name = f"seed{seed}_{slope}.npz"
+            previous = work / "frozen_cache" / name
+            path = previous if cache_dir is None else cache_dir / name
+            prior, reserve = _cached_frozen(
+                path,
+                source,
+                capacity,
+                threads,
+                read_only=previous if cache_dir is not None else None,
+            )
             yield slope, (seed, source, capacity, prior, reserve, ref, check), row
 
 

@@ -672,3 +672,65 @@ predictions from five to zero. It recovered two of four stable islands;
 the frozen baseline recovered three. The correction's maximum raw and
 normalized power errors were 10.52% and 14.08% across three primary shells.
 The full output is available in [the pilot results](verification/island_pilot_N16.json).
+
+### Revised model for stable neutral islands
+
+The follow-up holds the strong-neutral threshold at xHI > 0.9. The candidates
+are a directional illumination model, a periodic spatial decoder trained with
+a power-spectrum loss, and a model that adjusts neutral odds to close the
+photon budget. Each runs from the same native source and hydrogen fields.
+Validation counts recovered stable islands and predictions with zero overlap.
+It also checks the 95% grid precision/recall and 5% raw and normalized power
+criteria. A model can improve recovery and still miss the power target.
+
+The 32 cMpc experiment fits four independent fields, selects on two, and tests
+against 384/1536-direction transport on three fresh seeds. The controls are
+the frozen dose network, the previous two-seed correction, and that same
+correction fitted to all four new-study training fields. No seed from the
+previous blind result participates in the new experiment.
+
+Validation selected the directional model. On the three blind fields it
+recovered 21 of 22 angularly stable islands, compared with five from either
+fit of the previous correction. Its four zero-overlap predictions were all
+single cells. The original correction produced zero and its four-seed refit
+produced one. Full-field MAE decreased from 0.03381 to 0.01493 against the
+1536-direction reference. Pooled grid precision and recall were 93.37% and
+96.69%. The maximum raw and normalized power errors were 6.84% and 7.40%;
+two fields passed both 5% criteria. The revision did not satisfy all
+promotion criteria.
+
+The [per-seed blind measurements](verification/island_revision_N16/blind.json),
+[validation choice](verification/island_revision_N16/lock.json),
+[fitted forecast](verification/island_revision_N16/forecast.json), and
+[matched 32 cMpc slices](verification/island_revision_N16/blind_slices.png)
+are provided with this revision. Each figure row uses the slice containing the
+most strongly neutral reference cells; all models use the same slice.
+
+```bash
+pkg=research.pc_transfer_emulator.photon_accounting
+python -m "$pkg.island_generalization" --work "$labels" --threads 2
+python -m "$pkg.island_revision_pilot" lock --work "$labels" --output "$out" --threads 2
+python -m "$pkg.island_revision_pilot" blind --work "$labels" --output "$out" --threads 2
+python -m "$pkg.island_revision_figure" --work "$labels" --output "$out" --figure "$out/blind_slices.png" --threads 2
+```
+
+Set `labels` to the label directory and `out` to a new output directory.
+The lock records the fitted coefficients and validation results before reading
+blind fields. Native-only inference uses the signed `forecast.json` bundle:
+
+```bash
+python -m "$pkg.island_revision_report" --bundle "$out/forecast.json" \
+    --native native.npz --output prediction.npz --threads 2
+```
+
+To fit and score the revision on the 256 cMpc Gadi fields at z = 6.5:
+
+```bash
+bash research/pc_transfer_emulator/photon_accounting/run_island_revision_gadi.sh start
+```
+
+This monitors the archived `d0d7e7e2` experiment and submits one new analysis.
+It reuses all completed transports. If the parent study has never been submitted,
+the command first starts its 33 transports and one report. The revision writes
+`revision_results.md`, a signed model, per-field blind scores and original-island
+measurements under `/g/data/qp00/$USER/21cmfast_runs/pc_island_revision_L256_v1/<commit>/`.

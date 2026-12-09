@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+#PBS -P qp00
+#PBS -q normal
+#PBS -l ncpus=32,mem=128GB,jobfs=8GB,walltime=24:00:00
+#PBS -l storage=gdata/qp00+scratch/qp00
+#PBS -j oe
+set -euo pipefail
+output=${PC_REVISION_OUTPUT:?}
+study=${PC_REVISION_STUDY:?}
+parent=${PC_REVISION_PARENT:?}
+repo=$(git -C "${PBS_O_WORKDIR:?}" rev-parse --show-toplevel)
+if ! type module >/dev/null 2>&1; then source /etc/profile.d/modules.sh; fi
+PC_MODULES=()
+source "$parent/runtime.env"
+module --force purge
+module load "${PC_MODULES[@]}"
+runtime_python=$(<"$parent/python_path.txt")
+export CXX
+CXX=$(<"$parent/compiler_path.txt")
+src=$(mktemp -d "${PBS_JOBFS:?}/pc-island-revision.XXXXXXXX")
+git -C "$repo" archive "$(basename "$output")" research tools/validate_lagrangian_slope.py | tar -x -C "$src"
+cd "$src"
+unset PYTHONHOME GOMP_CPU_AFFINITY OMP_PLACES
+export PYTHONPATH="$src:$(<"$parent/native_source_path.txt")"
+export OMP_NUM_THREADS="${PBS_NCPUS:?}" OMP_THREAD_LIMIT="$PBS_NCPUS" OMP_DYNAMIC=FALSE
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+export PYTHONUNBUFFERED=1
+exec "$runtime_python" -m research.pc_transfer_emulator.photon_accounting.island_revision_gadi worker \
+    --study "$study" --output "$output"

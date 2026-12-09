@@ -168,9 +168,23 @@ def load_prospective(work: Path, case: str) -> tuple[dict, np.ndarray]:
     )
 
 
-def audit_prospective_splits(work: Path, cases: Iterable[str]) -> dict:
-    """Check prospective IC hashes across slope arms, angular levels and archived development ICs."""
-    with NamedTemporaryFile(mode="w", newline="", suffix=".csv", dir=work) as temp:
+def audit_prospective_splits(
+    work: Path, cases: Iterable[str], *, audit_directory: Path | None = None
+) -> dict:
+    """Check split isolation using the initial-density fingerprints of individual receipts.
+
+    Parameters
+    ----------
+    work : Path
+        Directory holding the completed transport results.
+    cases : iterable of str
+        Transport case names used in the study.
+    audit_directory : Path, optional
+        Directory for the temporary manifest when reading an immutable parent study.
+    """
+    with NamedTemporaryFile(
+        mode="w", newline="", suffix=".csv", dir=audit_directory or work
+    ) as temp:
         writer = csv.writer(temp)
         writer.writerow(("seed", "split", "ic_sha256", "z", "case"))
         for case in cases:

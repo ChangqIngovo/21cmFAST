@@ -161,7 +161,11 @@ def _object_emphasis(
 
 
 def fit(
-    samples: Iterable[tuple], *, redshift: float = 6.5, box_len: float = 256.0
+    samples: Iterable[tuple],
+    *,
+    redshift: float = 6.5,
+    box_len: float = 256.0,
+    training_seeds: Iterable[int] | None = None,
 ) -> dict:
     """Fit three spatial objectives and one shared inventory using training seeds.
 
@@ -173,6 +177,9 @@ def fit(
         from a realization belong to its prospective seed split.
     redshift, box_len : float
         Redshift and comoving side length of the training coevals.
+    training_seeds : iterable of int, optional
+        Prespecified training realizations for a separate experiment. Defaults
+        to the original prospective campaign.
 
     Returns
     -------
@@ -180,6 +187,7 @@ def fit(
         JSON-serializable coefficients, frozen feature provenance and training seeds.
     """
     rng = np.random.default_rng(416)
+    allowed = set(SPLITS["train"] if training_seeds is None else training_seeds)
     hidden = rng.normal(0, 1, (8, 32))
     bias = rng.normal(0, 0.6, 32)
     width = 1 + len(hidden) + len(bias)
@@ -188,7 +196,7 @@ def fit(
     mass_gram, mass_rhs = np.zeros((3, 3)), np.zeros(3)
     seen, count, shape = set(), 0, None
     for seed, source, capacity, base, reserve, ref, check in samples:
-        if seed not in SPLITS["train"]:
+        if seed not in allowed:
             raise ValueError(f"{seed} is not a prospective training seed")
         s, c = network._fields(source, capacity, redshift, box_len)
         if shape is not None and shape != c.shape:
