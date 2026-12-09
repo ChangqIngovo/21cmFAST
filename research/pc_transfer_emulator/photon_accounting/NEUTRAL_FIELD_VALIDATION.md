@@ -30,3 +30,62 @@ This command reuses the full-history and finite-pulse runs at `b18004fc`. It the
 - The independent dose convergence experiment reuses the 1536-direction, 32-dose reference and compares it with 64 doses on the same field. The extended driver continues to 128 and then 256 doses only for an arm whose preceding change in total unabsorbed photons per H exceeds the larger of `1e-7` and 5% of the finer value. It reports escaped and pending photons separately. The output root is `pc_teacher_dose_convergence_L256`.
 
 The fixed-fluence experiment also accepts native source and capacity arrays directly. See `python -m research.pc_transfer_emulator.photon_accounting.island_monotone_cli --help` for the supplied source multipliers, path lengths, output directory and restart options.
+
+## Native-input neural emulator
+
+The fitted emulator predicts continuous neutral fractions from the emitted photon grid `s`, hydrogen capacity grid `c`, redshift, box side in cMpc and maximum path in box lengths. A periodic residual CNN predicts the spatial field. A second head estimates the combined number of escaped and pending photons per hydrogen atom. The output is bounded and adjusted to the predicted mass-weighted neutral fraction. Inference requires only the JSON weights and the native arrays. Angular and finite-pulse transport supply offline training labels and independent validation fields.
+
+To forecast a coeval from a trained checkpoint:
+
+```bash
+python3 -m research.pc_transfer_emulator.photon_accounting.island_distilled_emulator \
+    --model emulator.json --input native.npz --output forecast.npz \
+    --box-len 256 --redshift 6.5 --periods 8
+```
+
+The output NPZ contains `xHI` and a JSON scalar `diagnostics` with the predicted unabsorbed photon inventory, measured mass and volume fractions, and ledger residual. The small-box pilot and Gadi-calibrated weights are distinct models.
+
+The full Gadi comparison with the previous angular-feature emulator uses both source slopes through both 48-redshift histories. Extra training redshifts use an original training seed. The output root defaults to `/g/data/qp00/$USER/21cmfast_runs/pc_distilled_emulator_L256/<revision>/`. The report records separate errors for spectra, islands, photon inventory, the response to changing source intensity, and the paired rising-minus-falling escape-fraction response.
+
+```bash
+bash research/pc_transfer_emulator/photon_accounting/run_distilled_gadi.sh run
+bash research/pc_transfer_emulator/photon_accounting/run_distilled_gadi.sh status
+```
+
+For an eight-field late-time comparison on an existing reference campaign, use `quick` and `quick-status`. To fit directly from prepared training files, `island_distilled_data` can build and authenticate manifests and `island_distilled_train` exports both heads to a single checkpoint. Additional approximate labels can be supplied for just the spatial head.
+
+```bash
+python3 -m research.pc_transfer_emulator.photon_accounting.island_distilled_train \
+    --calibration train/manifest.json --field-only pretrain/manifest.json \
+    --output emulator.json
+```
+
+### Fit the emulator on Gadi
+
+From a persistent Gadi shell run the following to obtain an independently usable model from the four registered training seeds at redshift 6.5.
+
+```bash
+bash research/pc_transfer_emulator/photon_accounting/run_distilled_gadi.sh train
+```
+
+This command reuses matched training inputs and 1536-direction checkpoints case by case. PBS computes missing training labels, fits both heads, writes `train/emulator.json`, and predicts an example on the worker. `train-status` prints the model, original native input and example forecast paths. The default run root is `/g/data/qp00/$USER/21cmfast_runs/pc_distilled_emulator_L256/<revision>/`. The shell locates the Gadi runtime through the previous training or angular campaign. A standalone installation can set `PC_DISTILLED_RUNTIME` to the native runtime directory containing `runtime.env`, `python_path.txt`, `compiler_path.txt` and `native_source_path.txt`.
+
+To predict another native field on a compute node, supply an NPZ containing `s` and `c` (or `source` and `capacity`). The final three arguments are redshift, box length in cMpc, and propagation length in box periods.
+
+```bash
+bash research/pc_transfer_emulator/photon_accounting/run_distilled_gadi.sh predict native.npz forecast.npz 6.5 256 8
+```
+
+`PC_DISTILLED_MODEL` can point to another fitted checkpoint. The output NPZ contains `xHI` and its photon-budget diagnostics.
+
+### Fit the optional small-island correction
+
+`island_topology_readout` learns a spatial correction on separate calibration seeds while keeping the parent CNN and photon inventory fixed. It uses opposing neighbourhoods and gives small connected neutral components extra training weight. The composite JSON contains both the parent weights and the fitted correction. Calibration seeds must be disjoint from the parent fits. Reserve independent seeds for evaluation.
+
+```bash
+python3 -m research.pc_transfer_emulator.photon_accounting.island_topology_readout fit \
+    --model emulator.json --calibration extra_train/manifest.json --output composite.json
+python3 -m research.pc_transfer_emulator.photon_accounting.island_topology_readout predict \
+    --model composite.json --input native.npz --output forecast.npz \
+    --box-len 256 --redshift 6.5 --periods 8
+```

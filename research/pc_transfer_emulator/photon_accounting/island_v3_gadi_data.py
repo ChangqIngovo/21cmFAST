@@ -48,12 +48,19 @@ def read_result(path):
     return data
 
 
-def native_series(work, seed, scenario):
+def native_series(work, seed, scenario, *, training_epochs=()):
     """Retain every requested epoch for a new untouched initial condition."""
-    if seed not in HISTORY_SEEDS or scenario not in (
-        "fid_flat",
-        "fid_falling",
-        "fid_rising",
+    epochs = tuple(training_epochs) or EPOCHS
+    allowed = SPLITS["train"] if training_epochs else HISTORY_SEEDS
+    if (
+        not set(epochs) <= set(EPOCHS)
+        or seed not in allowed
+        or scenario
+        not in (
+            "fid_flat",
+            "fid_falling",
+            "fid_rising",
+        )
     ):
         raise ValueError("Unregistered history seed or scenario")
     folder = work / "original" / str(seed) / scenario
@@ -66,7 +73,7 @@ def native_series(work, seed, scenario):
             GEOMETRY["dimension"],
             GEOMETRY["highres_dimension"],
             GEOMETRY["box_len"],
-            list(EPOCHS),
+            list(epochs),
             folder,
             astro_overrides=params,
         )
@@ -82,7 +89,7 @@ def native_series(work, seed, scenario):
             raise ValueError(
                 "New history has different initial-condition or native settings"
             )
-        for z in EPOCHS:
+        for z in epochs:
             native._coeval(folder, record, z)
         write(
             folder / "ready.json",
@@ -90,24 +97,26 @@ def native_series(work, seed, scenario):
                 {
                     "seed": seed,
                     "scenario": scenario,
-                    "epochs": list(EPOCHS),
+                    "epochs": list(epochs),
                     "ic": record["initial_density_sha256"],
                 }
             ),
         )
 
 
-def inputs(study, work, seed, z, arm):
+def inputs(study, work, seed, z, arm, *, training_epochs=()):
     """Load the old verified late native field or prepare the matched history coeval."""
     if arm not in ARMS or z not in EPOCHS:
         raise ValueError("Unregistered slope or epoch")
-    if seed in DEVELOPMENT or seed in SPLITS["blind"]:
+    if not training_epochs and (seed in DEVELOPMENT or seed in SPLITS["blind"]):
         if z != LATE:
             raise ValueError("The old prospective archive holds only z=6.5")
         name = prior.prospective_name(seed, arm, 384)
         fields, identity = prior._inputs(study, name)
         return fields, identity["archive_sha256"], identity["ic_sha256"]
-    if seed not in HISTORY_SEEDS:
+    epochs = tuple(training_epochs) or EPOCHS
+    allowed = SPLITS["train"] if training_epochs else HISTORY_SEEDS
+    if seed not in allowed or z not in epochs:
         raise ValueError("Unregistered history seed")
     scenario = f"fid_{arm}"
     records = {}
@@ -116,7 +125,7 @@ def inputs(study, work, seed, z, arm):
         ready = read_result(folder / "ready.json")
         series = json.loads((folder / "native_run.json").read_text())
         if (
-            ready["epochs"] != list(EPOCHS)
+            ready["epochs"] != list(epochs)
             or ready["ic"] != series["initial_density_sha256"]
         ):
             raise ValueError("Incomplete native time series")
@@ -138,10 +147,14 @@ def inputs(study, work, seed, z, arm):
     )
 
 
-def transport(study, work, seed, z, arm, order, threads):
+def transport(study, work, seed, z, arm, order, threads, *, training_epochs=()):
     """Compute an 8L, 32-dose reference, resuming its per-dose checkpoints."""
     case = reference_case(seed, z, arm, order)
-    fields, stamp, ic = inputs(study, work, seed, z, arm)
+    fields, stamp, ic = (
+        inputs(study, work, seed, z, arm, training_epochs=training_epochs)
+        if training_epochs
+        else inputs(study, work, seed, z, arm)
+    )
     s, c = fields["s"], fields["c"]
     dest = work / case
     dest.mkdir(parents=True, exist_ok=True)
@@ -179,7 +192,7 @@ def transport(study, work, seed, z, arm, order, threads):
                 ident,
                 folded=True,
                 retain_doses=TRAINING_DOSES
-                if seed in SPLITS["train"] and order == 1536
+                if z == LATE and seed in SPLITS["train"] and order == 1536
                 else (),
             )
             with np.load(dest / "checkpoint.npz", allow_pickle=False) as cp:
@@ -270,7 +283,9 @@ def reference(study, work, seed, z, arm, order, fields, native_sha, ic):
     return x, reserve
 
 
-def training_prefixes(work, seed, arm, source, capacity, native_sha, ic):
+def training_prefixes(
+    work, seed, arm, source, capacity, native_sha, ic, *, available_only=False
+):
     """Load verified intermediate teacher exposures for this training realization only."""
     if seed not in SPLITS["train"] or arm not in ARMS:
         raise ValueError("Dose histories are restricted to training seeds")
@@ -297,6 +312,8 @@ def training_prefixes(work, seed, arm, source, capacity, native_sha, ic):
     atoms = np.sum(capacity, dtype=np.longdouble)
     for dose in TRAINING_DOSES:
         path = folder / "prefix" / f"dose{dose:02d}.npz"
+        if available_only and not path.exists():
+            continue
         with np.load(path, allow_pickle=False) as cp:
             state, ions = json.loads(str(cp["state"])), cp["ions"]
         seal = state.pop("checksum")

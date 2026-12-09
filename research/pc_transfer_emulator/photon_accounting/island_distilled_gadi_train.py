@@ -1,0 +1,306 @@
+"""Build the production 8L emulator from the four registered training seeds alone."""
+
+import argparse
+import json
+import sys
+import time
+from collections.abc import Iterator
+from pathlib import Path
+
+from . import island_distilled_emulator as model
+from . import island_distilled_gadi as g
+
+Z = g.data.LATE
+
+
+def _original(study: Path, seed: int, scenario: str) -> Path:
+    return study / "prospective" / "original" / f"seed{seed}" / scenario
+
+
+def _matched(root: Path, seed: int, arm: str) -> Path:
+    return root / "prospective" / "native" / f"fid_{arm}" / f"seed{seed}" / f"z{Z:g}"
+
+
+def design(
+    output: Path, study: Path, archive: Path, revision: str, runtime: Path
+) -> dict:
+    """Select existing native and teacher inputs per case before submitting jobs."""
+    labels = output / "labels" / revision
+    rows, original = [], {}
+    for seed in g.data.SPLITS["train"]:
+        for arm in g.data.ARMS:
+            dest = _matched(study, seed, arm)
+            present = all(
+                (dest / n).is_file()
+                for n in ("match.json", "stock_receipt.json", "native.npz")
+            )
+            source = study if present else labels
+            ref = g.data.reference_case(seed, Z, arm, 1536)
+            previous = present and (archive / ref / "result.json").is_file()
+            rows.append(
+                {
+                    "seed": seed,
+                    "arm": arm,
+                    "source": str(source),
+                    "reference": str(archive if previous else labels),
+                }
+            )
+            if not present:
+                for sc in ("fid_flat", f"fid_{arm}"):
+                    prior = _original(study, seed, sc)
+                    original[f"{seed}_{sc}"] = all(
+                        (prior / n).is_file()
+                        for n in ("native_run.json", f"z{Z:g}.json", f"z{Z:g}.npz")
+                    )
+    return {
+        "schema": "native-distilled-training-L256-v1",
+        "revision": revision,
+        "runtime": str(runtime),
+        "study": str(study),
+        "archive": str(archive),
+        "labels": str(labels),
+        "cases": rows,
+        "archived_original": original,
+    }
+
+
+def _jobs(cfg: dict, output: Path) -> dict:
+    labels, tasks = Path(cfg["labels"]), {}
+    for row in cfg["cases"]:
+        seed, arm = row["seed"], row["arm"]
+        if row["reference"] != str(labels):
+            continue
+        deps = []
+        if row["source"] == str(labels):
+            for sc in ("fid_flat", f"fid_{arm}"):
+                if not cfg["archived_original"][f"{seed}_{sc}"]:
+                    name = f"standalone_native_{seed}_{sc}"
+                    tasks[name] = (
+                        labels / "original" / str(seed) / sc / "ready.json",
+                        (),
+                        ("native", seed, sc),
+                    )
+                    deps.append(name)
+        key = g.data.reference_case(seed, Z, arm, 1536)
+        tasks[f"standalone_label_{seed}_{arm}"] = (
+            labels / key / "result.json",
+            deps,
+            ("label", row),
+        )
+    tasks["standalone_fit"] = (
+        output / "trained.json",
+        tuple(k for k in tasks if k.startswith("standalone_label_")),
+        ("fit",),
+    )
+    return tasks
+
+
+def _match(cfg: dict, seed: int, arm: str) -> None:
+    study, labels = Path(cfg["study"]), Path(cfg["labels"])
+    records = {}
+    for sc in ("fid_flat", f"fid_{arm}"):
+        if cfg["archived_original"][f"{seed}_{sc}"]:
+            records[sc] = g.data.prior._parent_series(study / "prospective", sc, seed)
+        else:
+            folder = labels / "original" / str(seed) / sc
+            ready = g.data.read_result(folder / "ready.json")
+            series = json.loads((folder / "native_run.json").read_text())
+            if (ready["seed"], ready["scenario"], ready["epochs"], ready["ic"]) != (
+                seed,
+                sc,
+                [Z],
+                series["initial_density_sha256"],
+            ):
+                raise ValueError("Training history has another IC, arm or redshift")
+            records[sc] = folder, series
+    if len({r[1]["initial_density_sha256"] for r in records.values()}) != 1:
+        raise ValueError("Mismatched flat and slope initial conditions")
+    nominal = json.loads(g.data.stock.TEMPLATE.read_text())["astro_params"]["POP2_ION"]
+    g.data.native._match_epoch(
+        labels / "prospective", f"fid_{arm}", seed, Z, records, nominal
+    )
+
+
+def _samples(cfg: dict) -> Iterator[dict]:
+    for row in cfg["cases"]:
+        s, a = row["seed"], row["arm"]
+        root, work = Path(row["source"]), Path(row["reference"])
+        inputs, sha, ic = g.data.inputs(root, work, s, Z, a)
+        yield from g._exposures(root, work, s, a, inputs, sha, ic, available_only=True)
+
+
+def worker(output: Path, task: str, threads: int) -> None:
+    """Compute one missing training input, labelled coeval or trained checkpoint."""
+    cfg = g.data.read_result(output / "campaign.json")
+    stages = _jobs(cfg, output)
+    receipt, _, args = stages[task]
+    with g.campaign._lock(output / "locks", task):
+        if receipt.exists():
+            g.data.read_result(receipt)
+            return
+        op = args[0]
+        labels = Path(cfg["labels"])
+        if op == "native":
+            _, seed, scenario = args
+            g.data.native_series(labels, seed, scenario, training_epochs=(Z,))
+        elif op == "label":
+            row = args[1]
+            seed, arm, root = row["seed"], row["arm"], Path(row["source"])
+            if root == labels:
+                _match(cfg, seed, arm)
+            g.data.transport(root, labels, seed, Z, arm, 1536, threads)
+        else:
+            dest = output / "emulator.json"
+            if not dest.is_file():
+                g.fit(
+                    Path(cfg["study"]),
+                    labels,
+                    output,
+                    extra=None,
+                    sample_factory=lambda: _samples(cfg),
+                )
+            trained = model.load(dest)
+            first = cfg["cases"][0]
+            native = (
+                _matched(Path(first["source"]), first["seed"], first["arm"])
+                / "native.npz"
+            )
+            example = output / "example_xHI.npz"
+            model.main(
+                [
+                    "--model",
+                    str(dest),
+                    "--input",
+                    str(native),
+                    "--output",
+                    str(example),
+                    "--redshift",
+                    str(Z),
+                    "--box-len",
+                    "256",
+                    "--periods",
+                    "8",
+                ]
+            )
+            g._save(
+                receipt,
+                g.data.signed(
+                    {
+                        "model": str(dest),
+                        "sha256": trained["sha256"],
+                        "example_input": str(native),
+                        "example_output": str(example),
+                        "redshift": Z,
+                        "box_len": 256,
+                        "periods": 8,
+                        "purpose": "training-input inference example",
+                    }
+                ),
+            )
+
+
+def _done(output: Path) -> bool:
+    path = output / "trained.json"
+    if not path.is_file():
+        return False
+    trained = g.data.read_result(path)
+    if (
+        model.load(output / "emulator.json")["sha256"] != trained["sha256"]
+        or not Path(trained["example_output"]).is_file()
+    ):
+        raise ValueError("Trained model or example output missing or inconsistent")
+    return True
+
+
+def submit(
+    output: Path, study: Path, archive: Path, revision: str, runtime: Path
+) -> None:
+    """Attach the fit to missing training-only PBS jobs, resuming the pinned plan."""
+    with g.campaign._lock(output, "submit"):
+        meta = output / "campaign.json"
+        if not meta.exists():
+            g._save(
+                meta, g.data.signed(design(output, study, archive, revision, runtime))
+            )
+        cfg = g.data.read_result(meta)
+        if (cfg["study"], cfg["archive"], cfg["revision"], cfg["runtime"]) != (
+            str(study),
+            str(archive),
+            revision,
+            str(runtime),
+        ):
+            raise ValueError(
+                "Existing emulator training directory belongs to different source archives"
+            )
+        if _done(output):
+            return
+        repo = Path(__file__).resolve().parents[3]
+        ids = {}
+        for task, (receipt, deps, _) in _jobs(cfg, output).items():
+            if receipt.exists():
+                g.data.read_result(receipt)
+                continue
+            env = {
+                "PC_DISTILLED_TASK": task,
+                "PC_DISTILLED_OUTPUT": str(output),
+                "PC_DISTILLED_RUNTIME": str(runtime),
+                "PC_DISTILLED_REVISION": revision,
+            }
+            ids[task] = g.campaign._launch(
+                repo, revision, output, task, g.WORKER, env, [ids.get(d) for d in deps]
+            )
+
+
+def monitor(output: Path, *, wait: bool) -> None:
+    """Report training progress and print direct inference inputs when complete."""
+    if not (output / "campaign.json").is_file():
+        sys.stdout.write(
+            f"Training has not started. Model location: {output / 'emulator.json'}\n"
+        )
+        return
+    cfg = g.data.read_result(output / "campaign.json")
+    jobs = _jobs(cfg, output)
+    while not _done(output):
+        needed = {k for k, (p, _, _) in jobs.items() if not p.is_file()}
+        sys.stdout.write(
+            f"Remaining training tasks: {len(needed)}. Model: {output / 'emulator.json'}\n"
+        )
+        sys.stdout.flush()
+        if not wait:
+            return
+        missing = [(output / "successor_jobs.json", t) for t in sorted(needed)]
+        failure = g.campaign._terminal(missing)
+        if failure and not jobs[failure[0][1]][0].is_file():
+            raise SystemExit(failure[1])
+        if needed:
+            time.sleep(60)
+    result = g.data.read_result(output / "trained.json")
+    sys.stdout.write(
+        f"Trained model: {result['model']}\nNative example: {result['example_input']}\nPredicted xHI: {result['example_output']}\n"
+    )
+
+
+def main() -> None:
+    """Submit missing training work or inspect an already trained model."""
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("action", choices=("train", "train-status"))
+    cli.add_argument("--output", required=True, type=Path)
+    cli.add_argument("--study", required=True, type=Path)
+    cli.add_argument("--archive", required=True, type=Path)
+    cli.add_argument("--runtime", required=True, type=Path)
+    cli.add_argument("--revision", required=True)
+    a = cli.parse_args()
+    output = a.output.resolve()
+    if a.action == "train":
+        submit(
+            output,
+            a.study.resolve(),
+            a.archive.resolve(),
+            a.revision,
+            a.runtime.resolve(),
+        )
+    monitor(output, wait=a.action == "train")
+
+
+if __name__ == "__main__":
+    main()

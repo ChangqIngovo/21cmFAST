@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+#PBS -P qp00
+#PBS -q normal
+#PBS -l ncpus=32,mem=128GB,jobfs=8GB,walltime=24:00:00
+#PBS -l storage=gdata/qp00+scratch/qp00
+#PBS -j oe
+set -euo pipefail
+repo=$(git -C "${PBS_O_WORKDIR:?}" rev-parse --show-toplevel)
+runtime=${PC_DISTILLED_RUNTIME:?}
+if ! type module >/dev/null 2>&1; then source /etc/profile.d/modules.sh; fi
+PC_MODULES=()
+source "$runtime/runtime.env"
+module --force purge
+module load "${PC_MODULES[@]}"
+src=$(mktemp -d "${PBS_JOBFS:?}/pc-distilled.XXXXXXXX")
+git -C "$repo" archive "${PC_DISTILLED_REVISION:?}" research tools/validate_lagrangian_slope.py | tar -x -C "$src"
+cd "$src"
+unset PYTHONHOME GOMP_CPU_AFFINITY OMP_PLACES
+export PYTHONPATH="$src:$(<"$runtime/native_source_path.txt")"
+export OMP_NUM_THREADS="${PBS_NCPUS:?}" OMP_THREAD_LIMIT="$PBS_NCPUS" OMP_DYNAMIC=FALSE
+CXX=$(<"$runtime/compiler_path.txt")
+export CXX OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1
+exec "$(<"$runtime/python_path.txt")" -m research.pc_transfer_emulator.photon_accounting.island_distilled_gadi worker --output "${PC_DISTILLED_OUTPUT:?}" --task "${PC_DISTILLED_TASK:?}" --threads "$PBS_NCPUS"

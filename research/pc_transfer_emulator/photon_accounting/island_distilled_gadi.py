@@ -1,0 +1,656 @@
+"""Fit a native-input emulator and compare it to the frozen front on the L256 archive."""
+
+import argparse
+import json
+import sys
+import time
+from collections.abc import Callable, Iterator
+from functools import partial
+from pathlib import Path
+from statistics import median
+
+import numpy as np
+
+from research.pc_transfer_emulator.gadi_campaign.submit import _save
+
+from . import island_front_compare as paired
+from . import island_front_path_model as front
+from . import island_history_steps as history
+from . import island_path_forecast as legacy
+from . import island_sparse_gadi as archived
+from . import island_successor_gadi as campaign
+from . import island_successor_gadi_score as paths
+from . import island_v3_gadi_data as data
+from . import island_v3_study as scoring
+from .island_path_forecast_score import _contrast
+
+WORKER = "research/pc_transfer_emulator/photon_accounting/island_distilled_gadi.pbs"
+FACTORS = (0.999, 0.99999, 1.0, 1.00001, 1.001)
+REFERENCE = "b18004fcb766cd8507c2e463616b3c2ba0333f3f"
+PARENT = "7b3a1233e1df070a58307b20e15219085f856b4d"
+METHODS = ("front", "distilled")
+TRAIN_EPOCHS = (12.0, 9.0, 7.0, 6.0, 5.0)
+TRAIN_SEED = data.SPLITS["train"][0]
+Case = tuple[str, int, str, float, int]
+
+
+def cases(full: bool = True) -> Iterator[Case]:
+    """Yield the preregistered independent seeds, epochs, paths and slope arms."""
+    for cohort, seed, arm, z in campaign._cases():
+        if cohort != "historical" and (full or cohort != "history"):
+            yield cohort, seed, arm, z, 8
+    if not full:
+        return
+    for periods in (8, *paths.LONG):
+        for arm in data.ARMS:
+            yield "historical", 107097, arm, data.LATE, periods
+
+
+def case_id(case: Case) -> str:
+    """Identify a single scored field."""
+    cohort, seed, arm, z, periods = case
+    return f"{cohort}_{seed}_{arm}_z{z:g}_p{periods}"
+
+
+def task_id(case: Case) -> str:
+    """Group four adjacent coevals per history worker."""
+    cohort, seed, arm, z, _ = case
+    if cohort == "history":
+        return f"{cohort}_{seed}_{arm}_{data.EPOCHS.index(z) // 4}"
+    return case_id(case)
+
+
+def _exposures(
+    study: Path,
+    work: Path,
+    seed: int,
+    arm: str,
+    fields: dict,
+    sha: str,
+    ic: str,
+    *,
+    available_only: bool = False,
+) -> Iterator[dict]:
+    """Read one authenticated reference and its training-only prefix checkpoints."""
+    source, capacity = fields["s"], fields["c"]
+    fine, left = data.reference(
+        study, work, seed, data.LATE, arm, 1536, fields, sha, ic
+    )
+    atoms = float(capacity.sum(dtype=np.longdouble))
+    prefix_args = {"available_only": True} if available_only else {}
+    exposures = data.training_prefixes(
+        work, seed, arm, source, capacity, sha, ic, **prefix_args
+    )
+    for doses, target, reserve in [*exposures, (32, fine, left / atoms)]:
+        yield {
+            "seed": seed,
+            "arm": arm,
+            "native_sha": sha,
+            "ic": ic,
+            "doses": doses,
+            "s": source if doses == 32 else source * (doses / 32),
+            "c": capacity,
+            "xhi": target,
+            "unabsorbed_per_H": reserve,
+            "redshift": data.LATE,
+            "box_len": 256.0,
+            "periods": 8,
+        }
+
+
+def training(study: Path, work: Path, extra: Path | None = None) -> Iterator[dict]:
+    """Read only predeclared training seeds and their signed nominal and partial exposures."""
+    for seed in data.SPLITS["train"]:
+        for arm in data.ARMS:
+            fields, sha, ic = data.inputs(study, work, seed, data.LATE, arm)
+            yield from _exposures(study, work, seed, arm, fields, sha, ic)
+
+    if extra is not None:
+        for arm in data.ARMS:
+            _, _, original_ic = data.inputs(study, work, TRAIN_SEED, data.LATE, arm)
+            for z in TRAIN_EPOCHS:
+                fields, sha, ic = data.inputs(
+                    study, extra, TRAIN_SEED, z, arm, training_epochs=TRAIN_EPOCHS
+                )
+                if ic != original_ic:
+                    raise ValueError(
+                        "Multiepoch training field does not match the archived training seed"
+                    )
+                xhi, left = data.reference(
+                    study, extra, TRAIN_SEED, z, arm, 1536, fields, sha, ic
+                )
+                c = fields["c"]
+                yield {
+                    "seed": TRAIN_SEED,
+                    "arm": arm,
+                    "native_sha": sha,
+                    "ic": ic,
+                    "doses": 32,
+                    "s": fields["s"],
+                    "c": c,
+                    "xhi": xhi,
+                    "unabsorbed_per_H": float(left / c.sum(dtype=np.longdouble)),
+                    "redshift": z,
+                    "box_len": 256.0,
+                    "periods": 8,
+                }
+
+
+def _training_jobs(output: Path) -> dict:
+    """Map native/transport job names to receipts and dependencies for the training-only seed."""
+    tasks = {}
+    for sc in ("fid_flat", *(f"fid_{a}" for a in data.ARMS)):
+        name = "training_native_" + sc
+        tasks[name] = (
+            output / "original" / str(TRAIN_SEED) / sc / "ready.json",
+            (),
+            (sc,),
+        )
+    for z in TRAIN_EPOCHS:
+        for arm in data.ARMS:
+            label = data.reference_case(TRAIN_SEED, z, arm, 1536)
+            tasks["training_" + label] = (
+                output / label / "result.json",
+                ("training_native_fid_flat", "training_native_fid_" + arm),
+                (z, arm),
+            )
+    return tasks
+
+
+def fit(
+    study: Path,
+    work: Path,
+    output: Path,
+    *,
+    extra: Path | None,
+    sample_factory: Callable | None = None,
+) -> None:
+    """Fit two native-input predictors on registered coevals and publish one checkpoint."""
+    from . import island_distilled_emulator as emulator
+    from . import island_distilled_field, island_learned_inventory
+
+    records = []
+    samples = sample_factory or partial(training, study, work, extra)
+
+    def field_rows():
+        for row in samples():
+            record = {
+                k: row[k]
+                for k in ("seed", "arm", "native_sha", "ic", "doses", "redshift")
+            }
+            records.append(
+                {
+                    **record,
+                    "xhi_sha256": data.teacher._digest(row["xhi"]),
+                    "unabsorbed_per_H": row["unabsorbed_per_H"],
+                }
+            )
+            yield tuple(
+                row[k]
+                for k in ("seed", "s", "c", "xhi", "redshift", "box_len", "periods")
+            )
+
+    seeds = data.SPLITS["train"]
+    field_model = island_distilled_field.fit(field_rows(), training_seeds=seeds)
+    inventory_model = island_learned_inventory.fit(samples(), training_seeds=seeds)
+    trained = emulator.package_model(
+        field_model,
+        inventory_model,
+        training={
+            "cases": records,
+            "direction_count": 1536,
+            "seeds": list(seeds),
+            "redshifts": sorted({r["redshift"] for r in records}),
+        },
+    )
+    emulator.save(output / "emulator.json", trained)
+
+
+def _config(output: Path) -> tuple[dict, list[Path]]:
+    cfg = data.read_result(output / "campaign.json")
+    return cfg, [Path(cfg[k]) for k in ("study", "work", "previous", "fine", "coarse")]
+
+
+def inputs_for(
+    case: Case, study: Path, work: Path, fine_root: Path, coarse_root: Path
+) -> tuple:
+    """Read matching native inputs, 384/1536 references and historical island coordinates."""
+    cohort, seed, arm, z, periods = case
+    if cohort != "historical":
+        s, c, fine, coarse, remaining, coords, _, ident = paired._gadi_case(
+            study, work, seed, arm, z
+        )
+        if fine is None or coarse is None:
+            raise FileNotFoundError(
+                f"Paired 384/1536 references missing for {case_id(case)}"
+            )
+        return s, c, fine, coarse, remaining, coords, ident
+    if periods == 8:
+        s, c, _, coarse, fine, ledger, coords = archived._references(
+            study, fine_root, arm
+        )
+    else:
+        s, c, _ = paths.path._inputs("historical", study, arm, need_baseline=False)
+        fine, ledger, _ = paths._read_ref(fine_root, arm, periods, 1536, s, c)
+        coarse, _, _ = paths._read_ref(coarse_root, arm, periods, 384, s, c)
+        coords = paths._focus(study, arm)
+    return s, c, fine, coarse, ledger["escaped"] + ledger["pending"], coords, {}
+
+
+def score_case(case: Case, predictors: dict[str, Callable], inputs: tuple) -> dict:
+    """Measure two warm predictions per method and evaluate all registered field gates."""
+    _, _, _, z, _ = case
+    s, c, fine, coarse, reserve, coords, ident = inputs
+    nominals, metrics = {}, {}
+    for predict in predictors.values():
+        # Warm up compilation and feature caches outside the paired timings.
+        predict(s, c)
+    walls = {name: [] for name in predictors}
+    for order in (tuple(predictors), tuple(reversed(predictors))):
+        for name in order:
+            start = time.perf_counter()
+            x, audit = predictors[name](s, c)
+            walls[name].append(time.perf_counter() - start)
+            if name in nominals and not np.allclose(
+                x, nominals[name][0], atol=1e-12, rtol=0
+            ):
+                raise ArithmeticError("Repeated inference changed the prediction")
+            nominals[name] = x, audit
+    for name, predict in predictors.items():
+        x, audit = nominals[name]
+        d = scoring.assess(x, fine, coarse, s, c, z, 256.0, audit, reserve)
+        varied = [x if f == 1 else predict(f * s, c)[0] for f in FACTORS]
+        metrics[name] = {
+            **d,
+            "response": scoring.response_metrics(varied),
+            "wall_seconds": walls[name],
+            "median_wall_seconds": median(walls[name]),
+            "prediction_sha256": data.teacher._digest(x),
+        }
+    return {
+        "case": list(case),
+        "sources": {
+            **ident,
+            **{
+                k: data.teacher._digest(v)
+                for k, v in (
+                    ("source", s),
+                    ("capacity", c),
+                    ("reference_1536", fine),
+                    ("reference_384", coarse),
+                )
+            },
+        },
+        "methods": metrics,
+        "source_multipliers": FACTORS,
+        "regions": paired._focus(
+            coords,
+            {"d1536": fine, "d384": coarse, **{n: a[0] for n, a in nominals.items()}},
+        ),
+    }
+
+
+def _receipt(output: Path, case: Case, identity: dict | None) -> dict | None:
+    path = output / "scores" / (case_id(case) + ".json")
+    if not path.exists():
+        return None
+    result = data.read_result(path)
+    if result.get("case") != list(case) or result.get("identity") != identity:
+        raise ValueError(f"Score belongs to another case or model at {path}")
+    return result
+
+
+def _models(previous: Path, work: Path, output: Path) -> tuple[dict, dict, dict]:
+    from . import island_distilled_emulator as emulator
+
+    base = legacy.load_bundle(work / "selection.json", candidate="monotone_surrogate")
+    prior = front.attach(base, previous / "front.json")
+    student = emulator.load(output / "emulator.json")
+    identity = {
+        "front": prior["model_sha256"],
+        "distilled": data.teacher._checksum(student),
+    }
+    return student, prior, identity
+
+
+def _worker(output: Path, task: str, threads: int):
+    from . import island_distilled_emulator as emulator
+
+    if task.startswith("standalone_"):
+        from . import island_distilled_gadi_train as standalone
+
+        return standalone.worker(output, task, threads)
+    cfg, (study, work, previous, fine, coarse) = _config(output)
+    with campaign._lock(output / "locks", task):
+        if cfg["multi_epoch"] and task.startswith("training_"):
+            receipt, _, args = _training_jobs(output)[task]
+            if receipt.exists():
+                data.read_result(receipt)
+            elif len(args) == 1:
+                data.native_series(
+                    output, TRAIN_SEED, *args, training_epochs=TRAIN_EPOCHS
+                )
+            else:
+                z, arm = args
+                data.transport(
+                    study,
+                    output,
+                    TRAIN_SEED,
+                    z,
+                    arm,
+                    1536,
+                    threads,
+                    training_epochs=TRAIN_EPOCHS,
+                )
+            return
+        if task == "fit":
+            if not (output / "emulator.json").exists():
+                fit(study, work, output, extra=output if cfg["multi_epoch"] else None)
+            emulator.load(output / "emulator.json")
+            return
+        student, prior, identity = _models(previous, work, output)
+        if task == "report":
+            return report(output, identity, write=True)
+        subset = [c for c in cases(cfg["multi_epoch"]) if task_id(c) == task]
+        if not subset:
+            raise ValueError(f"Unknown evaluation task {task}")
+        dest = output / "scores"
+        dest.mkdir(parents=True, exist_ok=True)
+        for case in subset:
+            if _receipt(output, case, identity):
+                continue
+            _, _, _, z, periods = case
+            geo = {"redshift": z, "box_len": 256.0, "periods": periods}
+            predictions = {
+                "front": partial(legacy.forecast, prior, threads=threads, **geo),
+                "distilled": partial(emulator.predict, student, **geo),
+            }
+            row = score_case(
+                case, predictions, inputs_for(case, study, work, fine, coarse)
+            )
+            _save(
+                dest / (case_id(case) + ".json"),
+                data.signed({**row, "identity": identity}),
+            )
+
+
+def report(output: Path, identity: dict | None, *, write: bool) -> dict:
+    """Aggregate all fields, paired slope contrasts, and adjacent-redshift changes."""
+    missing, rows, pairs = [], [], {}
+    metrics = {n: [] for n in METHODS}
+    failed = {n: [] for n in METHODS}
+    full = data.read_result(output / "campaign.json")["multi_epoch"]
+    for case in cases(full):
+        cohort, seed, arm, z, p = case
+        row = _receipt(output, case, identity) if identity else None
+        if not row:
+            missing.append(case_id(case))
+            continue
+        rows.append((case, row))
+        pairs.setdefault((cohort, seed, z, p), {})[arm] = row["methods"]
+        for name in METHODS:
+            d = row["methods"][name]
+            gates = {**d["gates"], "source_response": d["response"]["pass"]}
+            metrics[name].append(d)
+            if not all(gates.values()):
+                failed[name].append(
+                    {
+                        "case": case_id(case),
+                        "failed": [k for k, v in gates.items() if not v],
+                    }
+                )
+    contrasts = []
+    for (cohort, seed, z, p), pair in pairs.items():
+        if len(pair) != len(data.ARMS):
+            continue
+        comparisons = {}
+        for n in METHODS:
+            c = _contrast(pair["rising"][n], pair["falling"][n])
+            for quantity in ("volume", "mass"):
+                c[quantity]["rising_minus_falling_pp"] = c[quantity].pop(
+                    "dense_minus_diffuse_pp"
+                )
+            comparisons[n] = c
+            if not c["pass"]:
+                failed[n].append(
+                    {
+                        "seed": seed,
+                        "z": z,
+                        "cohort": cohort,
+                        "periods": p,
+                        "failed": ["slope"],
+                    }
+                )
+        contrasts.append(
+            {
+                "cohort": cohort,
+                "seed": seed,
+                "z": z,
+                "periods": p,
+                "models": comparisons,
+            }
+        )
+    summary = {}
+    for n, ds in metrics.items():
+        if ds:
+            summary[n] = {
+                "fields": len(ds),
+                "mean_mae": float(np.mean([d["mae"] for d in ds])),
+                "stable_islands_found": sum(
+                    d["islands"]["stable_teacher_islands_recovered"] for d in ds
+                ),
+                "stable_islands": sum(
+                    d["islands"]["stable_teacher_islands"] for d in ds
+                ),
+                "false_islands": sum(d["islands"]["false_islands"] for d in ds),
+                "worst_raw_power_error": max(
+                    (
+                        d["power"]["raw_max"]
+                        for d in ds
+                        if d["power"]["raw_max"] is not None
+                    ),
+                    default=None,
+                ),
+                "worst_normalized_power_error": max(
+                    (
+                        d["power"]["normalized_max"]
+                        for d in ds
+                        if d["power"]["normalized_max"] is not None
+                    ),
+                    default=None,
+                ),
+                "max_ledger_residual": max(d["relative_photon_residual"] for d in ds),
+            }
+    ratios = [
+        r["methods"]["distilled"]["median_wall_seconds"]
+        / r["methods"]["front"]["median_wall_seconds"]
+        for _, r in rows
+    ]
+    elapsed = median(ratios) if ratios else None
+    histories = {
+        str(seed): {
+            n: history.changes(
+                [
+                    (z, arm, row["methods"][n])
+                    for (group, sid, arm, z, _p), row in rows
+                    if group == "history" and sid == seed
+                ],
+                data.EPOCHS,
+                data.ARMS,
+            )
+            for n in METHODS
+        }
+        for seed in (data.HISTORY_SEEDS if full else ())
+    }
+    result = {
+        "schema": "paired-distilled-L256-v1",
+        "scope": "full" if full else "late-only",
+        "output": str(output),
+        "model_identity": identity,
+        "complete": not missing,
+        "completed": len(rows),
+        "expected": len(rows) + len(missing),
+        "missing": missing,
+        "summary": summary,
+        "failed_gates": failed,
+        "slopes": contrasts,
+        "adjacent_redshift_steps": histories,
+        "median_distilled_over_front_wall": elapsed,
+        "all_scientific_gates_pass": not missing and not failed["distilled"],
+        "at_least_as_fast_as_front": elapsed <= 1 if elapsed is not None else None,
+    }
+    if write:
+        _save(output / "summary.json", data.signed(result))
+    sys.stdout.write(
+        f"Scored {len(rows)}/{result['expected']}. Model {output / 'emulator.json'}. Report {output / 'summary.json'}.\n"
+    )
+    return result
+
+
+def schedule(output: Path, cfg: dict) -> None:
+    """Deduplicate PBS submissions and make evaluation depend on the frozen checkpoint."""
+    repo = Path(__file__).resolve().parents[3]
+    with campaign._lock(output, "submit"):
+        campaign._pin(output / "campaign.json", data.signed(cfg))
+        for key in (
+            ("study", "work", "previous", "fine", "coarse")
+            if cfg["multi_epoch"]
+            else ("study", "work", "previous")
+        ):
+            if not Path(cfg[key]).is_dir():
+                raise FileNotFoundError(
+                    f"Missing {key} archive at {cfg[key]}; use the run action to complete the reference campaign"
+                )
+
+        def launch(task, deps=()):
+            env = {
+                "PC_DISTILLED_TASK": task,
+                "PC_DISTILLED_OUTPUT": str(output),
+                "PC_DISTILLED_REVISION": cfg["revision"],
+                "PC_DISTILLED_RUNTIME": cfg["runtime"],
+            }
+            return campaign._launch(
+                repo, cfg["revision"], output, task, WORKER, env, deps
+            )
+
+        identity = None
+        if (output / "emulator.json").is_file():
+            _, _, identity = _models(Path(cfg["previous"]), Path(cfg["work"]), output)
+        training_ids = {}
+        if cfg["multi_epoch"] and not identity:
+            for task, (path, deps, _) in _training_jobs(output).items():
+                if not path.exists():
+                    training_ids[task] = launch(
+                        task, [training_ids.get(d) for d in deps]
+                    )
+        fit_job = None if identity else launch("fit", list(training_ids.values()))
+        todo = sorted(
+            {
+                task_id(c)
+                for c in cases(cfg["multi_epoch"])
+                if not _receipt(output, c, identity)
+            }
+        )
+        deps = [launch(t, [fit_job]) for t in todo]
+        if deps:
+            launch("report", deps)
+        else:
+            report(output, identity, write=True)
+
+
+def watch(output: Path) -> dict:
+    """Wait for independent field results, reporting failed PBS jobs and logs."""
+    last = None
+    while True:
+        cfg, (_, work, previous, _, _) = _config(output)
+        have_model = (output / "emulator.json").is_file()
+        if have_model:
+            _, _, identity = _models(previous, work, output)
+            undone = {
+                task_id(c)
+                for c in cases(cfg["multi_epoch"])
+                if not _receipt(output, c, identity)
+            }
+        else:
+            undone = {"fit"}
+            if cfg["multi_epoch"]:
+                undone.update(
+                    task
+                    for task, (path, _, _) in _training_jobs(output).items()
+                    if not path.exists()
+                )
+        if not undone:
+            return report(output, identity, write=True)
+        if len(undone) != last:
+            sys.stdout.write(f"{len(undone)} pending task groups in {output}\n")
+            sys.stdout.flush()
+            last = len(undone)
+        failed = campaign._terminal(
+            [(output / "successor_jobs.json", t) for t in sorted(undone)]
+        )
+        if failed:
+            # A worker may have atomically published its final output between the scan and qstat.
+            task = failed[0][1]
+            if (
+                task.startswith("training_")
+                and _training_jobs(output)[task][0].is_file()
+            ):
+                continue
+            if task == "fit" and (output / "emulator.json").is_file():
+                continue
+            if have_model and all(
+                _receipt(output, c, identity)
+                for c in cases(cfg["multi_epoch"])
+                if task_id(c) == task
+            ):
+                continue
+            raise SystemExit(failed[1])
+        time.sleep(60)
+
+
+def main() -> None:
+    """Run the PBS submission, worker, monitoring or report command."""
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("action", choices=("submit", "worker", "watch", "status"))
+    cli.add_argument("--output", type=Path, required=True)
+    cli.add_argument("--previous", type=Path)
+    cli.add_argument("--revision")
+    cli.add_argument("--late-only", action="store_true")
+    cli.add_argument("--task")
+    cli.add_argument("--threads", type=int, default=1)
+    args = cli.parse_args()
+    output = args.output.resolve()
+    if args.action == "worker":
+        _worker(output, args.task, args.threads)
+    elif args.action == "submit":
+        previous = args.previous.resolve()
+        upstream = json.loads((previous / "campaign.json").read_text())
+        if (
+            previous.name != REFERENCE
+            or upstream["revision"] != REFERENCE
+            or Path(upstream["work"]).name != PARENT
+        ):
+            raise ValueError("Wrong reference revision or training split")
+        cfg = {k: upstream[k] for k in ("study", "work", "fine", "coarse")}
+        cfg.update(
+            multi_epoch=not args.late_only,
+            previous=str(previous),
+            revision=args.revision,
+            runtime=json.loads((Path(cfg["study"]) / "campaign.json").read_text())[
+                "parent"
+            ],
+        )
+        schedule(output, cfg)
+    elif args.action == "watch":
+        watch(output)
+    elif (output / "campaign.json").is_file() and (output / "emulator.json").is_file():
+        _, (_, work, previous, _, _) = _config(output)
+        report(output, _models(previous, work, output)[2], write=False)
+    else:
+        sys.stdout.write(
+            f"Awaiting fitted emulator at {output / 'emulator.json'}. Report {output / 'summary.json'}.\n"
+        )
+
+
+if __name__ == "__main__":
+    main()
