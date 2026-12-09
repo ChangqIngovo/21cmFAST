@@ -62,15 +62,15 @@ python3 -m research.pc_transfer_emulator.photon_accounting.island_distilled_trai
 
 ### Fit the emulator on Gadi
 
-From a persistent Gadi shell run the following to obtain an independently usable model from the four registered training seeds at redshift 6.5.
+From a Gadi login shell submit the following to obtain an independently usable model from the four registered training seeds at redshift 6.5.
 
 ```bash
 bash research/pc_transfer_emulator/photon_accounting/run_distilled_gadi.sh train
 ```
 
-This command reuses matched training inputs and 1536-direction checkpoints case by case. PBS computes missing training labels, fits both heads, writes `train/emulator.json`, and predicts an example on the worker. `train-status` prints the model, original native input and example forecast paths. The default run root is `/g/data/qp00/$USER/21cmfast_runs/pc_distilled_emulator_L256/<revision>/`. The shell locates the Gadi runtime through the previous training or angular campaign. A standalone installation can set `PC_DISTILLED_RUNTIME` to the native runtime directory containing `runtime.env`, `python_path.txt`, `compiler_path.txt` and `native_source_path.txt`.
+This command reuses matched training inputs and 1536-direction checkpoints case by case. PBS computes missing training labels, fits both heads, writes `train/emulator.json`, and predicts an example on the worker. `train-status` prints the PBS fit job ID or the completed model path. The default run root is `/g/data/qp00/$USER/21cmfast_runs/pc_distilled_emulator_L256/<revision>/`. The shell locates the Gadi runtime through the previous training or angular campaign. A standalone installation can set `PC_DISTILLED_RUNTIME` to the native runtime directory containing `runtime.env`, `python_path.txt`, `compiler_path.txt` and `native_source_path.txt`.
 
-To predict another native field on a compute node, supply an NPZ containing `s` and `c` (or `source` and `capacity`). The final three arguments are redshift, box length in cMpc, and propagation length in box periods.
+To queue a compute-node prediction, supply an NPZ containing `s` and `c` (or `source` and `capacity`). The final three arguments are redshift, box length in cMpc, and propagation length in box periods.
 
 ```bash
 bash research/pc_transfer_emulator/photon_accounting/run_distilled_gadi.sh predict native.npz forecast.npz 6.5 256 8
@@ -141,12 +141,19 @@ done
 From the Git checkout, the following command fits the selected directional neural trajectory and compares its frozen weights with its parent CNN and the former front model on 206 test cases spanning paired slope arms, redshift histories and path lengths. Successive epochs and path variations share initial conditions. The two native input arrays are sufficient at inference.
 
 ```bash
-bash research/pc_transfer_emulator/photon_accounting/run_distilled_gadi.sh spatial
+bash research/pc_transfer_emulator/photon_accounting/run_distilled_gadi.sh spatial-submit
+```
+
+The submission command returns the final PBS report job ID and output path once the dependency graph has been queued. You can disconnect at that point. The login process reads manifests and schedules jobs. Workers generate missing references, train, predict and calculate statistics. PBS holds dependent jobs until the requisite inputs have been produced. Each missing coeval has its own scoring job. It depends on its fitted model and its own reference fields. Seed histories and the two angular orders can run concurrently. PBS chooses how many ready jobs run. To impose a smaller limit on the newly submitted reference jobs, set `PC_SPATIAL_REFERENCE_LANES` to a positive integer. Previously queued four-epoch score jobs are reused. The status command reads job and score-file metadata once.
+
+```bash
+qstat -u "$USER"
+bash research/pc_transfer_emulator/photon_accounting/run_distilled_gadi.sh spatial-status
 ```
 
 At inference, the parent CNN predicts the field and unabsorbed inventory at four cumulative source exposures. A shared two-layer ReLU network (64 and 32 hidden units) updates the continuous neutral fraction using the previous field and its directional neighbourhood. Each update enforces the predicted hydrogen-weighted neutral mass. The final spectral correction fits the raw shell response of the density-weighted neutral field on separate training seeds and preserves both mass and the predicted per-grid `xHI > 0.9` classification. Agreement of the photon ledger therefore tests accounting, while the reference reserve and endpoint comparisons independently test how much gas the emulator leaves neutral.
 
-For training and a native example alone, use `train-spatial`. Both commands train the CNN and trajectory on three registered seeds with both slope arms at redshift 6.5. The fourth training seed supplies two independent full-exposure targets for spectral calibration. The job verifies the native 1536-direction neutral fields at 8, 16, 24 and 32 of 32 equal exposure steps. It reads matching stage archives first, reconstructs missing prefixes with the original dose size up to the last required early exposure, and verifies photon balance at every saved stage. A newly generated nominal reference retains the intermediate labels in its first run. Each standalone fit can reuse available native coevals and signed nominal labels from the earlier production fit.
+If a spatial campaign from `a933040` has already started, this scheduler update reconnects to its jobs and reuses the original output directory. The submission prints the actual path. For training and a native example alone, use `train-spatial`. Both commands train the CNN and trajectory on three registered seeds with both slope arms at redshift 6.5. The fourth training seed supplies two independent full-exposure targets for spectral calibration. The job verifies the native 1536-direction neutral fields at 8, 16, 24 and 32 of 32 equal exposure steps. It reads matching stage archives first, reconstructs missing prefixes with the original dose size up to the last required early exposure, and verifies photon balance at every saved stage. A newly generated nominal reference retains the intermediate labels in its first run. Each standalone fit can reuse available native coevals and signed nominal labels from the earlier production fit.
 
 Under `pc_distilled_emulator_L256/<commit>/spatial/train/`, `emulator.json` holds the parent CNN, `trajectory_uncalibrated.json` holds the spatial trajectory, `trajectory.json` holds the deployable calibrated model and `example_xHI.npz` contains a forecast. The full comparison copies the exact parent and calibrated weights into `spatial/`, checks their digests and writes `spatial/summary.json` and individual `spatial/scores/*.json` files. Use `spatial-train-status` for training, `spatial-status` for the full comparison, or `spatial-quick` to score the same fit on eight redshift-6.5 fields.
 

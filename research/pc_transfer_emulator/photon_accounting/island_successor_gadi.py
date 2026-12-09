@@ -189,16 +189,38 @@ def _calibration(output, parent):
     return attach(parent, output / "front.json")["front_calibration_sha256"]
 
 
-def _launch(repo, revision, owner, name, worker, env, deps=()):
+def _launch(
+    repo,
+    revision,
+    owner,
+    name,
+    worker,
+    env,
+    deps=(),
+    *,
+    resources=None,
+    registry="successor_jobs",
+    lock_name=None,
+    record_fields=None,
+    check_dependencies=False,
+):
     """Reconnect to a previous allocation before creating a new attempt."""
     (owner / "logs").mkdir(parents=True, exist_ok=True)
-    with _lock(owner, "successor_jobs"):
-        file = owner / "successor_jobs.json"
+    with _lock(owner, lock_name or registry):
+        file = owner / f"{registry}.json"
         jobs = _read(file) if file.exists() else {}
         attempts = jobs.setdefault(name, [])
+        dep = sorted({d for d in deps if d})
         if attempts:
-            live = current_job(attempts[-1])
-            if live:
+            previous = attempts[-1]
+            live = current_job(previous)
+            if live and (
+                not check_dependencies
+                or (
+                    "dependencies" in previous
+                    and set(dep) <= set(previous["dependencies"])
+                )
+            ):
                 return live
         tag = hashlib.sha256(f"{owner}/{name}/{len(attempts)}".encode()).hexdigest()[
             :12
@@ -207,15 +229,19 @@ def _launch(repo, revision, owner, name, worker, env, deps=()):
             "name": "ix" + tag,
             "log": str(owner / "logs" / f"{name}.{len(attempts) + 1}.log"),
         }
+        if record_fields:
+            record.update(record_fields)
+        if check_dependencies:
+            record["dependencies"] = dep
         attempts.append(record)
         _save(file, jobs)
-        dep = sorted({d for d in deps if d})
         extra = ["-W", "depend=afterok:" + ":".join(dep)] if dep else []
         script = subprocess.check_output(
             ["git", "-C", repo, "show", f"{revision}:{worker}"], text=True
         )
         cmd = [
             "qsub",
+            *(["-l", resources] if resources else []),
             "-N",
             record["name"],
             "-o",

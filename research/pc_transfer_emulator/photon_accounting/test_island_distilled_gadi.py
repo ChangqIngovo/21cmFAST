@@ -214,7 +214,9 @@ def test_standalone_provisions_only_missing_training_inputs(
     archive = tmp_path / "absent-previous"
     calls = {}
 
-    def launch(repo, rev, owner, name, script, env, deps):
+    def launch(repo, rev, owner, name, script, env, deps, **opts):
+        if name == "standalone_fit":
+            assert "ncpus=1," in opts["resources"]
         calls[name] = [x for x in deps if x]
         return name
 
@@ -325,3 +327,43 @@ def test_standalone_fit_and_example_without_incumbent(
         assert saved["xHI"].shape == c.shape
         assert json.loads(str(saved["diagnostics"]))["relative_photon_residual"] < 1e-9
     assert not (tmp_path / "no-study").exists()
+
+
+def test_each_shared_training_stage_waits_only_for_its_own_reference(
+    tmp_path, monkeypatch
+):
+    """Let each prefix replay begin as soon as its own high-order label is ready."""
+    from . import island_distilled_gadi_train as st
+    from . import island_spatial_gadi as spatial
+
+    pairs = {
+        (s, a): [f"ref-{s}-{a}"] for s in g.data.SPLITS["train"] for a in g.data.ARMS
+    }
+    calls = {}
+
+    def launch(repo, rev, owner, name, script, env, deps, **options):
+        calls[name] = set(filter(None, deps))
+        return name
+
+    monkeypatch.setattr(g.campaign, "_launch", launch)
+    st.submit(
+        tmp_path / "train",
+        tmp_path / "study",
+        tmp_path / "work",
+        "rev",
+        tmp_path / "runtime",
+        upgraded=True,
+        shared_reference_jobs=pairs,
+    )
+    stages = {
+        f"standalone_{spatial.job(s, a)}"
+        for s in spatial.FIT_SEEDS
+        for a in g.data.ARMS
+    }
+    assert set(calls) == stages | {"standalone_fit"}
+    for s in spatial.FIT_SEEDS:
+        for a in g.data.ARMS:
+            assert calls[f"standalone_{spatial.job(s, a)}"] == set(pairs[s, a])
+    assert calls["standalone_fit"] == stages | {
+        j for ids in pairs.values() for j in ids
+    }

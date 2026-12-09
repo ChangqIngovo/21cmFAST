@@ -27,6 +27,12 @@ _CHANGED = {
     "island_v3_study.py",
     "island_escape_budget.py",
 }
+# These exact extensions add size diagnostics and optional partial-dose output.
+# They preserve the original prediction and full-exposure execution paths.
+_COMPATIBLE_EXTENSIONS = {
+    "island_score.py": "59455236a1322d308d7446ed51664626d1e0e7245461e2e000df93225ecc9edb",
+    "final_teacher_check.py": "9fc686f56c1103eee117c59217eaf01b40ac24da5b48ac07e5041dc0c811c841",
+}
 _MODEL = "monotone_surrogate"
 
 
@@ -38,7 +44,9 @@ def compatible_parent_sources(source):
         )
     current = pilot._sources()
     if not source.keys() <= current.keys() or any(
-        source[k] != current[k] for k in source if k not in _CHANGED
+        current[k] not in (source[k], _COMPATIBLE_EXTENSIONS.get(k))
+        for k in source
+        if k not in _CHANGED
     ):
         raise ValueError("Scientific dependency differs from the parent release")
     return {name: current[name] for name in source}

@@ -140,3 +140,23 @@ def test_regenerated_pilot_requires_explicit_coefficient_pin(tmp_path, monkeypat
     path.write_text(json.dumps({**modified, "sha256": _checksum(modified)}))
     with pytest.raises(ValueError, match="training configuration"):
         serving.load_bundle(path, expected_model_sha256=_checksum(modified["model"]))
+
+
+def test_extended_diagnostics_load_archived_sources(monkeypatch):
+    """Read actual extended-source bytes and reject unrecognized future revisions."""
+    actual = parent._sources()
+    archived = {
+        "island_score.py": "144091302a176db0b579584e3ae5c92816368e2788f42368cb9ff5b2f2d99323",
+        "final_teacher_check.py": "3a98770ad25523c256a5af9fdf0d9e485aa4b07656a3c3e9e84035402bfe252c",
+        "rt.py": actual["rt.py"],
+    }
+    monkeypatch.setattr(serving, "PARENT_SOURCE_SHA256", _checksum(archived))
+    assert serving.compatible_parent_sources(archived) == {
+        n: actual[n] for n in archived
+    }
+    for n in archived:
+        monkeypatch.setattr(
+            parent, "_sources", lambda n=n: {**actual, n: "unknown revision"}
+        )
+        with pytest.raises(ValueError, match="dependency"):
+            serving.compatible_parent_sources(archived)

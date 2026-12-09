@@ -266,6 +266,34 @@ def _done(output: Path) -> bool:
     return True
 
 
+def _external_dependencies(cfg, archive):
+    """Recover pending V3 jobs when requesting an existing full fit on its own."""
+    # A train-only resubmission may reconnect to a full DAG while its
+    # external V3 label jobs are still in the queue.
+    shared_reference_jobs = {}
+    for row in cfg["cases"]:
+        if Path(row["reference"]) != archive:
+            continue
+        pair = row["seed"], row["arm"]
+        name = g.data.reference_case(pair[0], Z, pair[1], 1536)
+        shared_reference_jobs[pair] = []
+        if (archive / name / "result.json").is_file():
+            continue
+        registry = archive / "jobs.json"
+        attempts = (
+            g.campaign._read(registry).get(name, []) if registry.is_file() else []
+        )
+        job = g.campaign.current_job(attempts[-1]) if attempts else None
+        if not job:
+            if (archive / name / "result.json").is_file():
+                continue
+            raise FileNotFoundError(
+                f"Shared reference {name} is missing. Resume with spatial-submit."
+            )
+        shared_reference_jobs[pair] = [job]
+    return shared_reference_jobs
+
+
 def submit(
     output: Path,
     study: Path,
@@ -275,7 +303,8 @@ def submit(
     *,
     upgraded: bool = False,
     reuse_train: Path | None = None,
-) -> None:
+    shared_reference_jobs: dict[tuple[int, str], list[str]] | None = None,
+) -> str | None:
     """Attach the fit to missing training-only PBS jobs, resuming the pinned plan."""
     with g.campaign._lock(output, "submit"):
         meta = output / "campaign.json"
@@ -283,6 +312,10 @@ def submit(
             cfg = design(output, study, archive, revision, runtime)
             if upgraded:
                 cfg["spatial"] = True
+                if shared_reference_jobs is not None:
+                    # Original and V3 workers registered by this submission produce these exact inputs.
+                    for row in cfg["cases"]:
+                        row.update(source=str(study), reference=str(archive))
                 if reuse_train and (reuse_train / "campaign.json").is_file():
                     prev = g.data.read_result(reuse_train / "campaign.json")
                     if (prev["study"], prev["archive"], prev["runtime"]) != (
@@ -325,11 +358,21 @@ def submit(
             raise ValueError(
                 "Training output already belongs to a different forecast family"
             )
-        if _done(output):
-            return
+        if (output / "trained.json").is_file():
+            receipt = g.data.read_result(output / "trained.json")
+            if (
+                Path(receipt["model"]).is_file()
+                and Path(receipt["example_output"]).is_file()
+            ):
+                return None
+            raise FileNotFoundError(
+                f"Incomplete model or example for {output / 'trained.json'}"
+            )
+        if shared_reference_jobs is None:
+            shared_reference_jobs = _external_dependencies(cfg, archive)
         repo = Path(__file__).resolve().parents[3]
         ids = {}
-        for task, (receipt, deps, _) in _jobs(cfg, output).items():
+        for task, (receipt, deps, operation) in _jobs(cfg, output).items():
             if receipt.exists():
                 g.data.read_result(receipt)
                 continue
@@ -339,9 +382,37 @@ def submit(
                 "PC_DISTILLED_RUNTIME": str(runtime),
                 "PC_DISTILLED_REVISION": revision,
             }
+            shared = []
+            if shared_reference_jobs is not None:
+                # Early exposure replays consume only their own nominal reference.
+                rows = (
+                    cfg["cases"]
+                    if operation[0] == "fit"
+                    else ([operation[1]] if operation[0] == "stages" else [])
+                )
+                shared = sorted(
+                    {
+                        job
+                        for row in rows
+                        if Path(row["reference"]) == archive
+                        for job in shared_reference_jobs[(row["seed"], row["arm"])]
+                    }
+                )
             ids[task] = g.campaign._launch(
-                repo, revision, output, task, g.WORKER, env, [ids.get(d) for d in deps]
+                repo,
+                revision,
+                output,
+                task,
+                g.WORKER,
+                env,
+                [*shared, *(ids.get(d) for d in deps)],
+                **(
+                    {"resources": "ncpus=1,mem=32GB,jobfs=8GB,walltime=24:00:00"}
+                    if task == "standalone_fit"
+                    else {}
+                ),
             )
+        return ids.get("standalone_fit")
 
 
 def monitor(output: Path, *, wait: bool) -> None:

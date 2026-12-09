@@ -1,0 +1,254 @@
+"""Submit the native-emulator campaign and return its PBS dependency endpoint."""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+
+def read(path):
+    """Read a small campaign manifest on the submit node."""
+    return json.loads(path.read_text())
+
+
+PRIOR_SPATIAL = "a93304020c23d7d4e87f297abcde48cb4a3dfe2b"
+PRIOR_BASE = "531281dd2b043bef5914fde22978616e0194de69"
+
+
+def campaign_revision(args):
+    """Reconnect the scheduler-only update to an existing production campaign."""
+    if not args.action.startswith("spatial") and args.action != "train-spatial":
+        return args.revision
+    prior = args.root / PRIOR_SPATIAL / "spatial"
+    if not any((prior / f).is_file() for f in ("train/campaign.json", "campaign.json")):
+        return args.revision
+    parents = subprocess.check_output(
+        ["git", "-C", args.repo, "show", "-s", "--format=%P", args.revision], text=True
+    ).strip()
+    if parents == PRIOR_SPATIAL:
+        return PRIOR_SPATIAL
+    return args.revision
+
+
+def status(output, training):
+    """Use small manifests and directory entries; only the PBS report job aggregates fields."""
+    receipt = output / ("trained.json" if training else "summary.json")
+    if receipt.is_file():
+        result = read(receipt)
+        if training:
+            sys.stdout.write(f"Trained model: {result['model']}" + "\n")
+            return
+        if result.get("complete"):
+            sys.stdout.write(
+                f"Scored {result['completed']}/{result['expected']}. Report: {receipt}"
+                + "\n"
+            )
+            return
+    registry = output / "successor_jobs.json"
+    if not registry.is_file():
+        sys.stdout.write(f"No PBS submissions recorded at {output}" + "\n")
+        return
+    jobs = read(registry)
+    terminal = "standalone_fit" if training else "report"
+    attempts = jobs.get(terminal, [])
+    jid = attempts[-1].get("job_id") if attempts else None
+    sys.stdout.write(f"Output: {output}" + "\n")
+    if jid:
+        sys.stdout.write(f"Final PBS job: {jid}. Inspect with qstat -x {jid}" + "\n")
+    if not training:
+        sys.stdout.write(
+            f"Saved field scores: {sum(1 for _ in (output / 'scores').glob('*.json'))}"
+            + "\n"
+        )
+
+
+def submit(args):
+    """Build the train, reference and evaluation dependencies from registered paths."""
+    from . import island_distilled_gadi as g
+    from . import island_distilled_gadi_train as train
+
+    root = args.root
+    science_revision = campaign_revision(args)
+    output = root / science_revision
+    spatial = args.action.startswith("spatial") or args.action == "train-spatial"
+    if spatial:
+        output = output / "spatial"
+    trained = output / "train"
+    study, work, previous, angular = args.study, args.work, args.previous, args.angular
+    runtime = args.runtime
+    if (
+        (previous / "campaign.json").is_file()
+        and spatial
+        and args.action
+        not in (
+            "train-spatial",
+            "spatial-train",
+            "spatial-predict",
+        )
+    ):
+        cfg = read(previous / "campaign.json")
+        if cfg["revision"] != previous.name:
+            raise ValueError(f"Reference revision differs at {previous}")
+        study, work = Path(cfg["study"]), Path(cfg["work"])
+
+    def training(reference_jobs=None):
+        # Reuse archived labels and any original production fit already in flight.
+        reuse = root / PRIOR_BASE / "train"
+        return train.submit(
+            trained,
+            study,
+            work,
+            science_revision,
+            runtime,
+            upgraded=spatial,
+            reuse_train=reuse,
+            shared_reference_jobs=reference_jobs,
+        )
+
+    if args.action.endswith("predict"):
+        from .island_forecast_pbs import submit_prediction
+
+        if len(args.forecast) not in (3, 4, 5):
+            raise ValueError(
+                "predict requires INPUT.npz OUTPUT.npz REDSHIFT [BOX_CMPC] [PERIODS]"
+            )
+        native, dest, z, *rest = args.forecast
+        weight_override = os.environ.get("PC_DISTILLED_MODEL")
+        weights = (
+            Path(weight_override).resolve()
+            if weight_override
+            else trained / ("trajectory.json" if spatial else "emulator.json")
+        )
+        source, target = Path(native).resolve(), Path(dest).resolve()
+        if not source.is_file() or target in (source, weights):
+            raise ValueError("Provide an existing input and a distinct forecast output")
+        deps = []
+        if not weights.is_file():
+            if weight_override:
+                raise FileNotFoundError(weights)
+            deps = [training()]
+        job = submit_prediction(
+            args.repo,
+            args.revision,
+            output,
+            runtime,
+            weights,
+            source,
+            target,
+            float(z),
+            float(rest[0]) if rest else 256.0,
+            int(rest[1]) if len(rest) > 1 else 8,
+            deps=deps,
+        )
+        return job, target
+    if args.forecast:
+        raise ValueError(f"Unexpected arguments after {args.action}")
+    if args.action in ("train", "spatial-train", "train-spatial"):
+        return training(), trained / "trained.json"
+
+    from . import island_reference_pbs as refs
+    from . import island_successor_gadi as campaign
+
+    quick = args.action.startswith("spatial-quick")
+    if quick:
+        output = output / "late-only"
+    if (previous / "campaign.json").is_file():
+        up = read(previous / "campaign.json")
+        fine, coarse = Path(up["fine"]), Path(up["coarse"])
+    else:
+        override = os.environ.get("PC_SUCCESSOR_FINE_PATH")
+        fine, _ = campaign._fine_root(
+            study, args.path_root, previous.name, Path(override) if override else None
+        )
+        coarse = args.path_root / previous.name / "matched_d384"
+    cfg = {
+        "revision": science_revision,
+        "runtime": str(runtime),
+        "spatial": True,
+        "multi_epoch": not quick,
+        "study": str(study),
+        "previous": str(previous),
+        "work": str(work),
+        "fine": str(fine),
+        "coarse": str(coarse),
+        "trained": str(trained),
+    }
+    ref_jobs = refs.schedule_references(
+        args.repo,
+        study,
+        angular,
+        runtime,
+        previous,
+        work,
+        fine,
+        coarse,
+        output,
+        args.revision,
+        late_only=quick,
+    )
+    if set(ref_jobs.fields) != set(g.cases(not quick)):
+        raise ValueError(
+            "Reference plan does not cover the registered validation fields"
+        )
+    fit_job = training(ref_jobs.training_fields)
+    job = g.schedule_after_training(
+        output,
+        cfg,
+        [fit_job] if fit_job else [],
+        ref_jobs.front,
+        worker_revision=args.revision,
+        field_jobs=ref_jobs.fields,
+    )
+    return job, output / "summary.json"
+
+
+def main():
+    """Submit the requested PBS graph or print a progress snapshot."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo", type=Path, required=True)
+    parser.add_argument("--revision", required=True)
+    parser.add_argument("--root", type=Path, required=True)
+    for name in ("runtime", "study", "work", "previous", "angular", "path-root"):
+        parser.add_argument("--" + name, type=Path)
+    parser.add_argument(
+        "action",
+        choices=(
+            "spatial",
+            "spatial-run",
+            "spatial-submit",
+            "spatial-quick",
+            "spatial-quick-submit",
+            "train",
+            "spatial-train",
+            "train-spatial",
+            "predict",
+            "spatial-predict",
+            "spatial-status",
+            "spatial-quick-status",
+            "train-status",
+            "spatial-train-status",
+        ),
+    )
+    parser.add_argument("forecast", nargs="*")
+    args = parser.parse_args()
+    if args.action.endswith("status"):
+        out = args.root / campaign_revision(args)
+        if args.action.startswith("spatial"):
+            out /= "spatial"
+        if "quick" in args.action:
+            out /= "late-only"
+        if "train" in args.action:
+            out /= "train"
+        status(out, "train" in args.action)
+        return
+    job, result = submit(args)
+    sys.stdout.write(
+        (f"Final PBS job: {job}" if job else "Output already available.") + "\n"
+    )
+    sys.stdout.write(f"Result: {result}" + "\n")
+
+
+if __name__ == "__main__":
+    main()

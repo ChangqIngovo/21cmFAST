@@ -72,7 +72,9 @@ def _complete(work: Path, task: str) -> bool:
     return True
 
 
-def _dispatch(repo: Path, work: Path, design: dict, *, watching: bool = False) -> None:
+def _dispatch(
+    repo: Path, work: Path, design: dict, *, watching: bool = False
+) -> dict[str, str]:
     logs = work / "logs"
     logs.mkdir(parents=True, exist_ok=True)
     with (work / "submit.lock").open("a") as lock:
@@ -150,6 +152,41 @@ def _dispatch(repo: Path, work: Path, design: dict, *, watching: bool = False) -
             sys.stdout.write(f"{task} {job}\n")
             sys.stdout.flush()
         _save(path, jobs)
+        return {
+            task: jobs[task][-1]["job_id"]
+            for task in tasks
+            if not _complete(work, task)
+        }
+
+
+def schedule_original_cases(
+    repo: Path, study: Path, angular: Path, runtime: Path
+) -> dict[str, str]:
+    """Queue missing transports and return the outstanding PBS IDs by case name."""
+    from .island_revision_gadi import STUDY_COMMIT
+
+    if study.name != STUDY_COMMIT:
+        raise ValueError(f"Expected the original L256 study at {STUDY_COMMIT}")
+    manifest = study / "campaign.json"
+    if manifest.is_file():
+        previous = json.loads(manifest.read_text())
+        if previous["commit"] != study.name or Path(previous["parent"]) != runtime:
+            raise ValueError("Original study revision or runtime differs")
+        if _complete(study, "report"):
+            return {}
+        angular = Path(previous["angular"])
+    design = _design(study, angular)
+    if Path(design["parent"]) != runtime:
+        raise ValueError("Angular study uses a different runtime")
+    return _dispatch(repo, study, design)
+
+
+def schedule_original(
+    repo: Path, study: Path, angular: Path, runtime: Path
+) -> list[str]:
+    """Queue missing original-study workers and return the report dependency."""
+    jobs = schedule_original_cases(repo, study, angular, runtime)
+    return [jobs["report"]] if "report" in jobs else []
 
 
 def _watch(repo: Path, work: Path, design: dict) -> None:

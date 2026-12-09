@@ -342,6 +342,47 @@ def _models(previous: Path, work: Path, output: Path) -> tuple[dict, dict, dict]
     return student, prior, identity
 
 
+def _adopted_identity(output: Path, cfg: dict) -> dict | None:
+    path = output / "adopted.json"
+    if not path.is_file():
+        return None
+    receipt = data.read_result(path)
+    if receipt["campaign_checksum"] != data.teacher._checksum(cfg):
+        raise ValueError("Adopted weights belong to a different validation campaign")
+    return receipt["model_identity"]
+
+
+def _adopt_validation_models(output: Path, cfg: dict) -> None:
+    """Authenticate completed inputs and publish the model identities for all workers."""
+    previous, work = Path(cfg["previous"]), Path(cfg["work"])
+    upstream = json.loads((previous / "campaign.json").read_text())
+    if (
+        previous.name != REFERENCE
+        or upstream["revision"] != REFERENCE
+        or work.name != PARENT
+        or any(
+            Path(upstream[k]).resolve() != Path(cfg[k]).resolve()
+            for k in ("study", "work", "fine", "coarse")
+        )
+    ):
+        raise ValueError("Pinned reference campaign differs from the validation inputs")
+    study = Path(cfg["study"])
+    runtime = json.loads((study / "campaign.json").read_text())["parent"]
+    if Path(runtime).resolve() != Path(cfg["runtime"]).resolve():
+        raise ValueError("Reference campaign uses a different native runtime")
+    spatial.adopt(output, Path(cfg["trained"]), revision=cfg["revision"])
+    _, _, identity = _models(previous, work, output)
+    campaign._pin(
+        output / "adopted.json",
+        data.signed(
+            {
+                "campaign_checksum": data.teacher._checksum(cfg),
+                "model_identity": identity,
+            }
+        ),
+    )
+
+
 def _worker(output: Path, task: str, threads: int):
     from . import island_distilled_emulator as emulator
 
@@ -349,8 +390,18 @@ def _worker(output: Path, task: str, threads: int):
         from . import island_distilled_gadi_train as standalone
 
         return standalone.worker(output, task, threads)
+    if task == "predict":
+        from .island_forecast_pbs import worker
+
+        return worker(output)
+    if task == "reference_manifest":
+        from .island_reference_pbs import prepare_front
+
+        return prepare_front(output)
     cfg, (study, work, previous, fine, coarse) = _config(output)
     with campaign._lock(output / "locks", task):
+        if task == "adopt":
+            return _adopt_validation_models(output, cfg)
         if cfg["multi_epoch"] and task.startswith("training_"):
             receipt, _, args = _training_jobs(output)[task]
             if receipt.exists():
@@ -377,10 +428,23 @@ def _worker(output: Path, task: str, threads: int):
                 fit(study, work, output, extra=output if cfg["multi_epoch"] else None)
             emulator.load(output / "emulator.json")
             return
+        adopted = _adopted_identity(output, cfg)
+        if task == "report" and adopted is not None:
+            result = report(output, adopted, write=False)
+            if not result["complete"]:
+                raise RuntimeError(
+                    "PBS score jobs finished with missing validation cases"
+                )
+            _save(output / "summary.json", data.signed(result))
+            return result
         student, prior, identity = _models(previous, work, output)
+        if adopted is not None and identity != adopted:
+            raise ValueError("Validation weights changed after adoption")
         if task == "report":
             return report(output, identity, write=True)
-        subset = [c for c in cases(cfg["multi_epoch"]) if task_id(c) == task]
+        subset = [
+            c for c in cases(cfg["multi_epoch"]) if task in (case_id(c), task_id(c))
+        ]
         if not subset:
             raise ValueError(f"Unknown evaluation task {task}")
         dest = output / "scores"
@@ -575,6 +639,108 @@ def report(output: Path, identity: dict | None, *, write: bool) -> dict:
         f"Scored {len(rows)}/{result['expected']}. Model {result['selected_checkpoint']}. Report {output / 'summary.json'}.\n"
     )
     return result
+
+
+def _live_legacy_scores(output: Path, pending: list[Case]) -> dict[str, str]:
+    """Reconnect already-queued older groups and singles before scheduling missing fields."""
+    file = output / "successor_jobs.json"
+    if not file.is_file():
+        return {}
+    groups = {task_id(c) for c in pending}
+    live = {}
+    with campaign._lock(output, "successor_jobs"):
+        jobs = json.loads(file.read_text())
+        for key in sorted(groups & jobs.keys()):
+            attempt = jobs[key][-1]
+            # Per-field jobs submitted by this driver have recorded dependencies.
+            if "dependencies" not in attempt:
+                job = campaign.current_job(attempt)
+                if job:
+                    live[key] = job
+        _save(file, jobs)
+    return live
+
+
+def schedule_after_training(
+    output: Path,
+    cfg: dict,
+    train_jobs: list[str],
+    reference_jobs: list[str],
+    *,
+    worker_revision: str | None = None,
+    field_jobs: dict[Case, list[str]] | None = None,
+) -> str | None:
+    """Queue spatial validation behind pending PBS jobs without opening fields or weights."""
+    if not cfg.get("spatial") or not cfg.get("trained"):
+        raise ValueError("Spatial validation requires its standalone training campaign")
+    output = output.resolve()
+    repo = Path(__file__).resolve().parents[3]
+    worker_revision = worker_revision or cfg["revision"]
+    metadata_resources = "ncpus=1,mem=8GB,jobfs=1GB,walltime=01:00:00"
+
+    def launch(task, deps, *, metadata=False):
+        env = {
+            "PC_DISTILLED_TASK": task,
+            "PC_DISTILLED_OUTPUT": str(output),
+            "PC_DISTILLED_REVISION": worker_revision,
+            "PC_DISTILLED_RUNTIME": cfg["runtime"],
+        }
+        options = {"resources": metadata_resources} if metadata else {}
+        return campaign._launch(
+            repo,
+            worker_revision,
+            output,
+            task,
+            WORKER,
+            env,
+            deps,
+            check_dependencies=True,
+            **options,
+        )
+
+    with campaign._lock(output, "submit"):
+        campaign._pin(output / "campaign.json", data.signed(cfg))
+        registered = list(cases(cfg["multi_epoch"]))
+        upstream = list(dict.fromkeys([*train_jobs, *reference_jobs]))
+        adopted = _adopted_identity(output, cfg)
+        summary = output / "summary.json"
+        if (
+            not upstream
+            and adopted is not None
+            and spatial.ready(output, True)
+            and summary.is_file()
+        ):
+            record = data.read_result(summary)
+            if (
+                record["complete"]
+                and record["output"] == str(output)
+                and record["model_identity"] == adopted
+                and record["expected"] == record["completed"] == len(registered)
+                and not record["missing"]
+            ):
+                return None
+
+        prepare = []
+        if upstream or adopted is None or not spatial.ready(output, True):
+            prepare.append(launch("adopt", upstream, metadata=True))
+        # Signed score contents and model identities are verified by the report worker.
+        # On resubmission, checking their atomic paths here avoids loading full coevals.
+        pending = [
+            c
+            for c in registered
+            if not (output / "scores" / (case_id(c) + ".json")).is_file()
+        ]
+        legacy = _live_legacy_scores(output, pending)
+        scores = list(legacy.values())
+        for case in pending:
+            if task_id(case) not in legacy:
+                inputs = (field_jobs or {}).get(case, ())
+                scores.append(
+                    launch(case_id(case), list(dict.fromkeys([*prepare, *inputs])))
+                )
+        # Legacy jobs need no new adoption step themselves. The final report must
+        # wait for both the signed adopted identity and all outstanding field scores.
+        return launch("report", list(dict.fromkeys([*prepare, *scores])), metadata=True)
 
 
 def schedule(output: Path, cfg: dict) -> None:
