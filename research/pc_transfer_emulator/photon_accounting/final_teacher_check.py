@@ -77,8 +77,9 @@ def _solve_doses(
     identity: dict,
     *,
     folded: bool = False,
+    retain_doses: tuple[int, ...] = (),
 ) -> tuple:
-    """Advance all doses, optionally storing a single copy of the periodic field."""
+    """Advance all doses and optionally archive specified completed exposure checkpoints."""
     periods, directions, doses = settings
     c = np.asarray(c, dtype=np.float64)
     s = np.asarray(s, dtype=np.float64)
@@ -117,10 +118,13 @@ def _solve_doses(
             min(emitted / doses, neutral) if neutral > 0 else emitted / doses
         )
         tolerance = threshold / normalization if normalization else TOLERANCE
-        if not 0 < tolerance < 1:
-            raise ValueError(
-                "Cannot represent the campaign stopping count with one exposure"
-            )
+        stopping = {}
+        if tolerance >= 1:
+            # A nearly ionized cube can have fewer neutral atoms than the
+            # original dose's absolute photon threshold. Keep transporting
+            # the full dose, including escape, using that same count directly.
+            stopping["absolute_tail_photons"] = threshold * copies**3
+            tolerance = TOLERANCE
         result = solver.solve(
             source,
             capacity,
@@ -137,6 +141,7 @@ def _solve_doses(
             max_sweeps=1000000,
             exhaustion_tolerance=tolerance,
             batch_tail_tolerance=max(1.0e-4, tolerance),
+            **stopping,
         )
         audit = result["audit"]
         if (
@@ -162,11 +167,16 @@ def _solve_doses(
             pending=state["pending"] + audit["remaining_photons"] / copies**3,
             ions_sha256=_digest(ions),
         )
-        archive(
-            checkpoint,
-            ions=ions,
-            state=json.dumps(dict(state, checksum=_checksum(state))),
-        )
+        if "absolute_tail_photons" in audit:
+            state["absolute_tail_kernel_sha256"] = audit["kernel_source_sha256"]
+        signed_state = json.dumps(dict(state, checksum=_checksum(state)))
+        if step + 1 in retain_doses:
+            archive(
+                work / "prefix" / f"dose{step + 1:02d}.npz",
+                ions=ions,
+                state=signed_state,
+            )
+        archive(checkpoint, ions=ions, state=signed_state)
         sys.stdout.write(f"dose {step + 1}/{doses}\n")
         sys.stdout.flush()
         del entire, result
@@ -177,7 +187,7 @@ def _solve_doses(
     if not np.isfinite(relative) or relative > 2.0e-10:
         raise ValueError("Independent final photon ledger disagrees with field")
     neutral = 1.0 - ions / c
-    return neutral, {
+    metrics = {
         "xHI_volume": float(neutral.mean()),
         "xHI_mass": float(np.average(neutral, weights=c)),
         "strong_neutral_cells": int((neutral > 0.9).sum()),
@@ -186,6 +196,9 @@ def _solve_doses(
         "pending_per_H": state["pending"] / atoms,
         "relative_photon_residual": relative,
     }
+    if "absolute_tail_kernel_sha256" in state:
+        metrics["absolute_tail_kernel_sha256"] = state["absolute_tail_kernel_sha256"]
+    return neutral, metrics
 
 
 def _run(work: Path, matched: Path, case: str, threads: int) -> None:

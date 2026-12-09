@@ -27,45 +27,59 @@ import numpy as np
 from research.pc_matched.rt import MPC_CM
 from research.pc_matched.rt import directions as angular_quadrature
 
-_LIBRARIES: dict[bool, ctypes.CDLL] = {}
-_IDENTITIES: dict[bool, dict[str, Any]] = {}
+_LIBRARIES: dict[tuple[bool, bool], ctypes.CDLL] = {}
+_IDENTITIES: dict[tuple[bool, bool], dict[str, Any]] = {}
 _LOCK = threading.Lock()
 
 
-def _extended_cube_source(frozen: Path, directory: Path) -> Path:
-    """Specialize the frozen characteristic kernel's cap while retaining its operators."""
+def _specialized_source(
+    frozen: Path, directory: Path, extended_cube: bool, absolute_stop: bool
+) -> Path:
+    """Generate an opt-in variant while preserving the frozen kernel and its ABI."""
     snapshot = frozen.read_bytes()
     if (
         hashlib.sha256(snapshot).hexdigest()
         != "05e067f72f8f2c78ed6f6297bc13d9e72324dd5c25140a38f023a43de0b29a52"
     ):
-        raise RuntimeError("Extended tracing requires the archived transport kernel")
+        raise RuntimeError("Specialized tracing requires the archived transport kernel")
     # The frozen file is also included verbatim by the independent packed
     # reference. Generate an opt-in translation unit with a separate trace
     # width; rolling still uses the physical grid width n.
-    edits = (
-        (
-            b"double cell_coefficient, int exposure_steps, int boundary,",
-            b"double cell_coefficient, int exposure_steps, int boundary, int trace_cells,",
-        ),
-        (
-            b"const int lower=-(n/2),upper=n/2-1+n%2;",
-            b"const int lower=-(trace_cells/2),upper=trace_cells/2-1+trace_cells%2;",
-        ),
-    )
+    edits = []
+    if extended_cube:
+        edits.extend(
+            (
+                (
+                    b"double cell_coefficient, int exposure_steps, int boundary,",
+                    b"double cell_coefficient, int exposure_steps, int boundary, int trace_cells,",
+                ),
+                (
+                    b"const int lower=-(n/2),upper=n/2-1+n%2;",
+                    b"const int lower=-(trace_cells/2),upper=trace_cells/2-1+trace_cells%2;",
+                ),
+            )
+        )
+    if absolute_stop:
+        edits.append(
+            (
+                b"const long double threshold=tolerance*normalization/exposure_steps;",
+                b"const long double threshold=tolerance;",
+            )
+        )
     for old, new in edits:
         if snapshot.count(old) != 1:
-            raise RuntimeError("Unexpected characteristic kernel cap or ABI")
+            raise RuntimeError("Unexpected characteristic kernel source")
         snapshot = snapshot.replace(old, new, 1)
     source = directory / "extended_transport.cpp"
     source.write_bytes(snapshot)
     return source
 
 
-def _library(extended_cube: bool = False) -> ctypes.CDLL:
+def _library(extended_cube: bool = False, absolute_stop: bool = False) -> ctypes.CDLL:
+    key = (extended_cube, absolute_stop)
     with _LOCK:
-        if extended_cube in _LIBRARIES:
-            return _LIBRARIES[extended_cube]
+        if key in _LIBRARIES:
+            return _LIBRARIES[key]
         source = Path(__file__).with_name("transport_kernel.cpp")
         compiler = shutil.which(os.environ.get("CXX", "g++"))
         if compiler is None:
@@ -80,8 +94,10 @@ def _library(extended_cube: bool = False) -> ctypes.CDLL:
         flags = ["-O3", "-std=c++17", "-shared", "-fPIC", "-fopenmp"]
         directory = Path(tempfile.mkdtemp(prefix="pc_analytic_kernel_"))
         binary = directory / "transport.so"
-        if extended_cube:
-            source = _extended_cube_source(source, directory)
+        if extended_cube or absolute_stop:
+            source = _specialized_source(
+                source, directory, extended_cube, absolute_stop
+            )
         subprocess.run(
             [compiler, *flags, str(source), "-o", str(binary)],
             check=True,
@@ -89,7 +105,7 @@ def _library(extended_cube: bool = False) -> ctypes.CDLL:
             text=True,
             timeout=180,
         )
-        _IDENTITIES[extended_cube] = {
+        _IDENTITIES[key] = {
             "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
             "compiler": compiler,
             "compiler_version": version,
@@ -143,7 +159,7 @@ def _library(extended_cube: bool = False) -> ctypes.CDLL:
             ctypes.c_void_p,
         ]
         library.analytic_shared_cell.restype = ctypes.c_int
-        _LIBRARIES[extended_cube] = library
+        _LIBRARIES[key] = library
         return library
 
 
@@ -165,7 +181,7 @@ def build_identity(*, source_cube_periods: int = 1) -> dict[str, Any]:
         raise ValueError("source_cube_periods must be a positive integer")
     extended_cube = source_cube_periods > 1
     _library(extended_cube)
-    return dict(_IDENTITIES[extended_cube])
+    return dict(_IDENTITIES[(extended_cube, False)])
 
 
 def _angles(
@@ -220,6 +236,27 @@ def _boundary_parameters(
     return codes[boundary], trace_cells
 
 
+def _initial_inventory(
+    capacity: np.ndarray, initial_ionized: np.ndarray | None
+) -> np.ndarray:
+    """Copy and validate the starting ionized atom counts."""
+    if np.iscomplexobj(initial_ionized):
+        raise ValueError("initial_ionized must be real")
+    ions = (
+        np.zeros_like(capacity)
+        if initial_ionized is None
+        else np.array(initial_ionized, dtype=float, order="C", copy=True)
+    )
+    if (
+        ions.shape != capacity.shape
+        or not np.isfinite(ions).all()
+        or np.any(ions < 0)
+        or np.any(ions > capacity)
+    ):
+        raise ValueError("initial_ionized must lie between zero and capacity")
+    return ions
+
+
 def solve(
     source: np.ndarray,
     capacity: np.ndarray,
@@ -237,6 +274,7 @@ def solve(
     transport_fraction: float = 0.5,
     exhaustion_tolerance: float = 1e-7,
     batch_tail_tolerance: float = 1e-4,
+    absolute_tail_photons: float | None = None,
     max_sweeps: int = 10000,
     initial_ionized: np.ndarray | None = None,
     emission_weights: np.ndarray | None = None,
@@ -305,6 +343,10 @@ def solve(
         Legacy interpolated-scheme intermediate tolerance. Radiation is never dropped.
         A looser intermediate tolerance prevents an equal-inventory asymptotic tail
         from blocking the next source increment; it is a numerical control.
+    absolute_tail_photons : float, optional
+        Override the relative stopping rule for a single finite source-cube
+        characteristic dose. This keeps a resumed dose on the original run's
+        photon-count threshold even when the neutral inventory is exhausted.
     max_sweeps : int, optional
         Total sweep limit; unfinished results are explicitly marked incomplete.
     initial_ionized : ndarray, optional
@@ -368,22 +410,20 @@ def solve(
     boundary_code, trace_cells = _boundary_parameters(
         boundary, transport_mode, source_cube_periods, source.shape[0]
     )
+    absolute_stop = absolute_tail_photons is not None
+    if absolute_stop and (
+        exposure_steps != 1
+        or transport_mode != "characteristic"
+        or boundary != "source_periodic_cube"
+        or not math.isfinite(absolute_tail_photons)
+        or absolute_tail_photons < 0
+    ):
+        raise ValueError(
+            "absolute_tail_photons requires a nonnegative finite count and one characteristic source-cube dose"
+        )
     vectors, weights = _angles(directions, rotation, emission_weights)
     angular_source = np.ascontiguousarray(weights[:, None, None, None] * source)
-    if np.iscomplexobj(initial_ionized):
-        raise ValueError("initial_ionized must be real")
-    ions = (
-        np.zeros_like(capacity)
-        if initial_ionized is None
-        else np.array(initial_ionized, dtype=float, order="C", copy=True)
-    )
-    if (
-        ions.shape != capacity.shape
-        or not np.isfinite(ions).all()
-        or np.any(ions < 0)
-        or np.any(ions > capacity)
-    ):
-        raise ValueError("initial_ionized must lie between zero and capacity")
+    ions = _initial_inventory(capacity, initial_ionized)
     initial_ions = ions.copy()
     radiation = np.zeros_like(angular_source)
     escaped = np.zeros(directions)
@@ -393,7 +433,7 @@ def solve(
     if not math.isfinite(coefficient):
         raise ValueError("Physical opacity exceeds the floating-point range")
     extended_cube = source_cube_periods > 1
-    library = _library(extended_cube)
+    library = _library(extended_cube, absolute_stop)
     started = time.perf_counter()
     arguments = (
         source.shape[0],
@@ -416,7 +456,7 @@ def solve(
             exposure_steps,
             boundary_code,
             *((trace_cells,) if extended_cube else ()),
-            exhaustion_tolerance,
+            absolute_tail_photons if absolute_stop else exhaustion_tolerance,
             max_sweeps,
             *outputs,
         )
@@ -503,6 +543,11 @@ def solve(
             / max(prescribed, np.longdouble(np.finfo(float).tiny))
         ),
     }
+    if absolute_stop:
+        audit["absolute_tail_photons"] = absolute_tail_photons
+        audit["kernel_source_sha256"] = _IDENTITIES[(extended_cube, True)][
+            "source_sha256"
+        ]
     metadata = {
         "box_len_cMpc": float(box_len),
         **({"source_cube_periods": source_cube_periods} if extended_cube else {}),
