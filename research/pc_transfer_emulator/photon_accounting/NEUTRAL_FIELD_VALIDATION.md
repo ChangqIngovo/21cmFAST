@@ -89,3 +89,67 @@ python3 -m research.pc_transfer_emulator.photon_accounting.island_topology_reado
     --model composite.json --input native.npz --output forecast.npz \
     --box-len 256 --redshift 6.5 --periods 8
 ```
+
+### Resolve errors by island size and wavenumber
+
+Run this command on the directory containing the signed Gadi `scores/` records. The report counts stable, recovered, missed and spurious islands. New coeval scores store exact connected-component sizes in grid cells. Existing scores retain the five original size ranges.
+
+```bash
+python3 -m research.pc_transfer_emulator.photon_accounting.island_scale_diagnostics \
+    --campaign "$campaign" --method distilled --k-edges 0.5 1.0 \
+    --output "$campaign/scale_report.json"
+```
+
+The spectrum uses the density-weighted neutral field. The band edges are in inverse cMpc. Each field-shell contributes once. Undefined relative errors are counted separately, including completed-ionization references. The summary also reports the median and mean of the worst defined shell error per field, and the 384-direction reference compared with the 1536-direction reference.
+
+### Offline training on intermediate neutral fields
+
+A training trajectory records the native photon and hydrogen grids and their neutral fraction after 0, 4, 8, 12, 16, 20, 24, 28, 30, 31 and 32 equal emission steps. On a compute node with the native runtime, generate a labelled training record from one coeval and index the resulting records. Replace the example seed with the seed that generated the input.
+
+```bash
+python3 -m research.pc_transfer_emulator.photon_accounting.island_trajectory_data native \
+    --input native.npz --work checkpoints/1295033862_rising \
+    --output train/records/1295033862_rising.npz --seed 1295033862 --arm rising \
+    --redshift 6.5 --box-len 256 --periods 8 --directions 1536 --threads 32
+python3 -m research.pc_transfer_emulator.photon_accounting.island_trajectory_data index --root train
+```
+
+Use a separate checkpoint directory for each native input and geometry. The `gadi` subcommand imports available signed prefixes on a registered training seed from an existing Gadi archive. The `sparse` subcommand produces approximate training trajectories. Each record retains its reference method and actual exposure steps. The trainer can verify record checksums, the allowed training seeds, monotone neutral counts and photon balance at each saved step.
+
+### Replay the additional native validation panels
+
+The `structure` panel contains two independent 16³ coevals at emitted photons per H of 0.87 and three matched 8³ dense/diffuse pairs at 0.83, 0.90 and 1.12. The separate `endpoints` panel has two 8³ pairs at 1.005 and 1.04. Each native reference runs 32 doses with an eight-period path. Coarse and fine angular orders are 384 and 1536. Freeze forecasts at the five emission amplitudes before comparing against the references.
+
+```bash
+module=research.pc_transfer_emulator.photon_accounting.island_distilled_score
+for panel in structure endpoints; do
+    receipt=$(python3 -m "$module" freeze --panel "$panel" \
+        --predictor "${PC_PREDICTOR:-native}" --model "$PC_DISTILLED_MODEL" \
+        --output "$PWD/forecasts") || break
+    python3 -m "$module" prepare --panel "$panel" \
+        --references "$PWD/native/$panel" --threads "${PBS_NCPUS:-1}" || break
+    python3 -m "$module" score --references "$PWD/native/$panel" \
+        --forecast "$receipt" --output "$PWD/${panel}_score.json" || break
+done
+```
+
+`prepare` resumes authenticated checkpoints. To distribute work across compute jobs, pass one panel case with `--case` and one angular order with `--directions`. Existing eight-case runs use the default `legacy` panel. For a trajectory checkpoint set `PC_PREDICTOR=trajectory` and `PC_DISTILLED_MODEL` to its JSON path.
+
+
+### Fit and validate the four-stage native emulator on Gadi
+
+From the Git checkout, the following command fits the selected directional neural trajectory and compares its frozen weights with its parent CNN and the former front model on 206 test cases spanning paired slope arms, redshift histories and path lengths. Successive epochs and path variations share initial conditions. The two native input arrays are sufficient at inference.
+
+```bash
+bash research/pc_transfer_emulator/photon_accounting/run_distilled_gadi.sh spatial
+```
+
+At inference, the parent CNN predicts the field and unabsorbed inventory at four cumulative source exposures. A shared two-layer ReLU network (64 and 32 hidden units) updates the continuous neutral fraction using the previous field and its directional neighbourhood. Each update enforces the predicted hydrogen-weighted neutral mass. The final spectral correction fits the raw shell response of the density-weighted neutral field on separate training seeds and preserves both mass and the predicted per-grid `xHI > 0.9` classification. Agreement of the photon ledger therefore tests accounting, while the reference reserve and endpoint comparisons independently test how much gas the emulator leaves neutral.
+
+For training and a native example alone, use `train-spatial`. Both commands train the CNN and trajectory on three registered seeds with both slope arms at redshift 6.5. The fourth training seed supplies two independent full-exposure targets for spectral calibration. The job verifies the native 1536-direction neutral fields at 8, 16, 24 and 32 of 32 equal exposure steps. It reads matching stage archives first, reconstructs missing prefixes with the original dose size up to the last required early exposure, and verifies photon balance at every saved stage. A newly generated nominal reference retains the intermediate labels in its first run. Each standalone fit can reuse available native coevals and signed nominal labels from the earlier production fit.
+
+Under `pc_distilled_emulator_L256/<commit>/spatial/train/`, `emulator.json` holds the parent CNN, `trajectory_uncalibrated.json` holds the spatial trajectory, `trajectory.json` holds the deployable calibrated model and `example_xHI.npz` contains a forecast. The full comparison copies the exact parent and calibrated weights into `spatial/`, checks their digests and writes `spatial/summary.json` and individual `spatial/scores/*.json` files. Use `spatial-train-status` for training, `spatial-status` for the full comparison, or `spatial-quick` to score the same fit on eight redshift-6.5 fields.
+
+```bash
+bash research/pc_transfer_emulator/photon_accounting/run_distilled_gadi.sh spatial-predict native.npz forecast.npz 6.5 256 8
+```

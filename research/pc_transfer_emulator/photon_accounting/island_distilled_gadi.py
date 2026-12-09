@@ -18,6 +18,7 @@ from . import island_front_path_model as front
 from . import island_history_steps as history
 from . import island_path_forecast as legacy
 from . import island_sparse_gadi as archived
+from . import island_spatial_gadi as spatial
 from . import island_successor_gadi as campaign
 from . import island_successor_gadi_score as paths
 from . import island_v3_gadi_data as data
@@ -98,6 +99,27 @@ def _exposures(
         }
 
 
+def _nominal(study, work, seed, arm, fields, sha, ic):
+    fine, reserve = data.reference(
+        study, work, seed, data.LATE, arm, 1536, fields, sha, ic
+    )
+    c = fields["c"]
+    return {
+        "seed": seed,
+        "arm": arm,
+        "native_sha": sha,
+        "ic": ic,
+        "doses": 32,
+        "s": fields["s"],
+        "c": c,
+        "xhi": fine,
+        "unabsorbed_per_H": float(reserve / c.sum(dtype=np.longdouble)),
+        "redshift": data.LATE,
+        "box_len": 256.0,
+        "periods": 8,
+    }
+
+
 def training(study: Path, work: Path, extra: Path | None = None) -> Iterator[dict]:
     """Read only predeclared training seeds and their signed nominal and partial exposures."""
     for seed in data.SPLITS["train"]:
@@ -164,6 +186,7 @@ def fit(
     *,
     extra: Path | None,
     sample_factory: Callable | None = None,
+    training_seeds: tuple | None = None,
 ) -> None:
     """Fit two native-input predictors on registered coevals and publish one checkpoint."""
     from . import island_distilled_emulator as emulator
@@ -190,7 +213,7 @@ def fit(
                 for k in ("seed", "s", "c", "xhi", "redshift", "box_len", "periods")
             )
 
-    seeds = data.SPLITS["train"]
+    seeds = data.SPLITS["train"] if training_seeds is None else training_seeds
     field_model = island_distilled_field.fit(field_rows(), training_seeds=seeds)
     inventory_model = island_learned_inventory.fit(samples(), training_seeds=seeds)
     trained = emulator.package_model(
@@ -310,6 +333,12 @@ def _models(previous: Path, work: Path, output: Path) -> tuple[dict, dict, dict]
         "front": prior["model_sha256"],
         "distilled": data.teacher._checksum(student),
     }
+    if data.read_result(output / "campaign.json").get("spatial"):
+        for name in spatial.MODELS:
+            m = spatial.module(name).load(output / (name + ".json"))
+            if m["parent"]["sha256"] != student["sha256"]:
+                raise ValueError("Spatial fit differs from parent CNN")
+            identity[name] = m["sha256"]
     return student, prior, identity
 
 
@@ -365,6 +394,11 @@ def _worker(output: Path, task: str, threads: int):
                 "front": partial(legacy.forecast, prior, threads=threads, **geo),
                 "distilled": partial(emulator.predict, student, **geo),
             }
+            if cfg.get("spatial"):
+                for name in spatial.MODELS:
+                    api = spatial.module(name)
+                    m = api.load(output / (name + ".json"))
+                    predictions[name] = partial(api.predict, m, **geo)
             row = score_case(
                 case, predictions, inputs_for(case, study, work, fine, coarse)
             )
@@ -377,9 +411,12 @@ def _worker(output: Path, task: str, threads: int):
 def report(output: Path, identity: dict | None, *, write: bool) -> dict:
     """Aggregate all fields, paired slope contrasts, and adjacent-redshift changes."""
     missing, rows, pairs = [], [], {}
-    metrics = {n: [] for n in METHODS}
-    failed = {n: [] for n in METHODS}
-    full = data.read_result(output / "campaign.json")["multi_epoch"]
+    cfg = data.read_result(output / "campaign.json")
+    methods = (*METHODS, *spatial.MODELS) if cfg.get("spatial") else METHODS
+    selected = spatial.PRIMARY if cfg.get("spatial") else "distilled"
+    metrics = {n: [] for n in methods}
+    failed = {n: [] for n in methods}
+    full = cfg["multi_epoch"]
     for case in cases(full):
         cohort, seed, arm, z, p = case
         row = _receipt(output, case, identity) if identity else None
@@ -388,7 +425,7 @@ def report(output: Path, identity: dict | None, *, write: bool) -> dict:
             continue
         rows.append((case, row))
         pairs.setdefault((cohort, seed, z, p), {})[arm] = row["methods"]
-        for name in METHODS:
+        for name in methods:
             d = row["methods"][name]
             gates = {**d["gates"], "source_response": d["response"]["pass"]}
             metrics[name].append(d)
@@ -404,7 +441,7 @@ def report(output: Path, identity: dict | None, *, write: bool) -> dict:
         if len(pair) != len(data.ARMS):
             continue
         comparisons = {}
-        for n in METHODS:
+        for n in methods:
             c = _contrast(pair["rising"][n], pair["falling"][n])
             for quantity in ("volume", "mass"):
                 c[quantity]["rising_minus_falling_pp"] = c[quantity].pop(
@@ -436,6 +473,11 @@ def report(output: Path, identity: dict | None, *, write: bool) -> dict:
             summary[n] = {
                 "fields": len(ds),
                 "mean_mae": float(np.mean([d["mae"] for d in ds])),
+                "mean_rmse": float(np.mean([d["rmse"] for d in ds])),
+                "all_shells_power_passed": sum(d["power"]["pass"] for d in ds),
+                "primary_power_passed": sum(d["power"]["primary_pass"] for d in ds),
+                "grid_passed": sum(d["gates"]["grid"] for d in ds),
+                "objects_passed": sum(d["gates"]["objects"] for d in ds),
                 "stable_islands_found": sum(
                     d["islands"]["stable_teacher_islands_recovered"] for d in ds
                 ),
@@ -467,6 +509,20 @@ def report(output: Path, identity: dict | None, *, write: bool) -> dict:
         for _, r in rows
     ]
     elapsed = median(ratios) if ratios else None
+    relative = (
+        {
+            n: median(
+                [
+                    r["methods"][n]["median_wall_seconds"]
+                    / r["methods"]["distilled"]["median_wall_seconds"]
+                    for _, r in rows
+                ]
+            )
+            for n in methods
+        }
+        if rows
+        else {}
+    )
     histories = {
         str(seed): {
             n: history.changes(
@@ -478,7 +534,7 @@ def report(output: Path, identity: dict | None, *, write: bool) -> dict:
                 data.EPOCHS,
                 data.ARMS,
             )
-            for n in METHODS
+            for n in methods
         }
         for seed in (data.HISTORY_SEEDS if full else ())
     }
@@ -487,6 +543,10 @@ def report(output: Path, identity: dict | None, *, write: bool) -> dict:
         "scope": "full" if full else "late-only",
         "output": str(output),
         "model_identity": identity,
+        "selected": selected,
+        "selected_checkpoint": str(
+            output / ((selected if selected != "distilled" else "emulator") + ".json")
+        ),
         "complete": not missing,
         "completed": len(rows),
         "expected": len(rows) + len(missing),
@@ -496,13 +556,23 @@ def report(output: Path, identity: dict | None, *, write: bool) -> dict:
         "slopes": contrasts,
         "adjacent_redshift_steps": histories,
         "median_distilled_over_front_wall": elapsed,
-        "all_scientific_gates_pass": not missing and not failed["distilled"],
-        "at_least_as_fast_as_front": elapsed <= 1 if elapsed is not None else None,
+        "median_over_distilled_wall": relative,
+        "all_scientific_gates_pass": not missing and not failed[selected],
+        "at_least_as_fast_as_front": (
+            median(
+                r["methods"][selected]["median_wall_seconds"]
+                / r["methods"]["front"]["median_wall_seconds"]
+                for _, r in rows
+            )
+            <= 1
+            if rows
+            else None
+        ),
     }
     if write:
         _save(output / "summary.json", data.signed(result))
     sys.stdout.write(
-        f"Scored {len(rows)}/{result['expected']}. Model {output / 'emulator.json'}. Report {output / 'summary.json'}.\n"
+        f"Scored {len(rows)}/{result['expected']}. Model {result['selected_checkpoint']}. Report {output / 'summary.json'}.\n"
     )
     return result
 
@@ -534,7 +604,9 @@ def schedule(output: Path, cfg: dict) -> None:
             )
 
         identity = None
-        if (output / "emulator.json").is_file():
+        if cfg.get("spatial"):
+            spatial.adopt(output, Path(cfg["trained"]), revision=cfg["revision"])
+        if spatial.ready(output, cfg.get("spatial", False)):
             _, _, identity = _models(Path(cfg["previous"]), Path(cfg["work"]), output)
         training_ids = {}
         if cfg["multi_epoch"] and not identity:
@@ -563,7 +635,7 @@ def watch(output: Path) -> dict:
     last = None
     while True:
         cfg, (_, work, previous, _, _) = _config(output)
-        have_model = (output / "emulator.json").is_file()
+        have_model = spatial.ready(output, cfg.get("spatial", False))
         if have_model:
             _, _, identity = _models(previous, work, output)
             undone = {
@@ -596,7 +668,7 @@ def watch(output: Path) -> dict:
                 and _training_jobs(output)[task][0].is_file()
             ):
                 continue
-            if task == "fit" and (output / "emulator.json").is_file():
+            if task == "fit" and spatial.ready(output, cfg.get("spatial", False)):
                 continue
             if have_model and all(
                 _receipt(output, c, identity)
@@ -616,6 +688,8 @@ def main() -> None:
     cli.add_argument("--previous", type=Path)
     cli.add_argument("--revision")
     cli.add_argument("--late-only", action="store_true")
+    cli.add_argument("--spatial", action="store_true")
+    cli.add_argument("--trained", type=Path)
     cli.add_argument("--task")
     cli.add_argument("--threads", type=int, default=1)
     args = cli.parse_args()
@@ -640,10 +714,19 @@ def main() -> None:
                 "parent"
             ],
         )
+        if args.spatial:
+            cfg["spatial"] = True
+            if args.trained is None:
+                cli.error(
+                    "--spatial requires the registered standalone --trained directory"
+                )
+            cfg["trained"] = str(args.trained.resolve())
         schedule(output, cfg)
     elif args.action == "watch":
         watch(output)
-    elif (output / "campaign.json").is_file() and (output / "emulator.json").is_file():
+    elif (output / "campaign.json").is_file() and spatial.ready(
+        output, data.read_result(output / "campaign.json").get("spatial", False)
+    ):
         _, (_, work, previous, _, _) = _config(output)
         report(output, _models(previous, work, output)[2], write=False)
     else:

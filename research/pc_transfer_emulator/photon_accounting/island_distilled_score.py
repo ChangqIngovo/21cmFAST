@@ -1,8 +1,9 @@
 """Compare a frozen native-input emulator with independent finite-pulse teacher fields.
 
-Two 16³ late coevals and three epochs of paired 8³ source placements have fixed
-seeds. Reference transport, forecast generation, and scoring are separate CLI
-actions. Freeze the predictions before inspecting either reference field.
+Prespecified panels contain 16³ late coevals and paired 8³ source placements.
+The endpoint panel probes residual neutral hydrogen near one photon per atom.
+Reference transport, forecast generation and scoring are separate CLI actions.
+Freeze the predictions before inspecting either reference field.
 """
 
 import argparse
@@ -12,6 +13,7 @@ import importlib.util
 import json
 from pathlib import Path
 from time import perf_counter
+from types import ModuleType
 
 import numpy as np
 
@@ -20,6 +22,7 @@ from research.pc_transfer_emulator.validated.run import archive, write
 from . import final_teacher_check as teacher
 from . import island_distilled_emulator as emulator
 from . import island_multifidelity_data as data
+from . import island_scale_diagnostics as scale_diagnostics
 from . import island_v3_epochs as epochs
 from . import island_v3_study as study
 from .island_path_forecast_score import _contrast
@@ -32,23 +35,73 @@ CASES = {
         for arm in epochs.ARMS
     },
 }
+STRUCTURE_CASES = {
+    **{
+        f"{seed}_N16_z6.5_E0.87": (seed, "N16", 6.5, 0.87)
+        for seed in (118714009, 118714057)
+    },
+    **{
+        f"{seed}_{arm}_z{z:g}_E{eta:.2f}": (seed, arm, z, eta)
+        for seed, z, eta in (
+            (118714093, 6.5, 0.83),
+            (118714127, 6.5, 0.90),
+            (118714169, 5.0, 1.12),
+        )
+        for arm in epochs.ARMS
+    },
+}
+ENDPOINT_CASES = {
+    f"118744019_{arm}_z6.5_E{eta:.3f}": (118744019, arm, 6.5, eta)
+    for eta in (1.005, 1.04)
+    for arm in epochs.ARMS
+}
+_PANELS = ("legacy", "structure", "endpoints")
+_PREDICTORS = {
+    "native": "island_distilled_emulator",
+    "topology": "island_topology_readout",
+    "trajectory": "island_latent_trajectory",
+}
+
+
+def _cases(panel: str) -> dict:
+    if panel not in _PANELS:
+        raise ValueError(f"Unknown reference panel {panel!r}")
+    return {"legacy": CASES, "structure": STRUCTURE_CASES, "endpoints": ENDPOINT_CASES}[
+        panel
+    ]
+
+
 SCALES = (0.999, 0.99999, 1.0, 1.00001, 1.001)
 
 
 def _native(case: tuple) -> tuple:
-    seed, arm, z = case
-    return data.pilot._draw(seed) if arm == "N16" else epochs.native(z, arm, seed)
+    seed, arm, z = case[:3]
+    if arm == "N16":
+        return data.pilot._draw(seed)
+    source, capacity = epochs.native(z, arm, seed)
+    if len(case) == 4:
+        source = source * (case[3] * capacity.sum() / source.sum())
+    return source, capacity
 
 
 def _identity(case: tuple, q: int, s: np.ndarray, c: np.ndarray) -> dict:
-    seed, arm, z = case
-    if arm == "N16":
-        return data._identity(seed, q, s, c)
-    return epochs._identity(seed, arm, z, q, s, c)
+    seed, arm, z = case[:3]
+    ident = (
+        data._identity(seed, q, s, c)
+        if arm == "N16"
+        else epochs._identity(seed, arm, z, q, s, c)
+    )
+    return {**ident, "yield_per_H": case[3]} if len(case) == 4 else ident
 
 
 def _checkpoint(root: Path, case: tuple, order: int) -> Path:
-    seed, arm, z = case
+    seed, arm, z = case[:3]
+    if len(case) == 4:
+        # These public directory names match the registered native acquisitions.
+        for name, item in (STRUCTURE_CASES | ENDPOINT_CASES).items():
+            if item == case:
+                return root / name / f"d{order}"
+        raise ValueError("Unregistered fixed-yield case")
     return root / f"seed{seed}" / f"z{z:g}_{arm}" / f"d{order}"
 
 
@@ -100,22 +153,33 @@ def _hash(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _implementation(model: dict) -> dict:
+def _implementation(model: dict, predictor: ModuleType = emulator) -> dict:
+    parent = model
+    while "parent" in parent:
+        parent = parent["parent"]
     names = (
+        predictor.__name__,
         emulator.__name__,
-        f"{__package__}.{emulator._FIELDS[model['field_name']]}",
+        f"{__package__}.{emulator._FIELDS[parent['field_name']]}",
         f"{__package__}.island_learned_inventory",
         "research.pc_analytic_emulator.late_candidate",
     )
+    if predictor.__name__.endswith(".island_latent_trajectory"):
+        names += (
+            f"{__package__}.island_front_model",
+            "research.pc_field_emulator.evaluation",
+        )
     return {name: _hash(Path(importlib.util.find_spec(name).origin)) for name in names}
 
 
-def _forecast(root: Path, model: dict) -> Path:
-    directory = root / model["sha256"]
+def _forecast(
+    root: Path, model: dict, *, panel: str = "legacy", predictor: ModuleType = emulator
+) -> Path:
+    directory = (root if panel == "legacy" else root / panel) / model["sha256"]
     directory.mkdir(exist_ok=True, parents=True)
     with (directory / "freeze.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        sources = _implementation(model)
+        sources = _implementation(model, predictor)
         receipt_path = directory / "forecast.json"
         if receipt_path.exists():
             receipt = _receipt(receipt_path)
@@ -127,17 +191,21 @@ def _forecast(root: Path, model: dict) -> Path:
                     "Previous freeze used a different model or implementation"
                 )
             return directory
-        return _write_forecast(directory, model, sources)
+        return _write_forecast(
+            directory, model, sources, panel=panel, predictor=predictor
+        )
 
 
-def _write_forecast(directory: Path, model: dict, sources: dict) -> Path:
+def _write_forecast(
+    directory: Path, model: dict, sources: dict, *, panel: str, predictor: ModuleType
+) -> Path:
     forecasts = {}
-    for name, case in CASES.items():
+    for name, case in _cases(panel).items():
         s, c = _native(case)
         fields, budgets, durations = [], [], []
         for scale in SCALES:
             start = perf_counter()
-            x, diagnostics = emulator.predict(
+            x, diagnostics = predictor.predict(
                 model,
                 s * scale,
                 c,
@@ -160,11 +228,12 @@ def _write_forecast(directory: Path, model: dict, sources: dict) -> Path:
             model_sha256=model["sha256"],
         )
         forecasts[name] = _hash(path)
-    if sources != _implementation(model):
+    if sources != _implementation(model, predictor):
         raise RuntimeError(
             "Inference source changed while predictions were being frozen"
         )
     receipt = {
+        "panel": panel,
         "model_sha256": model["sha256"],
         "runtime_sources": sources,
         "files": forecasts,
@@ -180,7 +249,7 @@ def _receipt(receipt_path: Path) -> dict:
     receipt = {k: v for k, v in record.items() if k != "checksum"}
     if (
         teacher._checksum(receipt) != record.get("checksum")
-        or receipt["files"].keys() != CASES.keys()
+        or receipt["files"].keys() != _cases(receipt.get("panel", "legacy")).keys()
     ):
         raise ValueError("Incomplete or changed forecast receipt")
     for name, digest in receipt["files"].items():
@@ -192,9 +261,10 @@ def _receipt(receipt_path: Path) -> dict:
 
 def _score(root: Path, receipt_path: Path) -> dict:
     receipt = _receipt(receipt_path)
+    panel = receipt.get("panel", "legacy")
     check = receipt["checksum"]
     rows = {}
-    for name, case in CASES.items():
+    for name, case in _cases(panel).items():
         path = receipt_path.parent / f"{name}.npz"
         s, c = _native(case)
         fine, budget, fine_sha = _reference(root, case, 1536, s, c)
@@ -227,15 +297,18 @@ def _score(root: Path, receipt_path: Path) -> dict:
             "coarse_checkpoint_sha256": coarse_sha,
         }
     contrasts = {
-        str(z): _contrast(
-            rows[f"94789061_dense_z{z:g}"], rows[f"94789061_diffuse_z{z:g}"]
+        (str(case[2]) if panel == "legacy" else name): _contrast(
+            rows[name], rows[name.replace("_dense_", "_diffuse_")]
         )
-        for z in (6.5, 7.0, 5.0)
+        for name, case in _cases(panel).items()
+        if case[1] == "dense"
     }
     return {
+        "panel": panel,
         "forecast_checksum": check,
         "model_sha256": receipt["model_sha256"],
         "fields": rows,
+        "scale_diagnostics": scale_diagnostics.summarize(rows.items()),
         "paired_source_placement": contrasts,
         "nominal_passed": sum(row["scientific_pass"] for row in rows.values()),
         "response_passed": sum(row["response"]["pass"] for row in rows.values()),
@@ -252,10 +325,15 @@ def main(argv: list[str] | None = None) -> None:
     sub = parser.add_subparsers(dest="action", required=True)
     prepare = sub.add_parser("prepare")
     prepare.add_argument("--references", type=Path, required=True)
-    prepare.add_argument("--case", choices=CASES, action="append")
+    prepare.add_argument("--panel", choices=_PANELS, default="legacy")
+    prepare.add_argument(
+        "--case", action="append", help="Case identifier in the selected panel"
+    )
     prepare.add_argument("--directions", choices=(384, 1536), type=int, action="append")
     prepare.add_argument("--threads", type=int, default=1, choices=range(1, 33))
     freeze = sub.add_parser("freeze")
+    freeze.add_argument("--panel", choices=_PANELS, default="legacy")
+    freeze.add_argument("--predictor", default="native", choices=_PREDICTORS)
     freeze.add_argument("--model", type=Path, required=True)
     freeze.add_argument("--output", type=Path, required=True)
     score = sub.add_parser("score")
@@ -264,16 +342,30 @@ def main(argv: list[str] | None = None) -> None:
     score.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     if args.action == "prepare":
-        for name in args.case or CASES:
+        cases = _cases(args.panel)
+        for name in args.case or cases:
+            if name not in cases:
+                parser.error(
+                    f"Unknown case {name!r} for {args.panel}. Choose from {', '.join(cases)}"
+                )
             for order in args.directions or (384, 1536):
-                _prepare(args.references, CASES[name], order, args.threads)
+                _prepare(args.references, cases[name], order, args.threads)
     elif args.action == "freeze":
-        print(_forecast(args.output, emulator.load(args.model)) / "forecast.json")
+        predictor = importlib.import_module(
+            f".{_PREDICTORS[args.predictor]}", __package__
+        )
+        folder = _forecast(
+            args.output,
+            predictor.load(args.model),
+            panel=args.panel,
+            predictor=predictor,
+        )
+        print(folder / "forecast.json")  # noqa: T201
     else:
         if args.output.resolve() == args.forecast.resolve():
             parser.error("The score output must be separate from the forecast receipt")
         write(args.output, _score(args.references, args.forecast))
-        print(args.output)
+        print(args.output)  # noqa: T201
 
 
 if __name__ == "__main__":

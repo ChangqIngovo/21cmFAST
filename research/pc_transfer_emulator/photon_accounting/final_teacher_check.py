@@ -78,9 +78,15 @@ def _solve_doses(
     *,
     folded: bool = False,
     retain_doses: tuple[int, ...] = (),
+    stop_after: int | None = None,
 ) -> tuple:
     """Advance all doses and optionally archive specified completed exposure checkpoints."""
     periods, directions, doses = settings
+    stop = doses if stop_after is None else stop_after
+    if type(stop) is not int or not 1 <= stop <= doses:
+        raise ValueError(
+            "Expected a requested exposure within the complete dose sequence"
+        )
     c = np.asarray(c, dtype=np.float64)
     s = np.asarray(s, dtype=np.float64)
     if min(periods, directions, doses) < 1 or doses & (doses - 1):
@@ -101,7 +107,7 @@ def _solve_doses(
             or state["identity"] != identity
             or state["ions_sha256"] != _digest(ions)
             or ions.shape != c.shape
-            or not 0 <= state["completed"] <= doses
+            or not 0 <= state["completed"] <= stop
         ):
             raise ValueError(f"Damaged or stale dose checkpoint {checkpoint}")
     copies = 1 if folded else periods
@@ -109,7 +115,7 @@ def _solve_doses(
     source = s / doses if copies == 1 else np.tile(s / doses, shape)
     capacity = c if copies == 1 else np.tile(c, shape)
     cells = len(c)
-    for step in range(state["completed"], doses):
+    for step in range(state["completed"], stop):
         # The monolithic solver thresholds each dose against the original
         # neutral inventory. Its one-dose entry point uses the current inventory.
         # Rescale its tolerance so the absolute stopping count stays identical.
@@ -180,10 +186,14 @@ def _solve_doses(
         sys.stdout.write(f"dose {step + 1}/{doses}\n")
         sys.stdout.flush()
         del entire, result
+    emitted_at_stop = emitted * (stop / doses)
     residual = abs(
-        emitted - ions.sum(dtype=np.longdouble) - state["escaped"] - state["pending"]
+        emitted_at_stop
+        - ions.sum(dtype=np.longdouble)
+        - state["escaped"]
+        - state["pending"]
     )
-    relative = float(residual / (emitted or 1.0))
+    relative = float(residual / (emitted_at_stop or 1.0))
     if not np.isfinite(relative) or relative > 2.0e-10:
         raise ValueError("Independent final photon ledger disagrees with field")
     neutral = 1.0 - ions / c
@@ -191,7 +201,7 @@ def _solve_doses(
         "xHI_volume": float(neutral.mean()),
         "xHI_mass": float(np.average(neutral, weights=c)),
         "strong_neutral_cells": int((neutral > 0.9).sum()),
-        "emitted_per_H": emitted / atoms,
+        "emitted_per_H": emitted_at_stop / atoms,
         "boundary_per_H": state["escaped"] / atoms,
         "pending_per_H": state["pending"] / atoms,
         "relative_photon_residual": relative,

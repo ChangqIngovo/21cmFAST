@@ -147,7 +147,18 @@ def inputs(study, work, seed, z, arm, *, training_epochs=()):
     )
 
 
-def transport(study, work, seed, z, arm, order, threads, *, training_epochs=()):
+def transport(
+    study,
+    work,
+    seed,
+    z,
+    arm,
+    order,
+    threads,
+    *,
+    training_epochs=(),
+    retain_training_doses=TRAINING_DOSES,
+):
     """Compute an 8L, 32-dose reference, resuming its per-dose checkpoints."""
     case = reference_case(seed, z, arm, order)
     fields, stamp, ic = (
@@ -191,7 +202,7 @@ def transport(study, work, seed, z, arm, order, threads, *, training_epochs=()):
                 dest,
                 ident,
                 folded=True,
-                retain_doses=TRAINING_DOSES
+                retain_doses=retain_training_doses
                 if z == LATE and seed in SPLITS["train"] and order == 1536
                 else (),
             )
@@ -284,7 +295,16 @@ def reference(study, work, seed, z, arm, order, fields, native_sha, ic):
 
 
 def training_prefixes(
-    work, seed, arm, source, capacity, native_sha, ic, *, available_only=False
+    work,
+    seed,
+    arm,
+    source,
+    capacity,
+    native_sha,
+    ic,
+    *,
+    available_only=False,
+    doses=TRAINING_DOSES,
 ):
     """Load verified intermediate teacher exposures for this training realization only."""
     if seed not in SPLITS["train"] or arm not in ARMS:
@@ -310,7 +330,7 @@ def training_prefixes(
     samples = []
     emitted = np.sum(source, dtype=np.longdouble)
     atoms = np.sum(capacity, dtype=np.longdouble)
-    for dose in TRAINING_DOSES:
+    for dose in doses:
         path = folder / "prefix" / f"dose{dose:02d}.npz"
         if available_only and not path.exists():
             continue

@@ -2,7 +2,13 @@
 # Fit the native-input emulator and compare it to the previous front on shared labels.
 set -euo pipefail
 action=${1:-run}
-case "$action" in train|train-status|predict|run|quick|quick-status|submit|watch|status) ;; *) echo 'Usage: run_distilled_gadi.sh train|train-status|predict|run|quick|quick-status|submit|watch|status' >&2; exit 2 ;; esac
+spatial=()
+if [[ $action == train-spatial ]]; then action=spatial-train; fi
+if [[ $action == spatial || $action == spatial-* ]]; then
+    spatial=(--spatial)
+    if [[ $action == spatial ]]; then action=run; else action=${action#spatial-}; fi
+fi
+case "$action" in train|train-status|predict|run|quick|quick-status|submit|watch|status) ;; *) echo 'Usage: run_distilled_gadi.sh train-spatial|spatial|spatial-status|spatial-predict|train|train-status|predict|run|quick|quick-status|submit|watch|status' >&2; exit 2 ;; esac
 repo=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
 revision=$(git -C "$repo" rev-parse HEAD)
 runs=/g/data/qp00/${USER:-$(id -un)}/21cmfast_runs
@@ -11,19 +17,29 @@ reference=b18004fcb766cd8507c2e463616b3c2ba0333f3f
 parent=7b3a1233e1df070a58307b20e15219085f856b4d
 previous=${PC_ISLAND_SUCCESSOR_ROOT:-$runs/pc_island_front_L256}/$parent/$reference
 output=${PC_DISTILLED_ROOT:-$runs/pc_distilled_emulator_L256}/$revision
+base_revision=531281dd2b043bef5914fde22978616e0194de69
+reusable=${PC_DISTILLED_ROOT:-$runs/pc_distilled_emulator_L256}/$base_revision
 extra=()
+if (( ${#spatial[@]} )); then
+    output=$output/spatial
+    extra=("${spatial[@]}" --trained "$output/train")
+fi
 if [[ $action == quick || $action == quick-status ]]; then
     output=$output/late-only
-    extra=(--late-only)
+    extra+=(--late-only)
     if [[ $action == quick ]]; then action=run; else action=status; fi
 fi
 pkg=research/pc_transfer_emulator/photon_accounting
+if (( ${#spatial[@]} )) && [[ $action == run || $action == submit ]]; then
+    # The full comparison must score exactly the checkpoint served by spatial-predict.
+    bash "$repo/$pkg/run_distilled_gadi.sh" train-spatial
+fi
 if [[ $action == train-status && ! -s $output/train/campaign.json ]]; then
-    echo "Training has not started. Model location: $output/train/emulator.json"
+    echo "Training has not started. Model directory: $output/train/"
     exit
 fi
 if [[ $action == status && ! -f $previous/campaign.json ]]; then
-    echo "Awaiting input campaign at $previous. Fitted weights will be written to $output/emulator.json."
+    echo "Awaiting input campaign at $previous. Campaign output directory: $output"
     exit
 fi
 mkdir -p "$cache"
@@ -78,20 +94,23 @@ PYR
             echo 'Usage: bash run_distilled_gadi.sh predict INPUT.npz OUTPUT.npz REDSHIFT [BOX_CMPC] [PERIODS]' >&2
             exit 2
         fi
-        exec "$python_bin" -m research.pc_transfer_emulator.photon_accounting.island_distilled_emulator --model "${PC_DISTILLED_MODEL:-$output/emulator.json}" --input "$1" --output "$2" --redshift "$3" --box-len "${4:-256}" --periods "${5:-8}"
+        entry=island_distilled_emulator
+        weights=$output/emulator.json
+        if (( ${#spatial[@]} )); then entry=island_spatial_gadi; weights=$output/trajectory.json; fi
+        exec "$python_bin" -m "research.pc_transfer_emulator.photon_accounting.$entry" --model "${PC_DISTILLED_MODEL:-$weights}" --input "$1" --output "$2" --redshift "$3" --box-len "${4:-256}" --periods "${5:-8}"
     fi
     archive=${PC_ISLAND_V3_ROOT:-$runs/pc_island_v3_L256}/$parent
-    exec "$python_bin" -m research.pc_transfer_emulator.photon_accounting.island_distilled_gadi_train "$action" --output "$output" --study "$study" --archive "$archive" --runtime "$runtime" --revision "$revision"
+    exec "$python_bin" -m research.pc_transfer_emulator.photon_accounting.island_distilled_gadi_train "$action" "${spatial[@]}" --reuse-train "$reusable/train" --output "$output" --study "$study" --archive "$archive" --runtime "$runtime" --revision "$revision"
 fi
 references_ready() {
     [[ -s $previous/summary.json && -s $previous/front.json ]] &&
     python3 -c 'import json,sys; sys.exit(not json.load(open(sys.argv[1]))["full_reference_coverage"])' "$previous/summary.json"
 }
-if [[ $action == run && ${#extra[@]} -gt 0 && ! -s $previous/front.json ]]; then
+if [[ $action == run && $output == */late-only && ! -s $previous/front.json ]]; then
     echo "The quick comparison needs the previous front checkpoint at $previous/front.json. Use run to prepare it." >&2
     exit 1
 fi
-if [[ $action == run && ${#extra[@]} -eq 0 ]] && ! references_ready; then
+if [[ $action == run && $output != */late-only ]] && ! references_ready; then
     # Prior submissions use the same pinned paths and reconnect to their existing PBS allocations.
     bash "$cache/$reference/$pkg/run_island_research_gadi.sh" run
     flock -s "$cache/research-$reference.lock" true

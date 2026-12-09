@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import island_distilled_emulator as model
 from . import island_distilled_gadi as g
+from . import island_spatial_gadi as spatial
 
 Z = g.data.LATE
 
@@ -87,9 +88,24 @@ def _jobs(cfg: dict, output: Path) -> dict:
             deps,
             ("label", row),
         )
+    if cfg.get("spatial"):
+        for row in cfg["cases"]:
+            seed, arm = row["seed"], row["arm"]
+            if seed not in spatial.FIT_SEEDS:
+                continue
+            label = f"standalone_label_{seed}_{arm}"
+            tasks["standalone_" + spatial.job(seed, arm)] = (
+                spatial.paths(output, seed, arm)[1],
+                [label] if label in tasks else [],
+                ("stages", row),
+            )
     tasks["standalone_fit"] = (
         output / "trained.json",
-        tuple(k for k in tasks if k.startswith("standalone_label_")),
+        tuple(
+            k
+            for k in tasks
+            if k.startswith(("standalone_label_", "standalone_stages_"))
+        ),
         ("fit",),
     )
     return tasks
@@ -121,12 +137,19 @@ def _match(cfg: dict, seed: int, arm: str) -> None:
     )
 
 
-def _samples(cfg: dict) -> Iterator[dict]:
+def _samples(cfg: dict, *, seeds=None, nominal_only=False) -> Iterator[dict]:
     for row in cfg["cases"]:
         s, a = row["seed"], row["arm"]
+        if seeds is not None and s not in seeds:
+            continue
         root, work = Path(row["source"]), Path(row["reference"])
         inputs, sha, ic = g.data.inputs(root, work, s, Z, a)
-        yield from g._exposures(root, work, s, a, inputs, sha, ic, available_only=True)
+        if nominal_only:
+            yield g._nominal(root, work, s, a, inputs, sha, ic)
+        else:
+            yield from g._exposures(
+                root, work, s, a, inputs, sha, ic, available_only=True
+            )
 
 
 def worker(output: Path, task: str, threads: int) -> None:
@@ -148,7 +171,22 @@ def worker(output: Path, task: str, threads: int) -> None:
             seed, arm, root = row["seed"], row["arm"], Path(row["source"])
             if root == labels:
                 _match(cfg, seed, arm)
-            g.data.transport(root, labels, seed, Z, arm, 1536, threads)
+            options = {}
+            if cfg.get("spatial") and seed in spatial.FIT_SEEDS:
+                options["retain_training_doses"] = tuple(
+                    sorted(set(g.data.TRAINING_DOSES) | set(spatial.STAGES[:-1]))
+                )
+            g.data.transport(root, labels, seed, Z, arm, 1536, threads, **options)
+        elif op == "stages":
+            row = args[1]
+            spatial.acquire(
+                output,
+                Path(row["source"]),
+                Path(row["reference"]),
+                row["seed"],
+                row["arm"],
+                threads,
+            )
         else:
             dest = output / "emulator.json"
             if not dest.is_file():
@@ -157,16 +195,32 @@ def worker(output: Path, task: str, threads: int) -> None:
                     labels,
                     output,
                     extra=None,
-                    sample_factory=lambda: _samples(cfg),
+                    sample_factory=lambda: (
+                        _samples(cfg, seeds=spatial.FIT_SEEDS)
+                        if cfg.get("spatial")
+                        else _samples(cfg)
+                    ),
+                    training_seeds=spatial.FIT_SEEDS if cfg.get("spatial") else None,
                 )
+            runtime = model
             trained = model.load(dest)
+            if cfg.get("spatial"):
+                spatial.fit(
+                    output,
+                    lambda: _samples(
+                        cfg, seeds=spatial.SPECTRAL_SEEDS, nominal_only=True
+                    ),
+                )
+                dest = output / (spatial.PRIMARY + ".json")
+                trained = spatial.module(spatial.PRIMARY).load(dest)
+                runtime = spatial
             first = cfg["cases"][0]
             native = (
                 _matched(Path(first["source"]), first["seed"], first["arm"])
                 / "native.npz"
             )
             example = output / "example_xHI.npz"
-            model.main(
+            runtime.main(
                 [
                     "--model",
                     str(dest),
@@ -205,7 +259,7 @@ def _done(output: Path) -> bool:
         return False
     trained = g.data.read_result(path)
     if (
-        model.load(output / "emulator.json")["sha256"] != trained["sha256"]
+        spatial.dispatch(Path(trained["model"]))[0]["sha256"] != trained["sha256"]
         or not Path(trained["example_output"]).is_file()
     ):
         raise ValueError("Trained model or example output missing or inconsistent")
@@ -213,15 +267,50 @@ def _done(output: Path) -> bool:
 
 
 def submit(
-    output: Path, study: Path, archive: Path, revision: str, runtime: Path
+    output: Path,
+    study: Path,
+    archive: Path,
+    revision: str,
+    runtime: Path,
+    *,
+    upgraded: bool = False,
+    reuse_train: Path | None = None,
 ) -> None:
     """Attach the fit to missing training-only PBS jobs, resuming the pinned plan."""
     with g.campaign._lock(output, "submit"):
         meta = output / "campaign.json"
         if not meta.exists():
-            g._save(
-                meta, g.data.signed(design(output, study, archive, revision, runtime))
-            )
+            cfg = design(output, study, archive, revision, runtime)
+            if upgraded:
+                cfg["spatial"] = True
+                if reuse_train and (reuse_train / "campaign.json").is_file():
+                    prev = g.data.read_result(reuse_train / "campaign.json")
+                    if (prev["study"], prev["archive"], prev["runtime"]) != (
+                        str(study),
+                        str(archive),
+                        str(runtime),
+                    ):
+                        raise ValueError(
+                            "Older training receipts use different native inputs or runtime"
+                        )
+                    existing = {(r["seed"], r["arm"]): r for r in prev["cases"]}
+                    for i, row in enumerate(cfg["cases"]):
+                        key = row["seed"], row["arm"]
+                        if key in existing:
+                            old = existing[key]
+                            receipt = (
+                                Path(old["reference"])
+                                / g.data.reference_case(key[0], Z, key[1], 1536)
+                                / "result.json"
+                            )
+                            if (
+                                receipt.is_file()
+                                and (
+                                    _matched(Path(old["source"]), *key) / "native.npz"
+                                ).is_file()
+                            ):
+                                cfg["cases"][i] = old
+            g._save(meta, g.data.signed(cfg))
         cfg = g.data.read_result(meta)
         if (cfg["study"], cfg["archive"], cfg["revision"], cfg["runtime"]) != (
             str(study),
@@ -231,6 +320,10 @@ def submit(
         ):
             raise ValueError(
                 "Existing emulator training directory belongs to different source archives"
+            )
+        if bool(cfg.get("spatial")) != upgraded:
+            raise ValueError(
+                "Training output already belongs to a different forecast family"
             )
         if _done(output):
             return
@@ -260,10 +353,13 @@ def monitor(output: Path, *, wait: bool) -> None:
         return
     cfg = g.data.read_result(output / "campaign.json")
     jobs = _jobs(cfg, output)
+    selected = output / (
+        spatial.PRIMARY + ".json" if cfg.get("spatial") else "emulator.json"
+    )
     while not _done(output):
         needed = {k for k, (p, _, _) in jobs.items() if not p.is_file()}
         sys.stdout.write(
-            f"Remaining training tasks: {len(needed)}. Model: {output / 'emulator.json'}\n"
+            f"Remaining training tasks: {len(needed)}. Model: {selected}\n"
         )
         sys.stdout.flush()
         if not wait:
@@ -289,6 +385,8 @@ def main() -> None:
     cli.add_argument("--archive", required=True, type=Path)
     cli.add_argument("--runtime", required=True, type=Path)
     cli.add_argument("--revision", required=True)
+    cli.add_argument("--spatial", action="store_true")
+    cli.add_argument("--reuse-train", type=Path)
     a = cli.parse_args()
     output = a.output.resolve()
     if a.action == "train":
@@ -298,6 +396,8 @@ def main() -> None:
             a.archive.resolve(),
             a.revision,
             a.runtime.resolve(),
+            upgraded=a.spatial,
+            reuse_train=a.reuse_train,
         )
     monitor(output, wait=a.action == "train")
 

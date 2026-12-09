@@ -87,6 +87,26 @@ def _islands(pred: np.ndarray, fine: np.ndarray, coarse: np.ndarray) -> dict:
                 **counts((fs >= lo) & (fs <= top), (ps >= lo) & (ps <= top)),
             }
         )
+    # Aggregate by component volume without scanning the grid once per volume.
+    distributions = {
+        "teacher_islands": fs,
+        "predicted_islands": ps,
+        "stable_teacher_islands": fs[stable],
+        "stable_teacher_islands_recovered": fs[stable & match_f],
+        "false_islands": ps[npred == 0],
+        "split_teacher_islands": fs[nf > 1],
+        "merged_predicted_islands": ps[npred > 1],
+    }
+    sizes = np.union1d(fs[fs > 0], ps[ps > 0])
+    rows = {int(n): {"cells": int(n)} for n in sizes}
+    for name, component_sizes in distributions.items():
+        values, frequencies = np.unique(
+            component_sizes[component_sizes > 0], return_counts=True
+        )
+        counts_by_size = dict(zip(values.tolist(), frequencies.tolist(), strict=True))
+        for n, row in rows.items():
+            row[name] = counts_by_size.get(n, 0)
+    summary["by_exact_size"] = list(rows.values())
     return summary
 
 
