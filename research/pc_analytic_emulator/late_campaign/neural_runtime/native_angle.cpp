@@ -1,6 +1,8 @@
 // Fixed angular onset descriptors for the native-field network.
 // Different direction groups deposit into private grids. The ordered reduction
 // uses the same groups for every thread count. The input onset stays read-only.
+#include "native_angle_prefix.hpp"
+
 #include <omp.h>
 #include <algorithm>
 #include <cstddef>
@@ -12,9 +14,14 @@ extern "C" int native_angles(int n, int ndir, int depth, int threads,
     const int32_t* start, const int32_t* offset, const double* weight,
     const double* source, const double* atoms, double* current,
     double near_gain, double far_gain, double* near, double* far, double* escape) {
-    if (n < 8 || n > 128 || (ndir != 96 && ndir != 384) || depth < 1 || threads < 1 || threads > 32) return 1;
+    if (n < 8 || n > 128 || (ndir != 96 && ndir != 384 && ndir != 1536) ||
+        depth < 1 || threads < 1 || threads > 32) return 1;
     constexpr int groups = 32;
     const int count = n*n*n;
+    const bool radix_two = (n & (n - 1)) == 0;
+    // Independent masked shifts give periodic coordinates on a binary grid
+    // without three indexed wrap-table loads in the inner donor loop.
+    const int zmask=n-1, ymask=(n-1)*n, xmask=(n-1)*n*n;
     const size_t N = static_cast<size_t>(count);
     bool local_only = true;
     for (int i=0; i<count; ++i) {
@@ -40,6 +47,16 @@ extern "C" int native_angles(int n, int ndir, int depth, int threads,
         }
         std::vector<int> active;
         active.reserve(count);
+        // The original quadratures retain their exact per-ray summation order.
+        const bool share_prefixes = ndir == 1536 && radix_two;
+        std::array<std::vector<angular_prefix::Segment>,groups> paths;
+        if (share_prefixes) {
+            for (int g=0; g<groups; ++g) {
+                std::vector<int> rays;
+                for (int d=g*ndir/groups; d<(g+1)*ndir/groups; ++d) rays.push_back(d);
+                angular_prefix::build(paths[g],rays,0,start,offset,weight);
+            }
+        }
         for (int layer = 0; layer < depth; ++layer) {
             active.clear();
             for (int i = 0; i < count; ++i)
@@ -61,8 +78,10 @@ extern "C" int native_angles(int n, int ndir, int depth, int threads,
             {
                 std::vector<int> donors;
                 std::vector<double> arrival;
-                try { donors.reserve(active.size()); arrival.resize(N); }
-                catch (const std::bad_alloc&) { allocation_failed = 1; }
+                if (!share_prefixes) {
+                    try { donors.reserve(active.size()); arrival.resize(N); }
+                    catch (const std::bad_alloc&) { allocation_failed = 1; }
+                }
                 #pragma omp for schedule(static)
                 for (int g = 0; g < groups; ++g) {
                     if (allocation_failed) continue;
@@ -72,18 +91,35 @@ extern "C" int native_angles(int n, int ndir, int depth, int threads,
                     double* dose = rate + N;
                     std::fill(close, close + 4*N, 0.);
                     double tail = 0.;
+                    if (share_prefixes) {
+                        angular_prefix::Exposure wave{paths[g],offset,current,source,close,distant,rate,dose,
+                                                       n,xmask,ymask,zmask,near_gain,far_gain};
+                        try {
+                            std::vector<angular_prefix::Donor> state;
+                            state.reserve(active.size());
+                            for (int i : active) state.push_back({i,current[i]});
+                            wave.deposit(0,state);
+                            escaped[g] = wave.escape;
+                        } catch (const std::bad_alloc&) {
+                            allocation_failed = 1;
+                        }
+                        continue;
+                    }
                     for (int d = g*ndir/groups; d < (g+1)*ndir/groups; ++d) {
                         donors.assign(active.begin(),active.end());
                         for (int i : donors) arrival[i] = current[i];
                         for (int j=start[d]; j<start[d+1] && !donors.empty(); ++j) {
                             const int32_t* shift = offset + 3*j;
+                            const int dx = shift[0]*n*n, dy = shift[1]*n, dz = shift[2];
                             const bool nearby = j-start[d] < 4;
                             double* pooled = nearby ? close : distant;
                             const double gain = nearby ? near_gain : far_gain;
                             size_t keep = 0;
                             for (int i : donors) {
-                                const int target = (wrap[xx[i]+shift[0]]*n + wrap[yy[i]+shift[1]])*n
-                                                 + wrap[zz[i]+shift[2]];
+                                const int target = radix_two
+                                    ? (((i+dx)&xmask) | ((i+dy)&ymask) | ((i+dz)&zmask))
+                                    : (wrap[xx[i]+shift[0]]*n + wrap[yy[i]+shift[1]])*n
+                                      + wrap[zz[i]+shift[2]];
                                 const double t = arrival[i], end = current[target];
                                 const double intensity = source[i]*weight[d];
                                 pooled[target] += intensity*(1.-t);

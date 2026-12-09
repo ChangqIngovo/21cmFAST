@@ -22,7 +22,7 @@ def _geometry_version(n):
     # Include the actual quadrature arrays rather than a module or release label.
     root = Path(__file__).parent
     checksum = hashlib.sha256()
-    for name in ("encoder.py", "native_angle.cpp"):
+    for name in ("encoder.py", "native_angle.cpp", "native_angle_prefix.hpp"):
         checksum.update((root / name).read_bytes())
     for value in _offsets(n, 96):
         checksum.update(np.ascontiguousarray(value))

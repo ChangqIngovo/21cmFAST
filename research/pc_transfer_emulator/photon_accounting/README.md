@@ -734,3 +734,100 @@ It reuses all completed transports. If the parent study has never been submitted
 the command first starts its 33 transports and one report. The revision writes
 `revision_results.md`, a signed model, per-field blind scores and original-island
 measurements under `/g/data/qp00/$USER/21cmfast_runs/pc_island_revision_L256_v1/<commit>/`.
+
+### Matched high-angle training and independent fluence tests
+
+Both candidates forecast from escaped source photons and hydrogen atom counts
+in each native cell. A grey angular calculation advances a ray when the cell
+blocking it has absorbed its available atoms. Rays sharing an initial sequence
+of cells are advanced together. This produces a trajectory of neutral fields
+and a separate count of photons reaching the 8L boundary. Training learns a
+finite-dose correction against the 1536-direction characteristic solver.
+
+The transport candidate shifts the exposure at which the escape estimate is
+read and learns a geometry-dependent correction to the grey neutral field.
+The monotone candidate instead fits the spatial absorption as a function of
+source normalization. The corrected boundary inventory determines the number
+of photons available for absorption. Interpolation along the spatial trajectory
+allocates that number to the grid cells. Each cell can absorb at most its
+remaining atoms, and increasing the common source normalization can only
+decrease its neutral fraction. Both candidates use the same validation fields.
+
+The follow-up uses 1536-direction, 8L, 32-dose reference fields for training,
+validation and testing. Their 384-direction counterparts identify stable
+neutral islands. The four training seeds and two selection seeds are disjoint
+from both three-seed test cohorts. The 5% power tolerance and 95%
+strong-neutral grid thresholds are evaluated separately for each field. The
+study also applies the following working targets to assess the additional
+failure modes identified in the previous revision.
+
+| Quantity | Field criterion |
+| --- | --- |
+| Real-space hydrogen power | Both raw and mean-normalized errors at most 5% on each measured nonzero shell through axial Nyquist. A zero-reference shell must have zero predicted power. |
+| Strong neutral grid and islands | Both grid precision and recall at least 95% at xHI > 0.9; recover at least 95% of angularly stable islands by majority IoU and report zero predicted islands with no reference overlap. |
+| Volume and mass means | Absolute bias at most 0.1 percentage point in each. |
+| Unabsorbed photons | Predicted boundary plus pending photons within 5% of the reference, with an absolute tolerance floor of 1e-7 per hydrogen atom. |
+| Photon ledger and endpoints | Relative photon residual at most 1e-9. Both fields must agree on the neutral endpoint and on ionization to the precision of the stored atom counts. |
+| Response to uniform source scaling | No grid increases by more than 1e-9 across five ordered normalizations around the nominal value. Reducing the symmetric perturbation by 100 must shrink the largest response by at least 10, up to numerical tolerance. |
+| Paired source redistribution | For the two source prescriptions, volume and mass contrasts within one percentage point of the reference and the same sign when the reference has magnitude at least one percentage point. |
+| End-to-end time | Median new/previous runtime ratio at most one on genuinely distinct native inputs after warming compilation and common geometric data. |
+
+The four training coevals also supply intermediate neutral fields at doses
+24, 28, 30 and 31, with independent counts for photons that escaped or
+remain in transit. These samples share the source distribution and the dose
+size of their parent coeval. They constrain fluence dependence at fixed
+redshift. The code reports the continuous errors and the angular reference's own
+384-to-1536 field and power differences. Undefined fractional powers at a
+fully ionized endpoint are recorded explicitly. For each cell the smallest
+representable deficit below full ionization is computed from its own capacity
+using `1 - nextafter(capacity, 0) / capacity`. A field entirely within one such
+step has no numerically resolved neutral power. Its prediction must satisfy
+the same grid-by-grid bound. The output retains both literal powers, ratios
+and endpoint tests, including disagreements at this precision. The confirmation
+cohort and the controlled redshift experiment are scored after the model
+and numerical implementation have been locked.
+
+The forecast predicts the total unabsorbed count. The reference records
+boundary and pending photons separately. At 32 doses the accumulated pending
+count is bounded by `1e-7 * min(emitted, atoms)` for the converged finite-path
+reference. The reported escape interval uses that bound at the forecast's
+predicted total. It does not estimate the uncertainty in that total.
+
+For the small-grid experiment, the following commands generate the references,
+fit the candidates and evaluate the locked forecast. The two controlled runs
+use different seeds for development and evaluation.
+
+```bash
+pkg=research.pc_transfer_emulator.photon_accounting
+python -m "$pkg.island_multifidelity_data" --work labels --threads 2
+for arm in dense diffuse; do
+    python -m "$pkg.island_v3_epochs" --work development_epochs --arm "$arm" --development --threads 2
+    python -m "$pkg.island_v3_epochs" --work test_epochs --arm "$arm" --threads 2
+done
+python -m "$pkg.island_v3_pilot" lock --work labels --epoch-development development_epochs --output fit --threads 2
+python -m "$pkg.island_v3_pilot" blind --work labels --output fit --threads 2
+python -m "$pkg.island_v3_pilot" confirm --work labels --output fit --threads 2
+python -m "$pkg.island_v3_pilot" epochs --work test_epochs --output fit --threads 2
+python -m "$pkg.island_v3_report" --output fit
+```
+
+To evaluate the 256 cMpc native coevals on Gadi from the repository checkout:
+
+```bash
+bash research/pc_transfer_emulator/photon_accounting/run_island_v3_gadi.sh history --seeds 2
+```
+
+This requests reference transport for 48 redshifts from 20 to 3, two
+escape-fraction slopes and two angular orders, or 192 transports per new seed.
+Twelve additional 1536-direction transports supply the late training and
+selection labels. Completed ancestor work is reused. The rolling dispatcher
+defaults to four concurrent jobs. Reference transports request 32 CPUs and
+128 GB. Fitting, validation, native-input and scoring jobs request 16 CPUs and
+64 GB. The walltime is 24 hours per allocation.
+The `anchors` mode gives a smaller six-redshift test and `screen` gives a
+model-only response check. Only the full reference history can certify coverage
+of every requested coeval. The archived 48-grid island in 107097 rising and
+its original shell are measured again after locking the model. To see
+progress, per-epoch gate failures and that island's errors, run
+`bash research/pc_transfer_emulator/photon_accounting/run_island_v3_gadi.sh status --mode history --seeds 2`.
+New run directories are revision-specific.

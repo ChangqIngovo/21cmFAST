@@ -50,22 +50,36 @@ def _kernel() -> ctypes.CDLL:
 def _offsets(dimension: int, count: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Build donor-centred voxel prefixes inside the periodic source image."""
     vectors, weights = directions(count)
-    starts, offsets = [0], []
-    for vector in vectors:
-        crossing = np.divide(
-            0.5, np.abs(vector), where=vector != 0, out=np.full(3, np.inf)
-        )
-        spacing = 2 * crossing
-        shift = np.zeros(3, dtype=np.int32)
-        while True:
-            step = crossing <= crossing.min() + 1e-10
-            shift[step] += np.sign(vector[step]).astype(np.int32)
-            crossing[step] += spacing[step]
-            if np.any((shift < -(dimension // 2)) | (shift > (dimension - 1) // 2)):
-                break
-            offsets.append(tuple(shift))
-        starts.append(len(offsets))
-    return np.array(starts, dtype=np.int32), np.array(offsets, dtype=np.int32), weights
+    # Every crossing advances one or more axes. No ray can remain in this
+    # donor-centred cube beyond the sum of the largest per-axis displacements.
+    extent = dimension // 2
+    max_steps = max(0, 3 * extent)
+    lower, upper = -extent, (dimension - 1) // 2
+    crossing = np.divide(
+        0.5, np.abs(vectors), where=vectors != 0, out=np.full(vectors.shape, np.inf)
+    )
+    spacing = 2 * crossing
+    signs = np.sign(vectors).astype(np.int32)
+    shifts = np.zeros(vectors.shape, dtype=np.int32)
+    lengths = np.zeros(len(weights), dtype=np.int32)
+    paths = np.empty((len(weights), max_steps, 3), dtype=np.int32)
+    for j in range(max_steps):
+        step = crossing <= crossing.min(axis=1, keepdims=True) + 1e-10
+        shifts += step * signs
+        np.add(crossing, spacing, out=crossing, where=step)
+        inside = np.all((shifts >= lower) & (shifts <= upper), axis=1)
+        if not np.any(inside):
+            break
+        lengths += inside
+        paths[:, j] = shifts
+    starts = np.zeros(len(weights) + 1, dtype=np.int32)
+    np.cumsum(lengths, out=starts[1:])
+    if starts[-1] == 0:
+        return starts, np.empty(0, dtype=np.int32), weights
+    # Preserve the original ray-major ordering, including simultaneous edge
+    # and corner crossings. Once a ray leaves the cube it can never re-enter.
+    packed = paths[np.arange(max_steps) < lengths[:, None]]
+    return starts, packed, weights
 
 
 def exposure_features(
