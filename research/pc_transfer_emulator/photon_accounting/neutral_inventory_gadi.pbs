@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+#PBS -P qp00
+#PBS -q normal
+#PBS -l ncpus=32,mem=128GB,jobfs=8GB,walltime=24:00:00
+#PBS -l storage=gdata/qp00+scratch/qp00
+#PBS -j oe
+set -euo pipefail
+repo=$(git -C "${PBS_O_WORKDIR:?}" rev-parse --show-toplevel)
+runtime=${PC_INV_RUNTIME:?}
+if ! type module >/dev/null 2>&1; then source /etc/profile.d/modules.sh; fi
+PC_MODULES=()
+source "$runtime/runtime.env"
+module --force purge
+module load "${PC_MODULES[@]}"
+CXX=$(<"$runtime/compiler_path.txt")
+export CXX
+src=$(mktemp -d "${PBS_JOBFS:?}/pc-inventory.XXXXXXXX")
+parent=$(basename "${PC_INV_WORK:?}")
+git -C "$repo" show "${PC_INV_REVISION:?}:research/pc_transfer_emulator/photon_accounting/neutral_inventory_stage.sh" | bash -s -- "$repo" "$parent" "$PC_INV_REVISION" "$src"
+cd "$src"
+unset PYTHONHOME GOMP_CPU_AFFINITY OMP_PLACES
+export PYTHONPATH="$src:$(<"$runtime/native_source_path.txt")"
+export OMP_NUM_THREADS="${PBS_NCPUS:?}" OMP_THREAD_LIMIT="$PBS_NCPUS" OMP_DYNAMIC=FALSE
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1
+exec "$(<"$runtime/python_path.txt")" -m research.pc_transfer_emulator.photon_accounting.neutral_inventory_gadi run \
+    --study "${PC_INV_STUDY:?}" --work "${PC_INV_WORK:?}" --seed "${PC_INV_SEED:?}" \
+    --z "${PC_INV_Z:?}" --arm "${PC_INV_ARM:?}" --output "${PC_INV_OUTPUT:?}" --threads "$PBS_NCPUS"
