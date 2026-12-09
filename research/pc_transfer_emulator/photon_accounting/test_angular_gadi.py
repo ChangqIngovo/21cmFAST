@@ -11,6 +11,28 @@ from . import angular_gadi as angular
 from . import path_scan_gadi as scheduler
 
 
+@pytest.mark.parametrize("explicit", [False, True])
+def test_morphology_reads_the_completed_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, explicit: bool
+) -> None:
+    """Select the completed 384-direction fields independently of checkout HEAD."""
+    from . import angular_morphology
+
+    expected = tmp_path / (
+        "selected-run" if explicit else "c11b5bfc4d17b0123763996bdc88bfeb7cf508af"
+    )
+    args = ["angular_gadi", "morphology"]
+    if explicit:
+        args.extend(["--work", str(expected)])
+    monkeypatch.setenv("USER", "gadi-test")
+    monkeypatch.setenv("PC_ANGULAR_ROOT", str(tmp_path))
+    monkeypatch.setattr(angular.sys, "argv", args)
+    seen = []
+    monkeypatch.setattr(angular_morphology, "report_morphology", seen.append)
+    angular.main()
+    assert seen == [expected]
+
+
 def test_angular_submission_pins_archive_and_resumes_jobs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

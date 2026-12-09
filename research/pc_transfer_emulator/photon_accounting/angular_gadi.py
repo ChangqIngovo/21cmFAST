@@ -11,6 +11,8 @@ from pathlib import Path
 from .angular_check import CASES, SCAN_COMMIT, check_baseline, run_case, write_report
 from .path_scan_gadi import _dispatch_cases
 
+COMPLETED_ANGULAR_COMMIT = "c11b5bfc4d17b0123763996bdc88bfeb7cf508af"
+
 
 def _report(work: Path, scan: Path) -> None:
     with (work / "report.lock").open("a") as lock:
@@ -60,7 +62,7 @@ def _submit(repo: Path, work: Path, scan: Path) -> None:
 def main() -> None:
     """Launch, resume, or report the angular validation in the archived Python runtime."""
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", choices=("submit", "status", "worker"))
+    cli.add_argument("action", choices=("submit", "status", "worker", "morphology"))
     cli.add_argument("--work", type=Path)
     cli.add_argument("--case", choices=CASES)
     cli.add_argument("--threads", type=int)
@@ -78,10 +80,16 @@ def main() -> None:
         return
     repo = Path(__file__).resolve().parents[3]
     runs = Path("/g/data/qp00") / os.environ["USER"] / "21cmfast_runs"
+    root = Path(os.getenv("PC_ANGULAR_ROOT", runs / "pc_angular_checks_L256_v1"))
+    if args.action == "morphology":
+        from .angular_morphology import report_morphology
+
+        work = (args.work or root / COMPLETED_ANGULAR_COMMIT).resolve()
+        report_morphology(work)
+        return
     commit = subprocess.check_output(
         ["git", "-C", repo, "rev-parse", "HEAD"], text=True
     ).strip()
-    root = Path(os.getenv("PC_ANGULAR_ROOT", runs / "pc_angular_checks_L256_v1"))
     work = (args.work or root / commit).resolve()
     if args.action == "status":
         manifest = work / "campaign.json"

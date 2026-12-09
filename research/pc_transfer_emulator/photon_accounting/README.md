@@ -563,3 +563,22 @@ precision and recall ≥95% for populated masks, and matching fully ionized
 endpoints. The `slopes` entries give the rising-minus-falling neutral fractions
 at both angular resolutions. The paired volume response must change by at most
 one percentage point for each seed.
+
+To locate the grid cells responsible for the mask disagreement, run the
+following command from the Gadi checkout:
+
+```bash
+bash research/pc_transfer_emulator/photon_accounting/run_angular_gadi.sh morphology
+```
+
+It reads the six completed pairs from the angular run at `c11b5bf`, prints a
+table by seed and slope, and writes `angular_morphology.json` alongside that
+run's `summary.json`. An optional directory argument selects another completed
+angular run. Each `only_96` or `only_384` entry measures distances from cells
+unique to that mask to the nearest neutral cell in the other mask, using
+periodic cell-centre distances. One grid spacing is 2 cMpc. The field-level
+`within_one_fraction` uses all cells that changed classification as its denominator.
+Islands are face-connected components of the full mask, joined across periodic
+faces. A `no_overlap` island shares zero cells with the other mask. A
+`distant` island also has every cell more than one grid spacing from the
+other mask. The report gives both island counts and sizes in grid cells.

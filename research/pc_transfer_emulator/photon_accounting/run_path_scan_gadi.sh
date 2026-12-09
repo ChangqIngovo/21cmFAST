@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 driver=path_scan_gadi
+report_action=plot
 archive=${PC_PATH_BASE:-/g/data/qp00/$USER/21cmfast_runs/pc_final_teacher_checks_L256_v1/66d64f04140e27af5df86b3fb7f37f3ccf2b6fe4}
 if [[ ${1:-} == --angular ]]; then
     shift
     driver=angular_gadi
+    report_action=morphology
     archive=${PC_ANGULAR_SCAN:-/g/data/qp00/$USER/21cmfast_runs/pc_path_scan_L256_v1/f0d7b7c60f105f5b69eff3837e5d809e14dba3cf}
 fi
 action=${1:-submit}
-if [[ $# -gt 2 || ( $# -eq 2 && "$action" == submit ) || ( "$action" != submit && "$action" != status && "$action" != plot ) ]]; then
-    echo "Usage: bash run_path_scan_gadi.sh submit | {status|plot} [existing-run-directory]" >&2
+if [[ $# -gt 2 || ( $# -eq 2 && "$action" == submit ) || ( "$action" != submit && "$action" != status && "$action" != "$report_action" ) ]]; then
+    echo "Usage: bash run_${driver}.sh submit | {status|$report_action} [existing-run-directory]" >&2
     exit 2
 fi
 args=("$action")

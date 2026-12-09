@@ -61,6 +61,12 @@ def _record(
         > LEDGER_TOL * emitted + 1e-14
     ):
         raise ValueError(f"Invalid photon inventory at {folder}")
+    _packed_core(folder, row)
+    return row
+
+
+def _packed_core(folder: Path, row: dict) -> np.ndarray:
+    """Read the packed strong-neutral mask and verify its receipt."""
     with np.load(folder / "core.npz", allow_pickle=False) as data:
         mask = data["core"]
     cells = GEOMETRY["dimension"] ** 3
@@ -71,7 +77,7 @@ def _record(
         or int(np.unpackbits(mask).sum()) != row["strong_neutral_cells"]
     ):
         raise ValueError(f"Invalid neutral-core mask or cell count at {folder}")
-    return row
+    return mask
 
 
 def _sign(value: float) -> str:
