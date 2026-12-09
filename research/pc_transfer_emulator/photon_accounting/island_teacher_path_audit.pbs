@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+#PBS -P qp00
+#PBS -q normal
+#PBS -l ncpus=32,mem=128GB,jobfs=8GB,walltime=24:00:00
+#PBS -l storage=gdata/qp00+scratch/qp00
+#PBS -j oe
+set -euo pipefail
+repo=$(git -C "${PBS_O_WORKDIR:?}" rev-parse --show-toplevel)
+revision=${PC_PATH_REVISION:?Set PC_PATH_REVISION to the study code commit}
+runs=/g/data/qp00/$USER/21cmfast_runs
+study=${PC_PATH_STUDY:-$runs/pc_island_study_L256_v1/d0d7e7e20048d930fa3f62317985039fce2821d8}
+output=${PC_PATH_OUTPUT:-$runs/pc_teacher_path_audit_L256/$revision}
+if ! type module >/dev/null 2>&1; then source /etc/profile.d/modules.sh; fi
+module load python3/3.12.1
+runtime=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["parent"])' "$study/campaign.json")
+PC_MODULES=()
+source "$runtime/runtime.env"
+module --force purge
+module load "${PC_MODULES[@]}"
+CXX=$(<"$runtime/compiler_path.txt")
+export CXX
+src=$(mktemp -d "${PBS_JOBFS:?}/pc-path-audit.XXXXXXXX")
+git -C "$repo" archive "$revision" research tools/validate_lagrangian_slope.py | tar -x -C "$src"
+cd "$src"
+unset PYTHONHOME GOMP_CPU_AFFINITY OMP_PLACES
+export PYTHONPATH="$src:$(<"$runtime/native_source_path.txt")"
+export OMP_NUM_THREADS="${PBS_NCPUS:?}" OMP_THREAD_LIMIT="$PBS_NCPUS" OMP_DYNAMIC=FALSE
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONUNBUFFERED=1
+args=(--cohort historical --parent "$study" --output "$output")
+if [[ ${PC_PATH_ACTION:-run} == report ]]; then
+    exec "$(<"$runtime/python_path.txt")" -m research.pc_transfer_emulator.photon_accounting.island_teacher_path_gadi finish --study "$study" --output "$output"
+fi
+"$(<"$runtime/python_path.txt")" -m research.pc_transfer_emulator.photon_accounting.island_teacher_path_audit run "${args[@]}" \
+    --arm "${PC_PATH_ARM:?Set to rising or falling}" --periods "${PC_PATH_PERIODS:?Set to 8, 12 or 16}" --threads "$PBS_NCPUS"
+exec "$(<"$runtime/python_path.txt")" -m research.pc_transfer_emulator.photon_accounting.island_teacher_path_gadi finish --study "$study" --output "$output"
