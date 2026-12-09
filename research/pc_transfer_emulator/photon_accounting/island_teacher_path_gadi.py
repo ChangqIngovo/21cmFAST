@@ -96,8 +96,10 @@ def finish(study, output):
             path.report("historical", study, output)
 
 
-def submit(repo, revision, study, output):
+def submit(repo, revision, study, output, *, cases=CASES):
     """Reuse archival and completed fields, reconnect active attempts, and resume missing cases."""
+    if not cases or set(cases) - set(CASES):
+        raise ValueError("Unregistered historical teacher subset")
     (output / "logs").mkdir(parents=True, exist_ok=True)
     with (output / "submit.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -119,13 +121,13 @@ def submit(repo, revision, study, output):
         complete = _completed(study, output)
         remaining = [
             (f"{a}_{p}", {"PC_PATH_ARM": a, "PC_PATH_PERIODS": str(p)})
-            for a, p in CASES
+            for a, p in cases
             if (a, p) not in complete
         ]
         jobs_file = output / "jobs.json"
         jobs = json.loads(jobs_file.read_text()) if jobs_file.exists() else {}
         summary = output / "historical" / "path_stability.json"
-        if not remaining:
+        if not remaining and set(cases) == set(CASES):
             if summary.exists():
                 path.receipt.read_result(summary)
             elif not any(

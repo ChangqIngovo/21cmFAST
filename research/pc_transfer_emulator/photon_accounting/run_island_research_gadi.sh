@@ -2,7 +2,7 @@
 # Complete the two-seed reference history, then compare native forecasts on the same fields.
 set -euo pipefail
 action=${1:-run}
-case "$action" in run|status) ;; *) echo 'Usage: run_island_research_gadi.sh run|status' >&2; exit 2 ;; esac
+case "$action" in all|run|status) ;; *) echo 'Usage: run_island_research_gadi.sh all|run|status' >&2; exit 2 ;; esac
 repo=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
 revision=$(git -C "$repo" rev-parse HEAD)
 parent=7b3a1233e1df070a58307b20e15219085f856b4d
@@ -31,6 +31,9 @@ if [[ $action == status ]]; then
     if [[ -s $work/selection.json ]]; then
         bash "$cache/$revision/$pkg/run_island_successor_gadi.sh" status
     fi
+    if [[ -d ${PC_SPARSE_ROOT:-$runs/pc_sparse_focal_L256}/$revision ]]; then
+        bash "$cache/$revision/$pkg/run_island_sparse_gadi.sh" status
+    fi
     exit
 fi
 exec 8>"$cache/research-$revision.lock"
@@ -42,4 +45,10 @@ fi
 if [[ -e $work/watch.lock ]]; then flock -s "$work/watch.lock" true; fi
 bash "$cache/$parent/$pkg/run_island_v3_gadi.sh" history --seeds 2
 bash "$cache/$revision/$pkg/run_island_successor_gadi.sh" submit
+if [[ $action == all ]]; then
+    bash "$cache/$revision/$pkg/run_island_sparse_gadi.sh" submit
+fi
 bash "$cache/$revision/$pkg/run_island_successor_gadi.sh" watch
+if [[ $action == all ]]; then
+    bash "$cache/$revision/$pkg/run_island_sparse_gadi.sh" watch
+fi
