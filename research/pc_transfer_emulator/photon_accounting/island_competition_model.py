@@ -166,7 +166,7 @@ def _select(rows, seeds, *, steps=3000):
     return dict(_network(member, seeds, gain), boundary_guard=guarded), report
 
 
-def build_l256(response, trajectories):
+def build_l256(response, trajectories, *, selector=None):
     """Do all L256 training on the six authorised native trajectories in PBS."""
     from . import island_spatial_gadi as spatial
     from . import island_v3_gadi_data as data
@@ -181,6 +181,7 @@ def build_l256(response, trajectories):
     expected = {(seed, arm) for seed in seeds for arm in data.ARMS}
 
     def records():
+        ic_by_seed = {}
         for row in trajectories():
             key = row["seed"], row["arm"]
             if (
@@ -193,11 +194,20 @@ def build_l256(response, trajectories):
                 or row["c"].shape != (128,) * 3
             ):
                 raise ValueError("Unexpected graph training trajectory")
+            if selector is not None:
+                ic = row.get("ic_sha256")
+                if (
+                    not ic
+                    or ic_by_seed.setdefault(key[0], ic) != ic
+                    or len(set(ic_by_seed.values())) != len(ic_by_seed)
+                    or ic in response.get("spectral_initial_conditions", ())
+                ):
+                    raise ValueError("Mismatched or overlapping graph training ICs")
             expected.remove(key)
             yield row
         if expected:
             raise ValueError("Incomplete graph training trajectories")
 
     rows = list(training.examples(response, records()))
-    head, report = _select(rows, seeds)
+    head, report = (_select if selector is None else selector)(rows, seeds)
     return extend(response, network=head, report=report)

@@ -15,6 +15,7 @@ def read(path):
     return json.loads(path.read_text())
 
 
+COMPETITION_REVISION = "dbca77661d5be9a3be606d7d228f1cd4868f4363"
 RESPONSE_REVISION = "ddfb6fb5fae247dfb95abb37c15e81debf610d01"
 GEOMETRY_REVISION = "b7481fc2870f553dcfb157d545a2198d278fc5fb"
 CONTROL_REVISION = "8e868bbf369a9c5f4706e38b5519d53a40df0543"
@@ -83,6 +84,7 @@ def _normalize_action(args):
     """Give each trial its own output owner on the paired controller."""
     if args.action.startswith(("geometry-", "response-", "competition-")):
         args.competition = args.action.startswith("competition-")
+        args.graph_search = args.action.startswith("competition-search")
         args.response = args.competition or args.action.startswith("response-")
         args.geometry = True
         args.retry_geometry = args.action.endswith("-retry")
@@ -97,7 +99,11 @@ def _output(args) -> Path:
     root = args.root / campaign_revision(args)
     if args.action.startswith("spatial-candidate"):
         if getattr(args, "competition", False):
-            return root / "competition-candidate"
+            return root / (
+                "competition-search"
+                if getattr(args, "graph_search", False)
+                else "competition-candidate"
+            )
         if getattr(args, "response", False):
             return root / "response-candidate"
         return root / (
@@ -125,6 +131,11 @@ def _resolve_runtime(args) -> Path:
             manifests.append(Path(read(plan)["study"]) / "campaign.json")
     if args.action == "spatial-candidate":
         if getattr(args, "competition", False):
+            if getattr(args, "graph_search", False):
+                manifests.extend(
+                    args.root / revision / "competition-candidate" / "campaign.json"
+                    for revision in (args.revision, COMPETITION_REVISION)
+                )
             manifests.extend(
                 args.root / revision / "response-candidate" / "campaign.json"
                 for revision in (args.revision, RESPONSE_REVISION)
@@ -169,12 +180,33 @@ def _resolve_runtime(args) -> Path:
             runtime = record.get("runtime") or record.get("parent")
             if runtime:
                 return Path(runtime)
+    if getattr(args, "graph_search", False):
+        raise SystemExit(
+            f"No native runtime found. Checked {args.root / PRIOR_SPATIAL / 'spatial' / 'train' / 'campaign.json'}. "
+            "Set PC_DISTILLED_ROOT to the original run root or PC_DISTILLED_RUNTIME to the native "
+            "directory containing runtime.env, then repeat competition-search."
+        )
     raise SystemExit(
         "Set PC_DISTILLED_RUNTIME to the existing native runtime directory."
     )
 
 
 def _status_heads(output):
+    if output.name == "competition-search":
+        search = output / "search"
+        patch = sum(1 for _ in search.glob("patch_*.json"))
+        full = sum(1 for _ in search.glob("full_*.json"))
+        sys.stdout.write(f"Graph search saved folds: patch={patch} full={full}.\n")
+        exposure = output / "exposure_transfer.json"
+        if exposure.is_file():
+            from .island_v3_gadi_data import read_result
+
+            info = read_result(exposure)
+            sys.stdout.write(
+                f"Single-dose transfer on training seeds only. "
+                f"Readouts={len(info.get('recipes', []))} selected={info['selected']} "
+                f"recipe={info.get('recipe')}. {info.get('reason', '')} {exposure}\n"
+            )
     adopted = output / "adopted.json"
     receipt_info = read(adopted) if adopted.is_file() else {}
     heads = receipt_info.get("response_heads")
@@ -201,27 +233,53 @@ def _status_heads(output):
         )
 
 
+def _search_status(output, result):
+    if output.name != "competition-search" or not result.get("selection_rejected"):
+        return False
+    from .island_v3_gadi_data import read_result
+
+    receipt = output / "summary.json"
+    decision = read_result(receipt)
+    sys.stdout.write(
+        f"Graph search rejected. Validation skipped (0/{decision['expected']}). "
+        f"full_release_passed=False. Decision: {receipt}\n"
+    )
+    return True
+
+
+def _training_status(result):
+    missing = [
+        Path(result[k])
+        for k in ("model", "example_output")
+        if not Path(result[k]).is_file()
+    ]
+    if not missing:
+        sys.stdout.write(f"Trained model: {result['model']}" + "\n")
+        return True
+    for path in missing:
+        sys.stdout.write(f"Missing training output: {path}\n")
+    return False
+
+
 def status(output, training):
     """Use small manifests and directory entries; only the PBS report job aggregates fields."""
     receipt = output / ("trained.json" if training else "summary.json")
     count = None
     controller = output / "recovery_state.json"
     state = read(controller) if controller.is_file() else {}
-    if not training and output.name in ("response-candidate", "competition-candidate"):
+    if not training and output.name in (
+        "response-candidate",
+        "competition-candidate",
+        "competition-search",
+    ):
         _status_heads(output)
     if receipt.is_file() and state.get("phase") != "stopped":
         result = read(receipt)
         if training:
-            missing = [
-                Path(result[k])
-                for k in ("model", "example_output")
-                if not Path(result[k]).is_file()
-            ]
-            if not missing:
-                sys.stdout.write(f"Trained model: {result['model']}" + "\n")
+            if _training_status(result):
                 return
-            for path in missing:
-                sys.stdout.write(f"Missing training output: {path}\n")
+        elif _search_status(output, result):
+            return
         elif result.get("complete"):
             scores = output / "scores"
             expected_files = {
@@ -341,9 +399,41 @@ def _reuse_control(args, output, cfg):
         cfg["response"] = True
         if getattr(args, "competition", False):
             cfg["competition"] = True
+            if getattr(args, "graph_search", False):
+                cfg["graph_search"] = True
+                active = output / "campaign.json"
+                requested = os.environ.get("PC_EXPOSURE_AUDIT", "0")
+                if requested not in ("0", "1"):
+                    raise ValueError("PC_EXPOSURE_AUDIT must be 0 or 1")
+                if active.is_file():
+                    pinned = read(active).get("exposure_audit", False)
+                    if requested == "1" and not pinned:
+                        raise ValueError(
+                            "Existing search did not request exposure transfer"
+                        )
+                else:
+                    pinned = requested == "1"
+                if pinned:
+                    cfg["exposure_audit"] = True
     else:
         from .island_geometry_gadi import control_training
     return control_training(args.root, output, cfg)
+
+
+def _search_phase(output, cfg):
+    if not cfg.get("graph_search"):
+        return "validation"
+    from .island_distilled_gadi import _adoption_receipt
+
+    adopted = _adoption_receipt(output, cfg)
+    if adopted is None:
+        return "training"
+    if cfg.get("exposure_audit"):
+        from .island_exposure_gadi import ready
+
+        if not ready(output, adopted["model_identity"]):
+            return "exposure"
+    return "validation" if adopted["competition_report"]["selected"] else "rejected"
 
 
 def submit(args):
@@ -473,6 +563,12 @@ def submit(args):
     if candidate:
         cfg["continuous"] = True
     reuse_control = _reuse_control(args, output, cfg)
+    phase = _search_phase(output, cfg)
+    if phase in ("exposure", "rejected"):
+        # Reconcile the terminal decision before requesting any validation fields.
+        job = g.schedule_after_training(output, cfg, [], [])
+        return job, output / "summary.json"
+    training_only = phase == "training"
     ref_jobs = refs.schedule_references(
         args.repo,
         study,
@@ -486,12 +582,16 @@ def submit(args):
         args.revision,
         late_only=quick,
         **(
-            {"labels_only": True, "training_ready": "response_sha256" in cfg}
+            {
+                "labels_only": True,
+                "training_ready": "response_sha256" in cfg,
+                **({"training_only": True} if training_only else {}),
+            }
             if cfg.get("competition")
             else {}
         ),
     )
-    if set(ref_jobs.fields) != set(g.cases(not quick)):
+    if not training_only and set(ref_jobs.fields) != set(g.cases(not quick)):
         raise ValueError(
             "Reference plan does not cover the registered validation fields"
         )
@@ -541,6 +641,25 @@ def _recover_campaign(args, output):
     sys.stdout.write(f"Recovery complete. Report: {output / 'summary.json'}\n")
 
 
+def _paired(args, output):
+    from .island_pbs_recovery import recover, retry_geometry
+
+    try:
+        if getattr(args, "retry_geometry", False):
+            retry_geometry(args, output)
+        else:
+            recover(args, output)
+    except FileNotFoundError as error:
+        if not getattr(args, "graph_search", False):
+            raise
+        raise SystemExit(
+            f"Missing campaign input: {error}. Restore the indicated archive or its signed companion. "
+            f"The previous native training directory is {args.root / PRIOR_SPATIAL / 'spatial' / 'train'}. "
+            "Use competition-search-status to inspect the campaign, then competition-search-retry "
+            "for a stopped controller or competition-search to resume."
+        ) from error
+
+
 def main():
     """Submit the requested PBS graph or print a progress snapshot."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -559,6 +678,9 @@ def main():
             "response-candidate",
             "response-retry",
             "response-status",
+            "competition-search",
+            "competition-search-status",
+            "competition-search-retry",
             "competition-candidate",
             "competition-retry",
             "competition-status",
@@ -597,16 +719,11 @@ def main():
         status(out, "train" in args.action)
         return
     if args.action == "spatial-candidate":
-        from .island_pbs_recovery import recover, retry_geometry
-
         output = _output(args).resolve()
         with _controller_lock(output):
             sys.stdout.write(f"Paired candidate campaign: {output}\n")
             sys.stdout.flush()
-            if getattr(args, "retry_geometry", False):
-                retry_geometry(args, output)
-            else:
-                recover(args, output)
+            _paired(args, output)
             status(output, False)
         return
     if args.action in (

@@ -488,6 +488,26 @@ def _adopt_validation_models(output: Path, cfg: dict) -> None:
     campaign._pin(output / "adopted.json", data.signed(receipt))
 
 
+def _produce_training(output, task, study, threads):
+    receipt, _, args = _training_jobs(output)[task]
+    if receipt.exists():
+        data.read_result(receipt)
+    elif len(args) == 1:
+        data.native_series(output, TRAIN_SEED, *args, training_epochs=TRAIN_EPOCHS)
+    else:
+        z, arm = args
+        data.transport(
+            study,
+            output,
+            TRAIN_SEED,
+            z,
+            arm,
+            1536,
+            threads,
+            training_epochs=TRAIN_EPOCHS,
+        )
+
+
 def _worker(output: Path, task: str, threads: int):
     from . import island_distilled_emulator as emulator
 
@@ -507,27 +527,14 @@ def _worker(output: Path, task: str, threads: int):
     with campaign._lock(output / "locks", task):
         if task == "adopt":
             return _adopt_validation_models(output, cfg)
+        if task == "exposure":
+            from . import island_exposure_gadi
+
+            return island_exposure_gadi.run(
+                output, cfg, threads, _adopted_identity(output, cfg)
+            )
         if cfg["multi_epoch"] and task.startswith("training_"):
-            receipt, _, args = _training_jobs(output)[task]
-            if receipt.exists():
-                data.read_result(receipt)
-            elif len(args) == 1:
-                data.native_series(
-                    output, TRAIN_SEED, *args, training_epochs=TRAIN_EPOCHS
-                )
-            else:
-                z, arm = args
-                data.transport(
-                    study,
-                    output,
-                    TRAIN_SEED,
-                    z,
-                    arm,
-                    1536,
-                    threads,
-                    training_epochs=TRAIN_EPOCHS,
-                )
-            return
+            return _produce_training(output, task, study, threads)
         if task == "fit":
             if not (output / "emulator.json").exists():
                 fit(study, work, output, extra=output if cfg["multi_epoch"] else None)
@@ -1095,6 +1102,22 @@ def _report_dependencies(output, registered, scores, prepare, launch):
     )
 
 
+def _validation_resources(cfg, task, metadata):
+    metadata_resources = "ncpus=1,mem=8GB,jobfs=1GB,walltime=01:00:00"
+
+    options = {"resources": metadata_resources} if metadata else {}
+    if task == "exposure":
+        options["resources"] = "ncpus=32,mem=128GB,jobfs=8GB,walltime=24:00:00"
+    elif task == "adopt" and cfg.get("geometry"):
+        memory = 64 if cfg.get("response") else 40
+        options["resources"] = f"ncpus=8,mem={memory}GB,jobfs=8GB,walltime=24:00:00"
+    elif cfg.get("response") and not metadata:
+        options["resources"] = "ncpus=8,mem=48GB,jobfs=8GB,walltime=24:00:00"
+    if task.startswith("report_join_"):
+        options["resources"] = "ncpus=1,mem=1GB,jobfs=1GB,walltime=00:05:00"
+    return options
+
+
 def schedule_after_training(
     output: Path,
     cfg: dict,
@@ -1120,7 +1143,6 @@ def schedule_after_training(
     output = output.resolve()
     repo = Path(__file__).resolve().parents[3]
     worker_revision = worker_revision or cfg["revision"]
-    metadata_resources = "ncpus=1,mem=8GB,jobfs=1GB,walltime=01:00:00"
 
     def launch(task, deps, *, metadata=False):
         env = {
@@ -1129,14 +1151,7 @@ def schedule_after_training(
             "PC_DISTILLED_REVISION": worker_revision,
             "PC_DISTILLED_RUNTIME": cfg["runtime"],
         }
-        options = {"resources": metadata_resources} if metadata else {}
-        if task == "adopt" and cfg.get("geometry"):
-            memory = 64 if cfg.get("response") else 40
-            options["resources"] = f"ncpus=8,mem={memory}GB,jobfs=8GB,walltime=24:00:00"
-        elif cfg.get("response") and not metadata:
-            options["resources"] = "ncpus=8,mem=48GB,jobfs=8GB,walltime=24:00:00"
-        if task.startswith("report_join_"):
-            options["resources"] = "ncpus=1,mem=1GB,jobfs=1GB,walltime=00:05:00"
+        options = _validation_resources(cfg, task, metadata)
         return campaign._launch(
             repo,
             worker_revision,
@@ -1160,7 +1175,23 @@ def schedule_after_training(
             if not (output / "scores" / (case_id(c) + ".json")).is_file()
         ]
         upstream = list(dict.fromkeys([*train_jobs, *reference_jobs]))
-        adopted = _adopted_identity(output, cfg)
+        receipt = _adoption_receipt(output, cfg)
+        adopted = receipt["model_identity"] if receipt is not None else None
+        if cfg.get("graph_search") and receipt is not None:
+            choice = receipt["competition_report"]
+            if cfg.get("exposure_audit"):
+                from . import island_exposure_gadi
+
+                if not island_exposure_gadi.ready(output, adopted):
+                    return launch("exposure", [])
+            if type(choice.get("selected")) is not bool:
+                raise ValueError("Missing graph search decision")
+            if not choice["selected"]:
+                if upstream or len(pending) != len(registered):
+                    raise ValueError("Unexpected tasks or scores for a rejected graph")
+                decision = competition.rejection(output, receipt, len(registered))
+                campaign._pin(output / "summary.json", data.signed(decision))
+                return None
         ready = (
             spatial.ready(output, True)
             and (not cfg.get("geometry") or (output / "geometry.json").is_file())

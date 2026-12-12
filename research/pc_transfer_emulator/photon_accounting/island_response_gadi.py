@@ -8,7 +8,12 @@ import numpy as np
 from . import island_geometry_gadi as geometry
 from . import island_spatial_gadi as spatial
 from . import island_v3_gadi_data as data
-from .island_pbs_submit import CONTROL_REVISION, GEOMETRY_REVISION, RESPONSE_REVISION
+from .island_pbs_submit import (
+    COMPETITION_REVISION,
+    CONTROL_REVISION,
+    GEOMETRY_REVISION,
+    RESPONSE_REVISION,
+)
 
 NAME = "response"
 
@@ -134,10 +139,17 @@ def _reuse_geometry(root, folder, cfg):
         return False
     source = data.read_result(folder / "campaign.json")
     revision = folder.parent.name
-    paired_response = folder.name == "response-candidate"
+    # Only the frozen geometry and response controls are eligible for reuse.
+    # Prior graph decisions and all independent scores remain outside the fit.
+    old_competition = folder.name == "competition-candidate"
+    if old_competition and (
+        not cfg.get("graph_search") or not (folder / "adopted.json").is_file()
+    ):
+        return False
+    paired_response = old_competition or folder.name == "response-candidate"
     if (
         bool(source.get("response")) != paired_response
-        or source.get("competition")
+        or bool(source.get("competition")) != old_competition
         or (paired_response and not cfg.get("competition"))
         or not all(
             source.get(k) for k in ("continuous", "geometry", "multi_epoch", "spatial")
@@ -156,6 +168,9 @@ def _reuse_geometry(root, folder, cfg):
     if paired_response:
         allowed.add(GEOMETRY_REVISION)
         owners.add(root / origin / "geometry-candidate" / "train")
+    if old_competition:
+        allowed.add(RESPONSE_REVISION)
+        owners.add(root / origin / "response-candidate" / "train")
     if origin not in allowed or trained not in owners:
         raise ValueError("Unexpected geometry training owner")
     if not (trained / "trained.json").is_file():
@@ -204,6 +219,11 @@ def control_training(root, output, cfg):
         if previous
         else []
     )
+    if cfg.get("graph_search"):
+        sources.extend(
+            root / revision / "competition-candidate"
+            for revision in (cfg["revision"], COMPETITION_REVISION)
+        )
     sources.extend(
         root / rev / "geometry-candidate"
         for rev in (cfg["revision"], *previous, GEOMETRY_REVISION)

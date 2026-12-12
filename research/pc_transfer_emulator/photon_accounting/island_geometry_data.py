@@ -92,7 +92,21 @@ TRANSITION = pilot._cases(
 ENSEMBLE = pilot._cases(
     _cycle(96812001, 48, (0.84, 0.89, 0.94, 0.97, 0.99, 1.005, 1.012, 1.019), 1536), ()
 )
+TAIL7 = pilot._cases(
+    [
+        (96813001 + 4 * i, 6.5, e, 1536)
+        for i in range(12)
+        for e in (
+            (0.86, 0.96, 1.008),
+            (0.90, 0.995, 1.016),
+            (0.92, 1.003, 1.020),
+            (0.94, 0.985, 1.012),
+        )[i % 4]
+    ],
+    (),
+)
 SPLITS = {
+    "tail7": TAIL7,
     "ensemble6": ENSEMBLE,
     "transition": TRANSITION,
     **RESPONSE,

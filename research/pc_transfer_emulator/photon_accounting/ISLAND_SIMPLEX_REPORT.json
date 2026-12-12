@@ -1,0 +1,236 @@
+{
+  "baseline": {
+    "endpoint": 179,
+    "false": 25,
+    "field_mae": 0.0053746101,
+    "fn": 490,
+    "fp": 255,
+    "global_mean": 159,
+    "grid": 121,
+    "joint": 41,
+    "log_power_cost": 0.7459443634,
+    "mass_mae": 0.0001976169,
+    "matched": 513,
+    "measurable_power": 95,
+    "measurable_primary": 113,
+    "objects": 139,
+    "power": 104,
+    "primary": 122,
+    "reference_floor": 9,
+    "reserve": 94,
+    "score": 422.29983172,
+    "stable": 550,
+    "volume_mae": 0.000437953,
+    "weights": {
+      "guard_extended_inverse_tail": 1.0
+    }
+  },
+  "best": {
+    "endpoint": 180,
+    "false": 23,
+    "field_mae": 0.0053045597,
+    "fn": 438,
+    "fp": 252,
+    "global_mean": 155,
+    "grid": 127,
+    "joint": 44,
+    "log_power_cost": 0.7539604966,
+    "mass_mae": 0.0002131762,
+    "matched": 518,
+    "measurable_power": 95,
+    "measurable_primary": 112,
+    "objects": 144,
+    "power": 104,
+    "primary": 121,
+    "reference_floor": 9,
+    "reserve": 94,
+    "score": 432.2417916,
+    "stable": 550,
+    "volume_mae": 0.0004518704,
+    "weights": {
+      "axial": 0.125,
+      "extended": 0.5,
+      "guard_extended_inverse_tail": 0.375
+    }
+  },
+  "candidates": 63909,
+  "exploratory_seed_modulo": {
+    "folds": [
+      {
+        "fields": 0,
+        "fold": 0,
+        "seeds": 0,
+        "weights": {
+          "axial": 0.125,
+          "extended": 0.5,
+          "guard_extended_inverse_tail": 0.375
+        }
+      },
+      {
+        "fields": 79,
+        "fold": 1,
+        "seeds": 29,
+        "weights": {
+          "guard_predicted_inverse": 0.75,
+          "predicted": 0.125,
+          "straight": 0.125
+        }
+      },
+      {
+        "fields": 0,
+        "fold": 2,
+        "seeds": 0,
+        "weights": {
+          "axial": 0.125,
+          "extended": 0.5,
+          "guard_extended_inverse_tail": 0.375
+        }
+      },
+      {
+        "fields": 41,
+        "fold": 3,
+        "seeds": 22,
+        "weights": {
+          "extended": 0.875,
+          "pool": 0.125
+        }
+      },
+      {
+        "fields": 0,
+        "fold": 4,
+        "seeds": 0,
+        "weights": {
+          "axial": 0.125,
+          "extended": 0.5,
+          "guard_extended_inverse_tail": 0.375
+        }
+      },
+      {
+        "fields": 60,
+        "fold": 5,
+        "seeds": 28,
+        "weights": {
+          "axial": 0.125,
+          "extended": 0.5,
+          "guard_extended_inverse_tail": 0.375
+        }
+      }
+    ],
+    "oof": {
+      "endpoint": 180,
+      "false": 25,
+      "field_mae": 0.0053866397,
+      "fn": 452,
+      "fp": 267,
+      "global_mean": 154,
+      "grid": 121,
+      "joint": 38,
+      "log_power_cost": 0.7642523721,
+      "mass_mae": 0.0002218976,
+      "matched": 510,
+      "measurable_power": 92,
+      "measurable_primary": 111,
+      "objects": 137,
+      "power": 101,
+      "primary": 120,
+      "reference_floor": 9,
+      "reserve": 92,
+      "score": 409.47927811,
+      "stable": 550,
+      "volume_mae": 0.0004675601
+    }
+  },
+  "fields": 180,
+  "grouped": {
+    "folds": [
+      {
+        "fields": 27,
+        "fold": 0,
+        "seeds": 14,
+        "weights": {
+          "axial": 0.125,
+          "extended": 0.5,
+          "guard_extended_inverse_tail": 0.375
+        }
+      },
+      {
+        "fields": 36,
+        "fold": 1,
+        "seeds": 13,
+        "weights": {
+          "axial": 0.125,
+          "extended": 0.5,
+          "guard_extended_inverse_tail": 0.375
+        }
+      },
+      {
+        "fields": 30,
+        "fold": 2,
+        "seeds": 13,
+        "weights": {
+          "axial": 0.125,
+          "extended": 0.625,
+          "guard_extended_inverse": 0.25
+        }
+      },
+      {
+        "fields": 27,
+        "fold": 3,
+        "seeds": 13,
+        "weights": {
+          "axial": 0.125,
+          "extended": 0.5,
+          "guard_extended_inverse_tail": 0.375
+        }
+      },
+      {
+        "fields": 22,
+        "fold": 4,
+        "seeds": 13,
+        "weights": {
+          "extended": 0.5,
+          "guard": 0.25,
+          "guard_extended": 0.25
+        }
+      },
+      {
+        "fields": 38,
+        "fold": 5,
+        "seeds": 13,
+        "weights": {
+          "axial": 0.125,
+          "extended": 0.5,
+          "guard_extended_inverse": 0.375
+        }
+      }
+    ],
+    "oof": {
+      "endpoint": 180,
+      "false": 25,
+      "field_mae": 0.0053018114,
+      "fn": 439,
+      "fp": 256,
+      "global_mean": 156,
+      "grid": 125,
+      "joint": 43,
+      "log_power_cost": 0.7605695296,
+      "mass_mae": 0.0002201424,
+      "matched": 518,
+      "measurable_power": 95,
+      "measurable_primary": 112,
+      "objects": 144,
+      "power": 104,
+      "primary": 121,
+      "reference_floor": 9,
+      "reserve": 90,
+      "score": 426.48855713,
+      "stable": 550,
+      "volume_mae": 0.0004590682
+    }
+  },
+  "models": 27,
+  "permuted_seed": 71216,
+  "schema": "frozen-nominal-simplex-v1",
+  "seeds": 79,
+  "step": 0.125
+}

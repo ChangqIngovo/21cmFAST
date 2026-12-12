@@ -96,7 +96,7 @@ def _complete(work: Path, task: str) -> bool:
 
 
 def _dispatch(
-    repo: Path, work: Path, design: dict, *, watching: bool = False
+    repo: Path, work: Path, design: dict, *, watching: bool = False, requested=None
 ) -> dict[str, str]:
     logs = work / "logs"
     logs.mkdir(parents=True, exist_ok=True)
@@ -114,7 +114,9 @@ def _dispatch(
         path = work / "jobs.json"
         jobs = json.loads(path.read_text()) if path.is_file() else {}
         tasks = [
-            task for task in [*design["cases"], "report"] if not _complete(work, task)
+            task
+            for task in [*design["cases"], "report"]
+            if (requested is None or task in requested) and not _complete(work, task)
         ]
         live = {}
         wave = recovery.CURRENT.get()
@@ -164,7 +166,7 @@ def _dispatch(
             }
             command = [
                 "qsub",
-                *(["-f"] if wave else []),
+                *(["-f", *wave.mail_args] if wave else []),
                 "-N",
                 attempt["name"],
                 "-o",
@@ -197,7 +199,7 @@ def _dispatch(
 
 
 def schedule_original_cases(
-    repo: Path, study: Path, angular: Path, runtime: Path
+    repo: Path, study: Path, angular: Path, runtime: Path, *, requested=None
 ) -> dict[str, str]:
     """Queue missing transports and return the outstanding PBS IDs by case name."""
     from .island_revision_gadi import STUDY_COMMIT
@@ -209,7 +211,12 @@ def schedule_original_cases(
         previous = json.loads(manifest.read_text())
         if previous["commit"] != study.name or Path(previous["parent"]) != runtime:
             raise ValueError("Original study revision or runtime differs")
-        if _complete(study, "report") and all(
+        if requested is not None:
+            if not set(requested).issubset(previous["cases"]):
+                raise ValueError("Unknown original input requested")
+            if not requested:
+                return {}
+        elif _complete(study, "report") and all(
             _complete(study, case) for case in previous["cases"]
         ):
             return {}
@@ -217,7 +224,9 @@ def schedule_original_cases(
     design = _design(study, angular)
     if Path(design["parent"]) != runtime:
         raise ValueError("Angular study uses a different runtime")
-    return _dispatch(repo, study, design)
+    if requested is None:
+        return _dispatch(repo, study, design)
+    return _dispatch(repo, study, design, requested=requested)
 
 
 def schedule_original(

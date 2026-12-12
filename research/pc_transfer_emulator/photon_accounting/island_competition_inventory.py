@@ -135,7 +135,10 @@ def _fit_group(rows, fields, directions):
     }
 
 
-def fit(inventory_model, samples, *, training_seeds, field_model=None, directions=1536):
+def fit(
+    inventory_model, samples, *, training_seeds, field_model=None, directions=1536,
+    _head_builder=None,
+):
     """Fit independently bracketed coevals from full-dose training ledgers."""
     conditional._validate_order(directions)
     allowed = set(map(int, training_seeds))
@@ -187,8 +190,9 @@ def fit(inventory_model, samples, *, training_seeds, field_model=None, direction
         if name not in groups[key]:
             groups[key][name] = s.copy(), c.copy(), geometry, []
         groups[key][name][-1].append((e, tail))
+    build = _fit_group if _head_builder is None else _head_builder
     heads = {
-        key: _fit_group(group.values(), fields, directions)
+        key: build(group.values(), fields, directions)
         for key, group in groups.items()
         if min(map(len, coverage[key])) >= conditional._MIN_SEEDS
     }

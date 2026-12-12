@@ -302,6 +302,7 @@ def _launch(
             "qsub",
             *(["-f"] if wave or name.startswith("report") or len(attempts) > 1 else []),
             *(["-l", resources] if resources else []),
+            *(wave.mail_args if wave else []),
             "-N",
             record["name"],
             "-o",

@@ -28,7 +28,7 @@ case "${PC_DISTILLED_OUTPUT##*/}/$PC_DISTILLED_TASK" in
         blas_threads=$PBS_NCPUS
         export OMP_MAX_ACTIVE_LEVELS=1
         ;;
-    competition-candidate/adopt|competition-candidate/*_z*_p*)
+    competition-candidate/adopt|competition-candidate/*_z*_p*|competition-search/adopt|competition-search/*_z*_p*)
         # The graph uses small products. In a minimal runtime without the
         # per-call limiter, keep the entire worker on single-threaded BLAS.
         if "$(<"$runtime/python_path.txt")" -c 'from threadpoolctl import threadpool_limits' >/dev/null 2>&1; then

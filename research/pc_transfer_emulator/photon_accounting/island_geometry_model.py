@@ -77,7 +77,7 @@ def _concentrate(raw, upper, c, mass):
     return np.clip(raw + blend * (sharp - raw), lower, lower + span)
 
 
-def propose(model, s, c, mass, *, redshift, box_len, periods=8):
+def propose(model, s, c, mass, *, redshift, box_len, periods=8, context=None):
     """Evaluate a proposal, applying optional refinements before dose ordering."""
     head = model["geometry"]
     raw, upper, pieces, x = _components(
@@ -93,9 +93,24 @@ def propose(model, s, c, mass, *, redshift, box_len, periods=8):
     if "graph" in head:
         from . import island_cubic_graph
 
-        raw = island_cubic_graph.apply(
-            head["graph"], s, c, raw, upper, mass, *pieces, redshift=redshift
-        )
+        if "topology" in head:
+            from . import island_topology7
+
+            base_graph = island_cubic_graph.apply(
+                dict(head["graph"], boundary_guard=False),
+                s,
+                c,
+                raw,
+                upper,
+                mass,
+                *pieces,
+                redshift=redshift,
+            )
+            raw = island_topology7.guarded(base_graph, raw, upper, c, mass)
+        else:
+            raw = island_cubic_graph.apply(
+                head["graph"], s, c, raw, upper, mass, *pieces, redshift=redshift
+            )
     if "competition_front" in head:
         from . import island_competition_front
 
@@ -108,6 +123,35 @@ def propose(model, s, c, mass, *, redshift, box_len, periods=8):
             mass,
             *pieces,
             redshift=redshift,
+        )
+    if "topology" in head:
+        if "graph" not in head:
+            raise ValueError("Missing graph for topology correction")
+        raw = island_topology7.apply(
+            head["topology"],
+            s,
+            c,
+            raw,
+            upper,
+            mass,
+            *pieces,
+            redshift=redshift,
+            base=base_graph,
+        )
+    if "exposure" in head:
+        from . import island_exposure
+
+        raw = island_exposure.apply(
+            head["exposure"],
+            s,
+            c,
+            raw,
+            upper,
+            mass,
+            redshift=redshift,
+            box_len=box_len,
+            periods=periods,
+            context=context,
         )
     if "concentration" in head:
         from .island_learned_inventory import _geometry_key

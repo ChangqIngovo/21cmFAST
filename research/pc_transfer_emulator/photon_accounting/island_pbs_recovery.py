@@ -37,6 +37,7 @@ class Wave:
 
     def __init__(self, path, state):
         self.path = path
+        self.mail_args = ["-m", "n"] if path.parent.name == "competition-search" else []
         self.state = state
         self.probe = True
         self.needed = None
@@ -160,7 +161,11 @@ def retry_geometry(args, output, *, planner=None, sleep=time.sleep):
     path = output / "recovery_state.json"
     action = "response-retry" if getattr(args, "response", False) else "geometry-retry"
     if getattr(args, "competition", False):
-        action = "competition-retry"
+        action = (
+            "competition-search-retry"
+            if getattr(args, "graph_search", False)
+            else "competition-retry"
+        )
     if not (
         getattr(args, "retry_geometry", False)
         and getattr(args, "geometry", False)

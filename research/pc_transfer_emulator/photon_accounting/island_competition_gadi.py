@@ -1,6 +1,8 @@
 """Adopt a source-only residual and compare it to the same two frozen controls."""
 
+import os
 from contextlib import nullcontext
+from functools import partial
 from pathlib import Path
 
 from . import island_geometry_gadi as geometry
@@ -46,7 +48,7 @@ def _controls(output, cfg):
     return control, base, previous
 
 
-def _choice(trial, previous, control):
+def _choice(trial, previous, control, *, search=False):
     original = previous["geometry"]
     response._check(trial, original["base_sha256"], control)
     head = trial["geometry"]
@@ -57,6 +59,20 @@ def _choice(trial, previous, control):
         isinstance(info.get(k), str) and info[k] for k in ("method", "reason")
     ):
         raise ValueError("Missing competition decision")
+    if search:
+        from .island_gadi_search import SCHEMA
+
+        if info.get("schema") != SCHEMA:
+            raise ValueError("Missing L256 graph search")
+        if info["selected"]:
+            recipe = info["folds"][info["method"]]
+            graph = head["graph"]
+            if not recipe["eligible"] or any(
+                graph[key] != recipe[key] for key in ("gain", "boundary_guard")
+            ):
+                raise ValueError("Adopted graph differs from the selection")
+    elif "schema" in info:
+        raise ValueError("Graph search requires its own campaign")
     # Skip duplicate inference only for identical executable payloads. The
     # candidate's own identity and training decision remain in its receipt.
     payload = {k: v for k, v in trial.items() if k != "sha256"}
@@ -66,6 +82,8 @@ def _choice(trial, previous, control):
         if k not in ("response_sha256", "competition_report")
     }
     identical = spatial.cnn._digest(payload) == previous["sha256"]
+    if search and identical != (not info["selected"]):
+        raise ValueError("Search fallback differs from the response")
     if identical and info["selected"]:
         raise ValueError("Competition selected an unchanged response checkpoint")
     return {
@@ -83,12 +101,38 @@ def fit(output, cfg):
     if not path.is_file():
         control, _, previous = _controls(output, cfg)
         trained = Path(cfg["trained"])
+        options = {}
+        if cfg.get("graph_search"):
+            from .island_gadi_search import select
+
+            options["selector"] = partial(
+                select,
+                output=output / "search",
+                parent=previous["sha256"],
+                workers=min(3, int(os.environ.get("PBS_NCPUS", "1"))),
+            )
         with _serial_blas():
             trial = build_l256(
-                previous, lambda: geometry._trajectories(trained, previous)
+                previous, lambda: geometry._trajectories(trained, previous), **options
             )
-        _choice(trial, previous, control)
+        _choice(trial, previous, control, search=cfg.get("graph_search", False))
         spatial.module(spatial.CANDIDATE).save(path, trial)
+    if cfg.get("graph_search"):
+        from research.pc_transfer_emulator.gadi_campaign.submit import _save
+
+        from .island_v3_gadi_data import signed
+
+        model = spatial.module(spatial.CANDIDATE).load(path)
+        _save(
+            output / "search.json",
+            signed(
+                {
+                    "model_sha256": model["sha256"],
+                    "response_sha256": model["geometry"]["response_sha256"],
+                    **model["geometry"]["competition_report"],
+                }
+            ),
+        )
 
 
 def models(output, cfg):
@@ -98,13 +142,48 @@ def models(output, cfg):
     if student["sha256"] != control["parent"]["sha256"]:
         raise ValueError("Competition controls have a different parent CNN")
     trial = spatial.module(spatial.CANDIDATE).load(output / "competition.json")
-    choice = _choice(trial, previous, control)
+    choice = _choice(trial, previous, control, search=cfg.get("graph_search", False))
     identity = {
         geometry.NAME: base["sha256"],
         response.NAME: previous["sha256"],
         NAME: trial["sha256"],
     }
     return student, choice, identity
+
+
+def rejection(output, receipt, expected):
+    """Produce a terminal search decision without claiming validation coverage."""
+    from .island_gadi_search import SCHEMA
+    from .island_v3_gadi_data import read_result
+
+    identity = receipt["model_identity"]
+    choice = receipt["competition_report"]
+    search = read_result(output / "search.json")
+    if (
+        search.get("schema") != SCHEMA
+        or search.get("model_sha256") != identity[NAME]
+        or search.get("response_sha256") != identity[response.NAME]
+        or choice.get("selected") is not False
+        or choice.get("reuse_response") is not True
+        or not choice.get("reason")
+        or any(
+            search.get(key) != choice[key] for key in ("method", "reason", "selected")
+        )
+    ):
+        raise ValueError("Rejected graph does not match its selection receipt")
+    return {
+        "schema": "graph-selection-rejected-L256-v1",
+        "campaign_checksum": receipt["campaign_checksum"],
+        "model_identity": identity,
+        "competition_report": choice,
+        "output": str(output),
+        "selection_rejected": True,
+        "validation_skipped": True,
+        "expected": expected,
+        "completed": 0,
+        "complete": False,
+        "full_release_passed": False,
+    }
 
 
 def reuse_score(row):

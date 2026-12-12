@@ -15,11 +15,18 @@ _MAX_GRID = 32
 def _fields(source, capacity):
     s, c = (np.asarray(a, dtype=np.float64) for a in (source, capacity))
     if (
-        s.ndim != 3 or s.shape != c.shape or len(set(s.shape)) != 1
-        or min(s.shape) < 2 or not np.isfinite(s).all() or not np.isfinite(c).all()
-        or np.min(s) < 0 or np.min(c) <= 0
+        s.ndim != 3
+        or s.shape != c.shape
+        or len(set(s.shape)) != 1
+        or min(s.shape) < 2
+        or not np.isfinite(s).all()
+        or not np.isfinite(c).all()
+        or np.min(s) < 0
+        or np.min(c) <= 0
     ):
-        raise ValueError("Expected finite nonnegative source and positive hydrogen on a cubic grid")
+        raise ValueError(
+            "Expected finite nonnegative source and positive hydrogen on a cubic grid"
+        )
     return s, c
 
 
@@ -43,7 +50,9 @@ def _columns(source, capacity, box_len, redshift, periods):
     s, c = _fields(source, capacity)
     if (
         not np.isfinite([box_len, redshift, periods]).all()
-        or box_len <= 0 or redshift < 0 or periods <= 0
+        or box_len <= 0
+        or redshift < 0
+        or periods <= 0
     ):
         raise ValueError("Invalid coeval geometry")
     energy = float(s.sum(dtype=np.longdouble) / c.sum(dtype=np.longdouble))
@@ -66,7 +75,9 @@ def _columns(source, capacity, box_len, redshift, periods):
         v.append(np.mean(s * d))
         projections = [np.mean(d, axis=axis) for axis in range(3)]
         v.extend(np.mean([_stats(a) for a in projections], axis=0))
-    projections = [np.log((np.mean(s, axis=ax) + 1e-10) / np.mean(c, axis=ax)) for ax in range(3)]
+    projections = [
+        np.log((np.mean(s, axis=ax) + 1e-10) / np.mean(c, axis=ax)) for ax in range(3)
+    ]
     v.extend(np.mean([_stats(a) for a in projections], axis=0))
     return np.asarray(v), energy
 
@@ -102,9 +113,7 @@ def _completion_limits(examples):
     # geometry and epoch, backed by more than one independent training seed.
     limits = {}
     for key, rows in examples.items():
-        last_active = max(
-            (e for _, e, complete in rows if not complete), default=0.0
-        )
+        last_active = max((e for _, e, complete in rows if not complete), default=0.0)
         # An earlier completion at a different source placement supplies no
         # evidence at the last active dose. Count independent confirmations
         # strictly above that dose, keeping a rounding margin on equal yields.
@@ -148,15 +157,19 @@ def fit(samples, *, training_seeds):
         seed = int(row["seed"])
         if seed not in allowed:
             raise ValueError("Inventory training sample outside training_seeds")
-        shape, e = _columns(row["s"], row["c"], row["box_len"], row["redshift"], row["periods"])
+        shape, e = _columns(
+            row["s"], row["c"], row["box_len"], row["redshift"], row["periods"]
+        )
         dose = int(row.get("doses", 32))
         y = float(row["unabsorbed_per_H"])
-        if (not np.isfinite(y) or not max(0, e - 1) - 1e-8 <= y <= e + 1e-8 or dose < 1):
+        if not np.isfinite(y) or not max(0, e - 1) - 1e-8 <= y <= e + 1e-8 or dose < 1:
             raise ValueError("Training ledger is outside the physical photon inventory")
         if e == 0:
             continue
         if dose == 32 and "xhi" in row:
-            key = _geometry_key(len(row["c"]), row["box_len"], row["redshift"], row["periods"])
+            key = _geometry_key(
+                len(row["c"]), row["box_len"], row["redshift"], row["periods"]
+            )
             complete = _complete_label(row) and e >= 1
             endpoints.setdefault(key, []).append((seed, e, complete))
         features.append(shape)
@@ -173,25 +186,29 @@ def fit(samples, *, training_seeds):
     scale[scale < 1e-6] = 1.0
     weight = np.full(x.shape[1], 1 / np.sqrt(x.shape[1] - 7))
     weight[:4] = [1.1, 0.5, 0.25, 1.1]
-    weight[-3:] = [0.15, 1., 0.5]
+    weight[-3:] = [0.15, 1.0, 0.5]
     scale /= weight
     norm = (x - mean) / scale
     response = np.asarray(targets)
     distances = cdist(norm, norm, metric="sqeuclidean")
     covariance = np.exp(-0.5 * distances / _BANDWIDTH**2)
-    covariance.flat[::len(covariance) + 1] += 0.04
+    covariance.flat[:: len(covariance) + 1] += 0.04
     intercept = float(np.median(response))
     weights = np.linalg.solve(covariance, response - intercept)
     return {
-        "schema": SCHEMA, "training_seeds": sorted(used),
+        "schema": SCHEMA,
+        "training_seeds": sorted(used),
         "completed_energy_per_H": _completion_limits(endpoints),
-        "mean": mean.tolist(), "scale": scale.tolist(), "centres": norm.tolist(),
-        "weights": weights.tolist(), "intercept": intercept,
+        "mean": mean.tolist(),
+        "scale": scale.tolist(),
+        "centres": norm.tolist(),
+        "weights": weights.tolist(),
+        "intercept": intercept,
         "width_bounds": [float(min(response)), float(max(response))],
     }
 
 
-def curve(model, source, capacity, *, redshift, box_len, periods=8):
+def curve(model, source, capacity, *, redshift, box_len, periods=8, exposure=None):
     """Construct a monotone 1-Lipschitz reserve curve reusable for source rescalings."""
     if model.get("schema") != SCHEMA:
         raise ValueError("Incompatible learned inventory coefficients")
@@ -199,6 +216,24 @@ def curve(model, source, capacity, *, redshift, box_len, periods=8):
         from . import island_l256_reserve
 
         return island_l256_reserve.curve(
+            model, source, capacity, redshift=redshift, box_len=box_len, periods=periods
+        )
+    if "activation" in model:
+        from . import island_exposure_inventory
+
+        return island_exposure_inventory.curve(
+            model,
+            source,
+            capacity,
+            redshift=redshift,
+            box_len=box_len,
+            periods=periods,
+            exposure=exposure,
+        )
+    if "tail" in model:
+        from . import island_tail_inventory
+
+        return island_tail_inventory.curve(
             model, source, capacity, redshift=redshift, box_len=box_len, periods=periods
         )
     if "inverse" in model:
@@ -233,17 +268,23 @@ def curve(model, source, capacity, *, redshift, box_len, periods=8):
     grid = np.linspace(0, 2, 801)
     if limit is not None:
         grid = np.union1d(grid, [limit])
-    design = _train_design(np.broadcast_to(shape, (len(grid), len(shape))), grid, np.full_like(grid, 32))
+    design = _train_design(
+        np.broadcast_to(shape, (len(grid), len(shape))), grid, np.full_like(grid, 32)
+    )
     norm = (design - model["mean"]) / model["scale"]
     centres = np.asarray(model["centres"])
     shape_distance = np.sum((norm[0, :-3] - centres[:, :-3]) ** 2, axis=1)
     energy_distance = cdist(norm[:, -3:], centres[:, -3:], metric="sqeuclidean")
     covariance = np.exp(-0.5 * (energy_distance + shape_distance) / _BANDWIDTH**2)
-    log_width = np.clip(covariance @ model["weights"] + model["intercept"], *model["width_bounds"])
+    log_width = np.clip(
+        covariance @ model["weights"] + model["intercept"], *model["width_bounds"]
+    )
     width = np.exp(log_width)
-    reserve = np.maximum(grid - 1, 0) + width * np.logaddexp(0., -abs(grid - 1) / width)
+    reserve = np.maximum(grid - 1, 0) + width * np.logaddexp(
+        0.0, -abs(grid - 1) / width
+    )
     if limit is not None:
-        reserve = np.minimum(reserve, np.maximum(limit - 1., grid - 1.))
+        reserve = np.minimum(reserve, np.maximum(limit - 1.0, grid - 1.0))
     reserve = np.maximum.accumulate(np.clip(reserve, 0, grid))
     absorb = np.maximum.accumulate(np.minimum(1.0, grid - reserve))
     return grid, grid - absorb, energy

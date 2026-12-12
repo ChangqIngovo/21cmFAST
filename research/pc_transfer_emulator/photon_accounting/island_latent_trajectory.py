@@ -550,7 +550,13 @@ def predict_scales(model, s, c, scales, *, redshift, box_len, periods=8):
     if "geometry" in model:
         from .island_geometry_model import propose
 
-        xs, ys, _ = inventory.curve(head, s, c, **geom)
+        exposure = {}
+        if ("exposure" in model["geometry"] or "activation" in head) and energy > 0:
+            from . import island_exposure
+
+            exposure["context"] = island_exposure.prepare(s, c, **geom)
+        options = {"exposure": exposure.get("context")} if "activation" in head else {}
+        xs, ys, _ = inventory.curve(head, s, c, **geom, **options)
 
     def budget(source):
         if "geometry" in model:
@@ -569,7 +575,7 @@ def predict_scales(model, s, c, scales, *, redshift, box_len, periods=8):
                 value = one
             else:
                 if "geometry" in model:
-                    proposal = propose(model, src, c, m, **geom)
+                    proposal = propose(model, src, c, m, **geom, **exposure)
                 else:
                     proposal, _ = _propose(model, src, c, **geom)
                 high = np.minimum(high, local_bound(src, c, redshift, box_len))

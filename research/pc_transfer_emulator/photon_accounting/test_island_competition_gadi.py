@@ -72,11 +72,100 @@ def _control(args):
     return folder
 
 
-@pytest.mark.parametrize("source", ["cold", "geometry", "response"])
-def test_staged_competition(tmp_path, monkeypatch, source):
+def _prepare_source(args, source, search):
+    old = None
+    if source == "response":
+        old = _control(args)
+        assert driver._resolve_runtime(args) == args.runtime
+    elif search:
+        # An earlier competition owns the two controls. It contains no
+        # accessible graph, field scores or evaluation summary in this test.
+        prior = _control(args)
+        old = args.root / driver.COMPETITION_REVISION / "competition-candidate"
+        old.parent.mkdir(exist_ok=True, parents=True)
+        prior.rename(old)
+        cfg = g.data.read_result(old / "campaign.json")
+        cfg.update(revision=driver.COMPETITION_REVISION, competition=True)
+        _write(old / "campaign.json", **cfg)
+        _write(
+            old / "adopted.json",
+            model_identity={"geometry": "a", "response": "b", "competition": "ignore"},
+            campaign_checksum=g.data.teacher._checksum(cfg),
+        )
+        assert driver._resolve_runtime(args) == args.runtime
+    elif source == "geometry":
+        _geometry_source(args, driver.GEOMETRY_REVISION)
+    return old
+
+
+def _adopt_search(out, source, identity, cfg):
+    for name in ("emulator", "trajectory", "continuous", *identity):
+        (out / (name + ".json")).touch()
+    choice = {"selected": True}
+    if source == "reject":
+        from .island_gadi_search import SCHEMA
+
+        choice = {
+            "selected": False,
+            "reason": "No improvement",
+            "method": "response",
+            "reuse_response": True,
+        }
+        _write(
+            out / "search.json",
+            schema=SCHEMA,
+            model_sha256="c",
+            response_sha256="b",
+            **choice,
+        )
+    _write(
+        out / "adopted.json",
+        model_identity=identity,
+        response_heads={},
+        competition_report=choice,
+        campaign_checksum=g.data.teacher._checksum(cfg),
+    )
+
+
+def _reference_planner(out, source, search):
+    def inputs(*a, **kw):
+        assert kw["labels_only"]
+        if search:
+            assert bool(kw.get("training_only")) == (
+                not (out / "adopted.json").is_file()
+            )
+            if source == "reject":
+                assert kw["training_only"]
+            if kw.get("training_only"):
+                return refs.ReferenceJobs([], [], [], {}, {})
+        assert kw["training_ready"] == (source in ("response", "search", "reject"))
+        return refs.ReferenceJobs([], [], [], {c: [] for c in g.cases()}, {})
+
+    return inputs
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "cold",
+        "geometry",
+        "response",
+        "search",
+        "reject",
+        "transfer",
+        "transfer_rejected",
+    ],
+)
+def test_staged_competition(tmp_path, monkeypatch, source, capsys):
     """Resume late adopters in place and never queue dependency-linked or duplicate fits."""
+    transfer = source in ("transfer", "transfer_rejected")
+    if transfer:
+        source = "search" if source == "transfer" else "reject"
+    monkeypatch.setenv("PC_EXPOSURE_AUDIT", "1" if transfer else "0")
+    search = source in ("search", "reject")
+    owner = "competition-search" if search else "competition-candidate"
     args = SimpleNamespace(
-        action="competition-candidate",
+        action=owner,
         root=tmp_path / "root",
         revision="new",
         repo=tmp_path,
@@ -91,24 +180,17 @@ def test_staged_competition(tmp_path, monkeypatch, source):
     monkeypatch.delenv("PC_SUCCESSOR_FINE_PATH", raising=False)
     driver._normalize_action(args)
     out = driver._output(args)
-    assert out == args.root / "new" / "competition-candidate"
-    if source == "response":
-        old = _control(args)
-        assert driver._resolve_runtime(args) == args.runtime
-    elif source == "geometry":
-        _geometry_source(args, driver.GEOMETRY_REVISION)
-
-    def inputs(*a, **kw):
-        assert kw["labels_only"]
-        assert kw["training_ready"] == (source == "response")
-        return refs.ReferenceJobs([], [], [], {c: [] for c in g.cases()}, {})
+    assert out == args.root / "new" / owner
+    old = _prepare_source(args, source, search)
 
     def train(folder, *a, **kw):
         assert source == "cold"
         assert folder == out / "train"
         assert kw["continuous"]
 
-    monkeypatch.setattr(refs, "schedule_references", inputs)
+    monkeypatch.setattr(
+        refs, "schedule_references", _reference_planner(out, source, search)
+    )
     monkeypatch.setattr(training, "submit", train)
     monkeypatch.setattr(
         g.campaign.subprocess, "check_output", lambda *a, **kw: "worker"
@@ -120,11 +202,17 @@ def test_staged_competition(tmp_path, monkeypatch, source):
         task = kw["env"]["PC_DISTILLED_TASK"]
         assert cmd[0] == "qsub"
         assert "-W" not in cmd
+        if search:
+            assert cmd[cmd.index("-m") + 1] == "n"
         assert task not in jobs.values()
         if task == "adopt":
             assert cmd[cmd.index("-l") + 1].startswith("ncpus=8,mem=64GB,")
+        elif task == "exposure":
+            assert transfer
+            assert list(jobs.values()) == ["adopt"]
+            assert cmd[cmd.index("-l") + 1].startswith("ncpus=32,mem=128GB,")
         elif task == "report":
-            assert len(jobs) == 207
+            assert len(jobs) == 207 + int(transfer)
         else:
             assert cmd[cmd.index("-l") + 1].startswith("ncpus=8,mem=48GB,")
             assert task in cases
@@ -139,7 +227,8 @@ def test_staged_competition(tmp_path, monkeypatch, source):
         assert cfg["competition"]
         if source != "cold":
             assert cfg["geometry_sha256"] == "a"
-        if source == "response":
+        assert bool(cfg.get("graph_search")) == search
+        if source in ("response", "search", "reject"):
             assert cfg["response_sha256"] == "b"
             assert cfg["geometry_source"] == str(old)
         methods, selected = g._report_methods(out, cfg, None)
@@ -149,15 +238,18 @@ def test_staged_competition(tmp_path, monkeypatch, source):
         for jid in ids:
             task = jobs[jid]
             if task == "adopt":
-                for name in ("emulator", "trajectory", "continuous", *methods):
-                    (out / (name + ".json")).touch()
+                _adopt_search(out, source, identity, cfg)
+            elif task == "exposure":
+                from .island_exposure_gadi import SCHEMA
+
                 _write(
-                    out / "adopted.json",
-                    model_identity=identity,
-                    response_heads={},
-                    competition_report={"selected": True},
-                    campaign_checksum=g.data.teacher._checksum(cfg),
+                    out / "exposure_transfer.json",
+                    schema=SCHEMA,
+                    complete=True,
+                    selected=False,
+                    identity=identity,
                 )
+                monkeypatch.delenv("PC_EXPOSURE_AUDIT", raising=False)
             elif task == "report":
                 _write(
                     out / "summary.json",
@@ -179,14 +271,35 @@ def test_staged_competition(tmp_path, monkeypatch, source):
         driver.submit(args)
     for _ in range(2):
         assert recovery.recover(args, out) == (None, out / "summary.json")
-    assert set(jobs.values()) == cases | {"adopt", "report"}
-    for action in ("competition-status", "competition-retry"):
+    preparatory = ["adopt", "exposure"] if transfer else ["adopt"]
+    if source == "reject":
+        assert list(jobs.values()) == preparatory
+        report = g.data.read_result(out / "summary.json")
+        assert report["selection_rejected"]
+        assert report["validation_skipped"]
+        assert not report["full_release_passed"]
+        assert not report["complete"]
+        assert report["completed"] == 0
+        assert report["expected"] == 206
+        driver.status(out, False)
+        assert "Validation skipped (0/206)" in capsys.readouterr().out
+    else:
+        assert set(jobs.values()) == cases | set(preparatory) | {"report"}
+    prefix = "competition-search" if search else "competition"
+    for action in (prefix + "-status", prefix + "-retry"):
         args.action = action
         driver._normalize_action(args)
         assert driver._output(args) == out
-    with pytest.raises(ValueError, match="competition-retry"):
+    with pytest.raises(ValueError, match=prefix + "-retry"):
         recovery.retry_geometry(args, out)
-    if source == "response":
+    if source == "reject":
+        summary = g.data.read_result(out / "search.json")
+        _write(out / "search.json", **dict(summary, response_sha256="swapped"))
+        with pytest.raises(ValueError, match="selection receipt"):
+            recovery.recover(args, out)
+        assert list(jobs.values()) == preparatory
+        return
+    if source in ("response", "search"):
         receipt = g.data.read_result(old / "adopted.json")
         receipt["model_identity"]["response"] = "swapped"
         _write(old / "adopted.json", **receipt)
@@ -373,3 +486,87 @@ def test_competition_adoption_and_report(tmp_path, monkeypatch, selected, capsys
     assert "competition_minus_response_by_cohort" in report
     driver.status(out, False)
     assert "Competition changed 0/2" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("training_ready", [False, True])
+def test_search_defers_unseen_references(tmp_path, monkeypatch, training_ready):
+    """Acquire only missing fit inputs before the graph search has a winner."""
+    args = raw._setup(tmp_path)
+    train = g.data.SPLITS["train"]
+    requested_cases = set()
+    for seed in train:
+        for arm in g.data.ARMS:
+            requested_cases.add(g.data.prior.prospective_name(seed, arm, 384))
+    first = g.data.ARMS[0]
+    folder = (
+        args[1] / "prospective" / "native" / f"fid_{first}" / f"seed{train[0]}" / "z6.5"
+    )
+    folder.mkdir(parents=True)
+    for name in ("match.json", "native.npz", "stock_receipt.json"):
+        (folder / name).touch()
+    requested_cases.remove(g.data.prior.prospective_name(train[0], first, 384))
+
+    def originals(*args, requested):
+        assert requested == (set() if training_ready else requested_cases)
+        return {name: "input:" + name for name in requested}
+
+    monkeypatch.setattr(refs.original, "schedule_original_cases", originals)
+    calls = raw._capture(monkeypatch)
+    jobs = refs.schedule_references(
+        *args, labels_only=True, training_ready=training_ready, training_only=True
+    )
+    assert not jobs.fields
+    assert not jobs.validation
+    assert not jobs.front
+    assert (args[8] / "reference_plan.json").is_file()
+    if training_ready:
+        assert not jobs.training
+        assert not calls
+    else:
+        assert len(calls) == 2 * len(train)
+        assert set(jobs.training_fields) == {(s, a) for s in train for a in g.data.ARMS}
+        assert set(jobs.training) == set(calls) | {
+            "input:" + name for name in requested_cases
+        }
+
+
+def test_search_original_dispatch_filter(tmp_path, monkeypatch):
+    """Do not submit the old summary or its unrelated producers during training."""
+    args = raw._setup(tmp_path)
+    repo, study, angular, runtime = args[:4]
+    worker = refs.original
+    case = g.data.prior.prospective_name(g.data.SPLITS["train"][0], g.data.ARMS[0], 384)
+    design = {
+        "cases": list(worker.STUDY_CASES),
+        "commit": study.name,
+        "angular": str(angular),
+        "parent": str(runtime),
+    }
+    worker._save(study / "campaign.json", design)
+    monkeypatch.setattr(worker, "_design", lambda *args: design)
+    monkeypatch.setattr(worker.subprocess, "check_output", lambda *a, **kw: "worker")
+    wave = recovery.Wave(
+        tmp_path / "competition-search" / "recovery_state.json",
+        {"active": {}, "finished": {}, "verified_families": []},
+    )
+    wave.path.parent.mkdir()
+    wave.probe = False
+    seen = []
+
+    def submit(cmd, **kw):
+        assert cmd[cmd.index("-m") + 1] == "n"
+        assert "-W" not in cmd
+        seen.append(kw["env"]["PC_ISLAND_TASK"])
+        return SimpleNamespace(returncode=0, stdout="123.gadi-pbs", stderr="")
+
+    monkeypatch.setattr(worker, "_pbs", submit)
+    monkeypatch.setattr(worker, "completed_doses", lambda *args: 0)
+    token = recovery.CURRENT.set(wave)
+    try:
+        jobs = worker.schedule_original_cases(
+            repo, study, angular, runtime, requested={case}
+        )
+    finally:
+        recovery.CURRENT.reset(token)
+    assert jobs == {case: "123.gadi-pbs"}
+    assert seen == [case]

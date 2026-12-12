@@ -141,12 +141,64 @@ def _crop(row, depth, side, rng):
     return row["f"][ids.ravel()], graph.neighbours(len(span)), inside, values
 
 
-def fit_member(rows, *, kind, depth=3, steps=3000, seed=6840, side=8):
+def _crop_topology(x, y, positive):
+    """VJP of singleton and edge cross-entropies on real crop neighbours only.
+
+    The gradient includes all internal faces and only fully observed stars.
+    The 0.020 temperature is absorbed into the loss weight, as for whole cubes.
+    """
+    n = round(x.size ** (1 / 3))
+    if n**3 != x.size or n < 3:
+        raise ValueError("Expected a cubic patch with an interior")
+    idx = graph.neighbours(n)
+    p = expit((x.ravel() - 0.9) / 0.020)
+    t = expit((y.ravel() - 0.9) / 0.004)
+    singleton = p * np.prod(1 - p[idx], axis=0)
+    target = t * np.prod(1 - t[idx], axis=0)
+    d = (1 - target) * singleton / (1 - singleton) - positive * target
+    # Boundary centres lack at least one real neighbour. Their derivative
+    # as neighbours of interior stars is still present.
+    interior = np.zeros((n,) * 3, bool)
+    interior[1:-1, 1:-1, 1:-1] = True
+    d[~interior.ravel()] = 0
+    grad = ((1 - p) * d - p * d[idx].sum(axis=0)).reshape(interior.shape)
+    p, t = p.reshape(interior.shape), t.reshape(interior.shape)
+    for axis in range(3):
+        left = (slice(None),) * axis + (slice(None, -1),)
+        right = (slice(None),) * axis + (slice(1, None),)
+        prob = p[left] * p[right]
+        slope = (prob - t[left] * t[right]) / (1 - prob) / 3
+        grad[left] += (1 - p[left]) * slope
+        grad[right] += (1 - p[right]) * slope
+    return grad.reshape(x.shape)
+
+
+def fit_member(rows, *, kind, depth=3, steps=3000, seed=6840, side=8, trial=None):
     """Adam fit on random periodic patches. No Fourier loss on cropped samples."""
     if not rows or steps <= 0 or side < 2:
         raise ValueError("Invalid graph training schedule")
     rng = np.random.default_rng(seed)
-    w = initial(kind, depth, rng)
+    width, lr, schedule = 24, 0.0025, "cosine"
+    if trial is not None:
+        from .island_graph_search import _gradient
+
+        # Crops have complete convolution halos but are not periodic boxes.
+        # Neither a wrapped topology loss nor a spectrum on them is physical.
+        if (
+            (trial.kind, trial.depth, trial.seed) != (kind, depth, seed)
+            or trial.warm
+            or trial.spectrum
+            or (trial.topology and side < 3)
+            or trial.schedule not in ("cosine", "linear")
+            or not 0 < trial.lr < 1
+            or trial.huber <= 0
+            or trial.width < 1
+            or trial.terminal < 1
+        ):
+            raise ValueError("Invalid cropped graph recipe")
+        width, lr, schedule = trial.width, trial.lr, trial.schedule
+        rows = [r for r in rows for _ in range(trial.terminal if r["k"] == 32 else 1)]
+    w = initial(kind, depth, rng, width=width)
     m = [np.zeros_like(a) for a in w]
     v = [np.zeros_like(a) for a in w]
     for i in range(1, steps + 1):
@@ -156,9 +208,19 @@ def fit_member(rows, *, kind, depth=3, steps=3000, seed=6840, side=8):
         f, idx, core, (odds, u, c, y) = _crop(example, depth, side, rng)
         pred, cache = graph._run(f, idx, w, kind, training=True)
         dy = np.zeros_like(pred)
-        dy[core] = loss._loss_gradient(odds + pred[core], u, c, y, 0, False)
+        if trial is None:
+            dy[core] = loss._loss_gradient(odds + pred[core], u, c, y, 0, False)
+        else:
+            dy[core] = _gradient(
+                odds + pred[core], u, c, y, trial, topology_fn=_crop_topology
+            )
         grads = _backward(f, idx, w, kind, cache, dy)
-        rate = 0.0025 * (0.08 + 0.92 * (1 + np.cos(np.pi * i / steps)) / 2)
+        decay = (
+            1 - i / steps
+            if schedule == "linear"
+            else (1 + np.cos(np.pi * i / steps)) / 2
+        )
+        rate = lr * (0.08 + 0.92 * decay)
         for a, p, q, g in zip(w, m, v, grads, strict=True):
             p *= 0.9
             p += 0.1 * g

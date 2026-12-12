@@ -33,13 +33,15 @@ def _unique(*groups):
     return sorted({j for group in groups for j in group if j})
 
 
-def _check_v3_archives(work, late_only, *, training_ready=False):
+def _check_v3_archives(work, late_only, *, training_ready=False, training_only=False):
     """Check retained companions of finished producers before submitting their consumers."""
     mode = "late" if late_only else "history"
     for phase in v3._plan(mode, v3.data.HISTORY_SEEDS):
         for task in phase:
             op = task[0]
             if op not in ("transport", "native"):
+                continue
+            if training_only and task[1] not in v3.data.SPLITS["train"]:
                 continue
             if training_ready and task[1] in v3.data.SPLITS["train"]:
                 continue
@@ -150,6 +152,7 @@ def _plan_v3(
     *,
     labels_only=False,
     training_ready=False,
+    training_only=False,
 ):
     cfg = v3._manifest(study, work)
     with successor._lock(work, "submit"):
@@ -178,6 +181,8 @@ def _plan_v3(
         # The response weights and their six authenticated training trajectories
         # suffice for the residual. Do not request separate parent transports.
         train, pairs = [], validation
+    if training_only:
+        pairs = train
     inputs, late_labels = {}, {}
     for seed, arm in pairs:
         folder = (
@@ -196,6 +201,8 @@ def _plan_v3(
         inputs[seed, arm] = _unique(src, labels)
         late_labels[seed, arm] = _unique(inputs[seed, arm], prior(seed, arm, 384))
     training = {pair: inputs[pair] for pair in train}
+    if training_only:
+        return training, [], {}
     fitting = _unique(*(late_labels[pair] for pair in train))
     if labels_only:
         lock = []
@@ -387,6 +394,7 @@ def schedule_references(
     late_only: bool = False,
     labels_only: bool = False,
     training_ready: bool = False,
+    training_only: bool = False,
 ) -> ReferenceJobs:
     """Submit missing physical references and front fit, returning the outstanding PBS tails."""
     if lanes is None and os.getenv("PC_SPATIAL_REFERENCE_LANES"):
@@ -394,11 +402,13 @@ def schedule_references(
     if (
         work.name != distilled.PARENT
         or previous.name != distilled.REFERENCE
-        or (training_ready and not labels_only)
+        or ((training_ready or training_only) and not labels_only)
         or (lanes is not None and lanes < 1)
     ):
         raise ValueError("Invalid pinned reference revision or number of PBS lanes")
-    _check_v3_archives(work, late_only, training_ready=training_ready)
+    _check_v3_archives(
+        work, late_only, training_ready=training_ready, training_only=training_only
+    )
     queue = _ReferenceQueue(lanes)
     spec = {
         k: str(p)
@@ -419,7 +429,31 @@ def schedule_references(
             raise ValueError(f"Reference paths differ from {manifest}")
     with successor._lock(output, "reference_plan"):
         successor._pin(output / "reference_plan.json", distilled.data.signed(spec))
-    original_jobs = original.schedule_original_cases(repo, study, angular, runtime)
+    # Do not acquire independent labels before the graph passes selection.
+    # The original 384-direction producer also publishes the matched native
+    # input. Launch it only for training cases missing that input.
+    if training_only:
+        requested = set()
+        if not training_ready:
+            for seed in v3.data.SPLITS["train"]:
+                for arm in v3.data.ARMS:
+                    folder = (
+                        study
+                        / "prospective"
+                        / "native"
+                        / f"fid_{arm}"
+                        / f"seed{seed}"
+                        / f"z{v3.data.LATE:g}"
+                    )
+                    if not original._matched_archive_exists(folder):
+                        requested.add(v3.data.prior.prospective_name(seed, arm, 384))
+        original_jobs = original.schedule_original_cases(
+            repo, study, angular, runtime, requested=requested
+        )
+        if training_ready:
+            return ReferenceJobs([], [], [], {}, {})
+    else:
+        original_jobs = original.schedule_original_cases(repo, study, angular, runtime)
     training, fit_deps, fields = _plan_v3(
         repo,
         study,
@@ -429,7 +463,10 @@ def schedule_references(
         late_only,
         labels_only=labels_only,
         training_ready=training_ready,
+        training_only=training_only,
     )
+    if training_only:
+        return ReferenceJobs(_unique(*training.values()), [], [], {}, training)
     if not labels_only and not manifest.exists():
         prep = successor._launch(
             repo,
