@@ -22,8 +22,12 @@ export PYTHONPATH="$src:$(<"$runtime/native_source_path.txt")"
 export OMP_NUM_THREADS="${PBS_NCPUS:?}" OMP_THREAD_LIMIT="$PBS_NCPUS" OMP_DYNAMIC=FALSE
 CXX=$(<"$runtime/compiler_path.txt")
 blas_threads=1
-if [[ $PC_DISTILLED_TASK == adopt && ${PC_DISTILLED_OUTPUT##*/} == geometry-candidate ]]; then
-    blas_threads=$PBS_NCPUS
-fi
+case "${PC_DISTILLED_OUTPUT##*/}/$PC_DISTILLED_TASK" in
+    geometry-candidate/adopt) blas_threads=$PBS_NCPUS ;;
+    response-candidate/adopt|response-candidate/*_z*_p*)
+        blas_threads=$PBS_NCPUS
+        export OMP_MAX_ACTIVE_LEVELS=1
+        ;;
+esac
 export CXX OPENBLAS_NUM_THREADS=$blas_threads MKL_NUM_THREADS=$blas_threads BLIS_NUM_THREADS=$blas_threads NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1
 exec "$(<"$runtime/python_path.txt")" -m research.pc_transfer_emulator.photon_accounting.island_distilled_gadi worker --output "${PC_DISTILLED_OUTPUT:?}" --task "${PC_DISTILLED_TASK:?}" --threads "$PBS_NCPUS"

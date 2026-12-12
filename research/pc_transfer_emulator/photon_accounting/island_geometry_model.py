@@ -1,6 +1,7 @@
 """Single-proposal ordered dose decoder with separate inventory and field fits."""
 
 import numpy as np
+from scipy.special import logit
 
 from . import island_distilled_emulator as base
 from . import island_distilled_field as cnn
@@ -10,7 +11,7 @@ from . import island_shadow_features as shadow
 SCHEMA = "native-geometry-proposal-v1"
 
 
-def propose(model, s, c, mass, *, redshift, box_len, periods=8):
+def _components(model, s, c, mass, *, redshift, box_len, periods=8):
     """Evaluate a single neural proposal for an absolute dose knot."""
     head = model["geometry"]
     if head.get("schema") != SCHEMA:
@@ -33,6 +34,67 @@ def propose(model, s, c, mass, *, redshift, box_len, periods=8):
         raw = 0.5 * (before + after)
         uncertainty = 0.5 * np.abs(before - after)
         raw = trajectory._project(raw - 0.5 * uncertainty * raw**2, upper, c, mass)
+    return raw, upper, pieces, x
+
+
+def _front(model, raw, upper, pieces, x, c, mass):
+    head = model["geometry"]
+    if "front_risk" in head:
+        from . import island_front_risk
+
+        if head["front_risk"].get("anchor_is_first"):
+            anchor = pieces[0]
+        else:
+            weights = [
+                np.asarray(w, dtype=np.float32)
+                for w in model["parent"]["field"]["weights"]
+            ]
+            logits = cnn._forward(x, weights).astype(np.float64)
+            anchor = trajectory._capped_odds(logits, upper, c, mass)
+        raw = island_front_risk.apply(
+            head["front_risk"], raw, upper, c, mass, *pieces, anchor
+        )
+    return raw
+
+
+def _concentrate(raw, upper, c, mass):
+    """Sharpen partial gas without creating strong cores in a dose proposal.
+
+    Preserve each side of 0.9 while rebalancing the remaining mass. Interpolation
+    between adjacent ordered knots can still change the final component mask.
+    """
+    if not 0 < mass < 0.03:
+        return raw
+    above = raw > 0.9
+    lower = np.where(above, np.nextafter(0.9, 1.0), 0.0)
+    span = np.where(above, upper, np.minimum(upper, 0.9)) - lower
+    fraction = np.divide(raw, upper, out=np.zeros_like(raw), where=upper > 0)
+    scale = 1 + 0.85 * (1 - (mass / 0.03) ** 2) / (1 + (mass / 0.005) ** 2)
+    target = mass - np.average(lower, weights=c)
+    odds = scale * logit(np.clip(fraction, 1.0e-15, 1 - 1.0e-15))
+    sharp = lower + trajectory._capped_odds(odds, span, c, target)
+    blend = min(1.0, (0.03 - mass) / 0.008)
+    return np.clip(raw + blend * (sharp - raw), lower, lower + span)
+
+
+def propose(model, s, c, mass, *, redshift, box_len, periods=8):
+    """Evaluate a proposal, applying optional refinements before dose ordering."""
+    head = model["geometry"]
+    raw, upper, pieces, x = _components(
+        model, s, c, mass, redshift=redshift, box_len=box_len, periods=periods
+    )
+    raw = _front(model, raw, upper, pieces, x, c, mass)
+    if "aperture" in head:
+        from . import island_aperture
+
+        raw = island_aperture.apply(
+            head["aperture"], s, c, raw, upper, mass, *pieces, redshift=redshift
+        )
+    if "concentration" in head:
+        from .island_learned_inventory import _geometry_key
+
+        if _geometry_key(len(c), box_len, redshift, periods) in head["concentration"]:
+            raw = _concentrate(raw, upper, c, mass)
     if "shadow" in head:
         raw = shadow.apply(head["shadow"], s, c, raw, upper, mass)
     return raw
@@ -65,6 +127,11 @@ def package(control, head, *, parent=None):
     fields = head.get("fields", [payload["parent"]["field"]])
     if len(fields) not in (1, 2) or any(f.get("schema") != cnn.SCHEMA for f in fields):
         raise ValueError("Missing a trained CNN for the geometry proposal")
+    if any(
+        k in head
+        for k in ("front_risk", "aperture", "response_inventory", "concentration")
+    ):
+        raise ValueError("Use island_response_model.package for response corrections")
     for field in fields:
         seeds.update(field["training_seeds"])
     if seeds.intersection(control.get("spectral_training_seeds", [])):

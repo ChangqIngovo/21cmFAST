@@ -88,7 +88,13 @@ SEEDS = sorted({case[0] for case in TRAIN.values()})
 
 def _inputs(case):
     seed, arm, z, energy, _ = case
-    s, c = island_pilot._draw(seed) if arm == "N16" else epochs.native(z, arm, seed)
+    s, c = (
+        island_pilot._draw(seed)
+        if arm == "N16"
+        else epochs.native(
+            z, arm, seed, yield_per_h=energy if z not in dict(epochs.EPOCHS) else None
+        )
+    )
     return s * (energy * c.sum() / s.sum()), c
 
 

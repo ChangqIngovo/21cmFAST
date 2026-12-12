@@ -1,0 +1,44 @@
+{
+  "fineearly": {
+    "field_sha256": "43bea061dfd3c0a5dbe031383186a8b69993fa1bb936414ea5ec052534a06927",
+    "max_relative_photon_residual": 2.968372938964219e-14,
+    "records": 24,
+    "seeds": 12
+  },
+  "finelearn": {
+    "field_sha256": "3fb91f061e63f07ef76f2aef6cda02afe0a43c4c8f5f9355ba72b388137d35a3",
+    "max_relative_photon_residual": 3.6812687162382333e-14,
+    "records": 32,
+    "seeds": 16
+  },
+  "finewide": {
+    "field_sha256": "53b1a0380e4c51225c5279fda0f976800ff63f3fb2a0d34a7be4f75508caaf3e",
+    "max_relative_photon_residual": 7.055726034562996e-15,
+    "records": 3,
+    "seeds": 3
+  },
+  "knee": {
+    "field_sha256": "f35889ca87d501b2d0606c99b7a26436512723a78f6c2b0c53c5b8ffaeff65d0",
+    "max_relative_photon_residual": 3.619880003385979e-14,
+    "records": 36,
+    "seeds": 6
+  },
+  "pulse32": {
+    "field_sha256": "117d008c4564c2ad57e92d4baa1fa60fa7971372e43d1eeed36e05e3abaac402",
+    "max_relative_photon_residual": 7.424977877904896e-15,
+    "records": 72,
+    "seeds": 12
+  },
+  "reservoir": {
+    "field_sha256": "16f64897977aca409dfc27618364bf4f7a309a921956c2e1e7fbd76cd59493a0",
+    "max_relative_photon_residual": 3.420513933549402e-14,
+    "records": 72,
+    "seeds": 6
+  },
+  "wideextra": {
+    "field_sha256": "1fdb73b48c866188351a62f80f653dd03882f9114e47b0f8f2fa64f75f6d83fc",
+    "max_relative_photon_residual": 1.0378618761822016e-14,
+    "records": 4,
+    "seeds": 4
+  }
+}

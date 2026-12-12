@@ -15,6 +15,7 @@ def read(path):
     return json.loads(path.read_text())
 
 
+GEOMETRY_REVISION = "b7481fc2870f553dcfb157d545a2198d278fc5fb"
 CONTROL_REVISION = "8e868bbf369a9c5f4706e38b5519d53a40df0543"
 PRIOR_SPATIAL = "a93304020c23d7d4e87f297abcde48cb4a3dfe2b"
 PRIOR_BASE = "531281dd2b043bef5914fde22978616e0194de69"
@@ -78,10 +79,11 @@ def campaign_revision(args):
 
 
 def _normalize_action(args):
-    """Keep geometry on the paired controller, with a separate output owner."""
-    if args.action in ("geometry-candidate", "geometry-retry", "geometry-status"):
+    """Give each trial its own output owner on the paired controller."""
+    if args.action.startswith(("geometry-", "response-")):
+        args.response = args.action.startswith("response-")
         args.geometry = True
-        args.retry_geometry = args.action == "geometry-retry"
+        args.retry_geometry = args.action.endswith("-retry")
         args.action = (
             "spatial-candidate-status"
             if args.action.endswith("status")
@@ -92,6 +94,8 @@ def _normalize_action(args):
 def _output(args) -> Path:
     root = args.root / campaign_revision(args)
     if args.action.startswith("spatial-candidate"):
+        if getattr(args, "response", False):
+            return root / "response-candidate"
         return root / (
             "geometry-candidate"
             if getattr(args, "geometry", False)
@@ -116,6 +120,18 @@ def _resolve_runtime(args) -> Path:
         if plan.is_file():
             manifests.append(Path(read(plan)["study"]) / "campaign.json")
     if args.action == "spatial-candidate":
+        if getattr(args, "response", False):
+            manifests.extend(
+                args.root / rev / "geometry-candidate" / "campaign.json"
+                for rev in (args.revision, GEOMETRY_REVISION)
+            )
+            manifests.append(
+                args.root
+                / GEOMETRY_REVISION
+                / "spatial-candidate"
+                / "train"
+                / "campaign.json"
+            )
         if getattr(args, "geometry", False):
             manifests.extend(
                 args.root / rev / "spatial-candidate" / "train" / "campaign.json"
@@ -148,6 +164,26 @@ def status(output, training):
     count = None
     controller = output / "recovery_state.json"
     state = read(controller) if controller.is_file() else {}
+    if not training and output.name == "response-candidate":
+        adopted = output / "adopted.json"
+        heads = read(adopted).get("response_heads") if adopted.is_file() else None
+        if heads:
+            groups = heads["inventory_groups"]
+            active = sum(row["accepted"] for row in groups.values())
+            mode = (
+                "accepted"
+                if heads["aperture_accepted"]
+                else "fallback to "
+                + heads["aperture_fallback"]
+                + " ("
+                + heads["aperture_reason"]
+                + ")"
+            )
+            sys.stdout.write(
+                f"Training selection: inventory accepted for {active}/{len(groups)} geometries, "
+                f"fallback to {heads['inventory_fallback']}. "
+                f"Front rule={heads['front_rule']}. Aperture {mode}.\n"
+            )
     if receipt.is_file() and state.get("phase") != "stopped":
         result = read(receipt)
         if training:
@@ -181,7 +217,7 @@ def status(output, training):
                     sys.stdout.write(
                         f"full_release_passed={result['full_release_passed']}\n"
                     )
-                for variant in ("trajectory", "continuous", "geometry"):
+                for variant in ("trajectory", "continuous", "geometry", "response"):
                     row = result.get("summary", {}).get(variant)
                     if not row or "primary_spectra" not in row:
                         continue
@@ -193,6 +229,17 @@ def status(output, training):
                         f"false={row['false_islands']}  "
                         f"primary={power['measurable_passed']}/{power['measurable_fields']}  "
                         f"reserve={row['reserve_passed']}/{row['fields']}\n"
+                    )
+                for cohort, row in result.get(
+                    "response_minus_geometry_by_cohort", {}
+                ).items():
+                    d = row["delta"]
+                    sys.stdout.write(
+                        f"{cohort} ({row['fields']} fields), response minus geometry  "
+                        f"MAE={d['mean_mae']:+.4g}  "
+                        f"islands={d['stable_islands_found']:+d}  false={d['false_islands']:+d}  "
+                        f"primary={d['measurable_primary_passed']:+d}  reserve={d['reserve_passed']:+d}  "
+                        f"volume_slope={d['volume_slope_passed']:+d}  mass_slope={d['mass_slope_passed']:+d}\n"
                     )
                 return
     reset = output / "reset_status.json"
@@ -237,13 +284,26 @@ def _require_controller():
 
 def _candidate(args):
     candidate = args.action == "spatial-candidate"
-    if args.action.startswith("geometry") or (
+    if args.action.startswith(("geometry", "response")) or (
         getattr(args, "geometry", False) and not candidate
     ):
         raise ValueError("Geometry must use the paired PBS controller")
     if candidate:
         _require_controller()
     return candidate
+
+
+def _reuse_control(args, output, cfg):
+    if not getattr(args, "geometry", False):
+        return False
+    cfg["geometry"] = True
+    if getattr(args, "response", False):
+        from .island_response_gadi import control_training
+
+        cfg["response"] = True
+    else:
+        from .island_geometry_gadi import control_training
+    return control_training(args.root, output, cfg)
 
 
 def submit(args):
@@ -372,12 +432,7 @@ def submit(args):
     }
     if candidate:
         cfg["continuous"] = True
-    reuse_control = False
-    if getattr(args, "geometry", False):
-        from .island_geometry_gadi import control_training
-
-        cfg["geometry"] = True
-        reuse_control = control_training(root, output, cfg)
+    reuse_control = _reuse_control(args, output, cfg)
     ref_jobs = refs.schedule_references(
         args.repo,
         study,
@@ -456,6 +511,9 @@ def main():
             "spatial",
             "spatial-run",
             "spatial-submit",
+            "response-candidate",
+            "response-retry",
+            "response-status",
             "geometry-candidate",
             "geometry-retry",
             "geometry-status",

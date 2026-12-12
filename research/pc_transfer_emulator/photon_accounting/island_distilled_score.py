@@ -95,6 +95,53 @@ HISTORY_CASES = {
     for arm in epochs.ARMS
     for z, e in epochs.EPOCHS
 }
+RESPONSE_CASES = {
+    f"{seed}_{arm}_z{z:g}_E{e:.3f}": (seed, arm, z, e)
+    for seed, z, e in (
+        (120907011, 6.5, 0.84),
+        (120907027, 6.5, 0.90),
+        (120907043, 6.5, 0.95),
+        (120907059, 6.5, 0.99),
+        (120907075, 6.5, 1.005),
+        (120907091, 6.5, 1.015),
+        (120907107, 6.5, 1.021),
+        (120907123, 7.0, 0.72),
+        (120907139, 8.0, 0.55),
+        (120907155, 9.0, 0.45),
+    )
+    for arm in epochs.ARMS
+} | {
+    f"{seed}_N16_z6.5_E0.870": (seed, "N16", 6.5, 0.87)
+    for seed in (120907171, 120907187)
+}
+CONFIRMATION_V4_CASES = {
+    f"{seed}_{arm}_z{z:g}_E{e:.3f}": (seed, arm, z, e)
+    for seed, z, e in (
+        (121907011, 6.5, 0.86),
+        (121907027, 6.5, 0.92),
+        (121907043, 6.5, 0.96),
+        (121907059, 6.5, 1.011),
+        (121907075, 8.0, 0.55),
+        (121907091, 7.0, 0.72),
+    )
+    for arm in epochs.ARMS
+}
+POWER_V5_CASES = {
+    f"{seed}_{arm}_z{z:g}_E{e:.3f}": (seed, arm, z, e)
+    for seed, z, e in (
+        (122907011, 6.5, 0.84),
+        (122907027, 6.5, 0.87),
+        (122907043, 6.5, 0.90),
+        (122907059, 6.5, 0.94),
+        (122907075, 6.5, 0.97),
+        (122907091, 6.5, 0.99),
+        (122907107, 6.5, 1.005),
+        (122907123, 6.5, 1.012),
+        (122907139, 6.5, 1.020),
+        (122907155, 7.0, 0.72),
+    )
+    for arm in epochs.ARMS
+}
 _PANELS = (
     "legacy",
     "structure",
@@ -104,6 +151,9 @@ _PANELS = (
     "confirmation",
     "prospective_v2",
     "history_v2",
+    "response_v3",
+    "confirmation_v4",
+    "power_v5",
 )
 _PREDICTORS = {
     "native": "island_distilled_emulator",
@@ -124,6 +174,9 @@ def _cases(panel: str) -> dict:
         "confirmation": CONFIRMATION_CASES,
         "prospective_v2": PROSPECTIVE_CASES,
         "history_v2": HISTORY_CASES,
+        "response_v3": RESPONSE_CASES,
+        "confirmation_v4": CONFIRMATION_V4_CASES,
+        "power_v5": POWER_V5_CASES,
     }[panel]
 
 
@@ -164,6 +217,9 @@ def _checkpoint(root: Path, case: tuple, order: int) -> Path:
             | CONFIRMATION_CASES
             | PROSPECTIVE_CASES
             | HISTORY_CASES
+            | RESPONSE_CASES
+            | CONFIRMATION_V4_CASES
+            | POWER_V5_CASES
         ).items():
             if item == case:
                 return root / name / f"d{order}"
@@ -237,6 +293,17 @@ def _implementation(model: dict, predictor: ModuleType = emulator) -> dict:
         )
     if "geometry" in model:
         names += (f"{__package__}.island_geometry_model",)
+        if "response_inventory" in model["geometry"]:
+            names += (f"{__package__}.island_response_model",)
+            inventory = model["geometry"]["response_inventory"]
+            if "crossfit" in inventory:
+                names += (f"{__package__}.island_l256_reserve",)
+            if "survival" in inventory:
+                names += (f"{__package__}.island_survival_inventory",)
+            if "front_risk" in model["geometry"]:
+                names += (f"{__package__}.island_front_risk",)
+            if "aperture" in model["geometry"]:
+                names += (f"{__package__}.island_aperture",)
         if "shadow" in model["geometry"]:
             names += (f"{__package__}.island_shadow_features",)
     if "conditional" in parent.get("inventory", {}):

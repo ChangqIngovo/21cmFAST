@@ -195,6 +195,18 @@ def curve(model, source, capacity, *, redshift, box_len, periods=8):
     """Construct a monotone 1-Lipschitz reserve curve reusable for source rescalings."""
     if model.get("schema") != SCHEMA:
         raise ValueError("Incompatible learned inventory coefficients")
+    if "crossfit" in model:
+        from . import island_l256_reserve
+
+        return island_l256_reserve.curve(
+            model, source, capacity, redshift=redshift, box_len=box_len, periods=periods
+        )
+    if "survival" in model:
+        from . import island_survival_inventory as survival
+
+        return survival.curve(
+            model, source, capacity, redshift=redshift, box_len=box_len, periods=periods
+        )
     if "conditional" in model:
         from . import island_conditional_inventory as conditional
 

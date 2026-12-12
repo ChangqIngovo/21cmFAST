@@ -544,13 +544,15 @@ def predict_scales(model, s, c, scales, *, redshift, box_len, periods=8):
     cache = {0.0: (one, 1.0)}
 
     # A single reserve curve suffices for every node of this fixed source shape.
+    head = model.get("geometry", {}).get(
+        "response_inventory", model["parent"]["inventory"]
+    )
     if "geometry" in model:
         from .island_geometry_model import propose
 
-        xs, ys, _ = inventory.curve(model["parent"]["inventory"], s, c, **geom)
+        xs, ys, _ = inventory.curve(head, s, c, **geom)
 
     def budget(source):
-        head = model["parent"]["inventory"]
         if "geometry" in model:
             energy_at_scale = float(source.sum(dtype=np.longdouble) / atoms)
             return inventory._mass_at(head, source, c, xs, ys, energy_at_scale, **geom)
@@ -613,7 +615,13 @@ def predict_scales(model, s, c, scales, *, redshift, box_len, periods=8):
             {
                 **geom,
                 "model_sha256": model["sha256"],
-                "field_name": "geometry" if "geometry" in model else "continuous",
+                "field_name": (
+                    "response"
+                    if "response_inventory" in model.get("geometry", {})
+                    else "geometry"
+                    if "geometry" in model
+                    else "continuous"
+                ),
                 "predicted_unabsorbed": float(unabsorbed),
                 "unabsorbed_per_H": reserve,
                 "predicted_absorbed": float(absorbed),

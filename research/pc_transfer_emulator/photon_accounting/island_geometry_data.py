@@ -6,6 +6,8 @@ varies density realizations with one budget per seed. Each also has independent
 The finelearn and fineearly cohorts cover the late and earlier parts of the
 8³ ionization sequence with 1536 directions. The finewide cohort uses 1536
 directions at 16³ and 0.87 photons per H. All five are for training only.
+The response follow-up adds four registered high-order splits and a later transition sample.
+Use --split to prepare each of these. The default geometry cohort stays fixed.
 
 Run list, prepare and verify with the same --split. Omit --split to put all
 209 trajectories in a common --data directory. Independent workers may prepare
@@ -51,7 +53,45 @@ FINEWIDE = {
 COARSE = NEWTRAIN | GEOMETRY
 FINE = FINELEARN | FINEEARLY
 TRAIN = COARSE | FINE | FINEWIDE
+
+
+def _late(energies):
+    return pilot._cases(
+        [(96808001 + 4 * i, 6.5, e, 1536) for i in range(6) for e in energies], ()
+    )
+
+
+RESERVOIR = _late((0.84, 0.90, 0.95, 0.99, 1.005, 1.017))
+KNEE = _late((1.012, 1.020, 1.024))
+PULSE32 = pilot._cases(
+    [
+        (96809001 + 4 * i, z, e, 1536)
+        for i in range(12)
+        for z, e in ((7.0, 0.72), (8.0, 0.55), (9.0, 0.45))
+    ],
+    (),
+)
+WIDEEXTRA = {
+    f"{seed}_N16_z6.5_E0.87_d1536_p8": (seed, "N16", 6.5, 0.87, 1536)
+    for seed in (96810001, 96810005, 96810009, 96810013)
+}
+RESPONSE = {
+    "reservoir": RESERVOIR,
+    "knee": KNEE,
+    "pulse32": PULSE32,
+    "wideextra": WIDEEXTRA,
+}
+TRANSITION = pilot._cases(
+    [
+        (96811001 + 4 * i, 6.5, e, 1536)
+        for i in range(6)
+        for e in (0.88, 0.94, 0.99, 1.01, 1.018)
+    ],
+    (),
+)
 SPLITS = {
+    "transition": TRANSITION,
+    **RESPONSE,
     "newtrain": NEWTRAIN,
     "geometry": GEOMETRY,
     "finelearn": FINELEARN,

@@ -158,6 +158,7 @@ def retry_geometry(args, output, *, planner=None, sleep=time.sleep):
     from .island_pbs_submit import _output, submit
 
     path = output / "recovery_state.json"
+    action = "response-retry" if getattr(args, "response", False) else "geometry-retry"
     if not (
         getattr(args, "retry_geometry", False)
         and getattr(args, "geometry", False)
@@ -165,10 +166,10 @@ def retry_geometry(args, output, *, planner=None, sleep=time.sleep):
         and output == _output(args).resolve()
         and path.is_file()
     ):
-        raise ValueError("geometry-retry requires an existing geometry campaign")
+        raise ValueError(f"{action} requires an existing {output.name} campaign")
     state = json.loads(path.read_text())
     if state["phase"] != "stopped":
-        raise ValueError("Use geometry-retry only after a stopped campaign")
+        raise ValueError(f"Use {action} only after a stopped campaign")
     wave = Wave(path, state)
     while state["active"]:
         _wait(wave, sleep)

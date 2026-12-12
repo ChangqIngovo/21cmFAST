@@ -1,0 +1,1884 @@
+{
+  "adjacent_history": {
+    "geometry": {
+      "max_abs_step_error": {
+        "mass_xhi_pp": 0.013859896038489694,
+        "unabsorbed_per_H": 0.00013859896032197838,
+        "volume_xhi_pp": 0.11211610983902887
+      },
+      "pairs": 24
+    },
+    "overlap": {
+      "max_abs_step_error": {
+        "mass_xhi_pp": 0.026875754913588068,
+        "unabsorbed_per_H": 0.0002687575490729621,
+        "volume_xhi_pp": 0.08927613992189976
+      },
+      "pairs": 24
+    },
+    "response": {
+      "max_abs_step_error": {
+        "mass_xhi_pp": 0.027661274731336505,
+        "unabsorbed_per_H": 0.0002766127472504376,
+        "volume_xhi_pp": 0.09040963335061392
+      },
+      "pairs": 24
+    }
+  },
+  "all": {
+    "geometry": {
+      "active_mean_MAE": 0.007607573139323216,
+      "all_pass": false,
+      "all_shells_measurable_passed": 49,
+      "fields": 126,
+      "fine_vs_coarse_primary_passed": 85,
+      "islands": {
+        "false_islands": 17,
+        "stable_teacher_islands": 370,
+        "stable_teacher_islands_recovered": 330
+      },
+      "joint": 29,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 450,
+        "fp": 240,
+        "tp": 10230
+      },
+      "max_abs_mass_error": 0.0041025390526233455,
+      "max_placement_error_pp": 0.6676544321175844,
+      "max_relative_ledger": 1.286586578016132e-15,
+      "mean_MAE": 0.007064175057942992,
+      "mean_abs_mass_error": 0.00041107973433054083,
+      "mean_abs_reserve_error_per_H": 0.00041107973434258675,
+      "monotone_and_continuous": 126,
+      "passed": {
+        "endpoint": 126,
+        "global_mean": 96,
+        "grid": 73,
+        "ledger": 126,
+        "objects": 88,
+        "power": 58,
+        "reserve": 57
+      },
+      "placement_pairs": 60,
+      "placement_passed": 60,
+      "primary_measurable": 117,
+      "primary_passed": 70
+    },
+    "overlap": {
+      "active_mean_MAE": 0.006629727035229986,
+      "all_pass": false,
+      "all_shells_measurable_passed": 54,
+      "fields": 126,
+      "fine_vs_coarse_primary_passed": 85,
+      "islands": {
+        "false_islands": 16,
+        "stable_teacher_islands": 370,
+        "stable_teacher_islands_recovered": 340
+      },
+      "joint": 30,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 394,
+        "fp": 243,
+        "tp": 10286
+      },
+      "max_abs_mass_error": 0.002136032924814117,
+      "max_placement_error_pp": 0.37290650210700393,
+      "max_relative_ledger": 1.286586578016132e-15,
+      "mean_MAE": 0.006156175104142136,
+      "mean_abs_mass_error": 0.0002183019457523923,
+      "mean_abs_reserve_error_per_H": 0.00021830194576424254,
+      "monotone_and_continuous": 126,
+      "passed": {
+        "endpoint": 125,
+        "global_mean": 107,
+        "grid": 79,
+        "ledger": 126,
+        "objects": 92,
+        "power": 62,
+        "reserve": 67
+      },
+      "placement_pairs": 60,
+      "placement_passed": 60,
+      "primary_measurable": 117,
+      "primary_passed": 75
+    },
+    "response": {
+      "active_mean_MAE": 0.006639406834920004,
+      "all_pass": false,
+      "all_shells_measurable_passed": 56,
+      "fields": 126,
+      "fine_vs_coarse_primary_passed": 85,
+      "islands": {
+        "false_islands": 17,
+        "stable_teacher_islands": 370,
+        "stable_teacher_islands_recovered": 341
+      },
+      "joint": 31,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 394,
+        "fp": 243,
+        "tp": 10286
+      },
+      "max_abs_mass_error": 0.0020374074977909523,
+      "max_placement_error_pp": 0.4427049766562241,
+      "max_relative_ledger": 1.286586578016132e-15,
+      "mean_MAE": 0.006165163489568581,
+      "mean_abs_mass_error": 0.00020064552262179472,
+      "mean_abs_reserve_error_per_H": 0.00020064552263277072,
+      "monotone_and_continuous": 126,
+      "passed": {
+        "endpoint": 126,
+        "global_mean": 109,
+        "grid": 79,
+        "ledger": 126,
+        "objects": 92,
+        "power": 65,
+        "reserve": 68
+      },
+      "placement_pairs": 60,
+      "placement_passed": 60,
+      "primary_measurable": 117,
+      "primary_passed": 74
+    }
+  },
+  "blind": {
+    "geometry": {
+      "active_mean_MAE": 0.007435163896102652,
+      "all_pass": false,
+      "all_shells_measurable_passed": 1,
+      "fields": 6,
+      "fine_vs_coarse_primary_passed": 3,
+      "islands": {
+        "false_islands": 0,
+        "stable_teacher_islands": 11,
+        "stable_teacher_islands_recovered": 9
+      },
+      "joint": 0,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 11,
+        "fp": 2,
+        "tp": 41
+      },
+      "max_abs_mass_error": 0.0036512003407339977,
+      "max_placement_error_pp": 0.40758144824812265,
+      "max_relative_ledger": 6.8050987421962516e-18,
+      "mean_MAE": 0.007435163896102652,
+      "mean_abs_mass_error": 0.0008261002266017891,
+      "mean_abs_reserve_error_per_H": 0.0008261002266069455,
+      "monotone_and_continuous": 6,
+      "passed": {
+        "endpoint": 6,
+        "global_mean": 3,
+        "grid": 3,
+        "ledger": 6,
+        "objects": 4,
+        "power": 1,
+        "reserve": 1
+      },
+      "placement_pairs": 3,
+      "placement_passed": 3,
+      "primary_measurable": 6,
+      "primary_passed": 4
+    },
+    "overlap": {
+      "active_mean_MAE": 0.006103025981038969,
+      "all_pass": false,
+      "all_shells_measurable_passed": 1,
+      "fields": 6,
+      "fine_vs_coarse_primary_passed": 3,
+      "islands": {
+        "false_islands": 0,
+        "stable_teacher_islands": 11,
+        "stable_teacher_islands_recovered": 9
+      },
+      "joint": 0,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 10,
+        "fp": 3,
+        "tp": 42
+      },
+      "max_abs_mass_error": 0.0006262701568942736,
+      "max_placement_error_pp": 0.10613764257074587,
+      "max_relative_ledger": 3.979659739005617e-16,
+      "mean_MAE": 0.006103025981038969,
+      "mean_abs_mass_error": 0.00022230061396365225,
+      "mean_abs_reserve_error_per_H": 0.00022230061396873619,
+      "monotone_and_continuous": 6,
+      "passed": {
+        "endpoint": 6,
+        "global_mean": 5,
+        "grid": 3,
+        "ledger": 6,
+        "objects": 4,
+        "power": 1,
+        "reserve": 3
+      },
+      "placement_pairs": 3,
+      "placement_passed": 3,
+      "primary_measurable": 6,
+      "primary_passed": 3
+    },
+    "response": {
+      "active_mean_MAE": 0.0060806115945070014,
+      "all_pass": false,
+      "all_shells_measurable_passed": 1,
+      "fields": 6,
+      "fine_vs_coarse_primary_passed": 3,
+      "islands": {
+        "false_islands": 0,
+        "stable_teacher_islands": 11,
+        "stable_teacher_islands_recovered": 9
+      },
+      "joint": 0,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 10,
+        "fp": 3,
+        "tp": 42
+      },
+      "max_abs_mass_error": 0.0004934224408092644,
+      "max_placement_error_pp": 0.0825270431161842,
+      "max_relative_ledger": 1.186278653618448e-16,
+      "mean_MAE": 0.0060806115945070014,
+      "mean_abs_mass_error": 0.0001790719337251417,
+      "mean_abs_reserve_error_per_H": 0.00017907193373029064,
+      "monotone_and_continuous": 6,
+      "passed": {
+        "endpoint": 6,
+        "global_mean": 6,
+        "grid": 3,
+        "ledger": 6,
+        "objects": 4,
+        "power": 1,
+        "reserve": 2
+      },
+      "placement_pairs": 3,
+      "placement_passed": 3,
+      "primary_measurable": 6,
+      "primary_passed": 3
+    }
+  },
+  "confirmation": {
+    "geometry": {
+      "active_mean_MAE": 0.007635187212806121,
+      "all_pass": false,
+      "all_shells_measurable_passed": 2,
+      "fields": 6,
+      "fine_vs_coarse_primary_passed": 3,
+      "islands": {
+        "false_islands": 1,
+        "stable_teacher_islands": 27,
+        "stable_teacher_islands_recovered": 25
+      },
+      "joint": 1,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 19,
+        "fp": 3,
+        "tp": 296
+      },
+      "max_abs_mass_error": 0.00021096726428093682,
+      "max_placement_error_pp": 0.06197881173919928,
+      "max_relative_ledger": 1.9141776286640636e-16,
+      "mean_MAE": 0.007635187212806121,
+      "mean_abs_mass_error": 9.276021424679028e-05,
+      "mean_abs_reserve_error_per_H": 9.276021424917024e-05,
+      "monotone_and_continuous": 6,
+      "passed": {
+        "endpoint": 6,
+        "global_mean": 6,
+        "grid": 3,
+        "ledger": 6,
+        "objects": 4,
+        "power": 2,
+        "reserve": 4
+      },
+      "placement_pairs": 3,
+      "placement_passed": 3,
+      "primary_measurable": 6,
+      "primary_passed": 3
+    },
+    "overlap": {
+      "active_mean_MAE": 0.006930631637367138,
+      "all_pass": false,
+      "all_shells_measurable_passed": 2,
+      "fields": 6,
+      "fine_vs_coarse_primary_passed": 3,
+      "islands": {
+        "false_islands": 1,
+        "stable_teacher_islands": 27,
+        "stable_teacher_islands_recovered": 25
+      },
+      "joint": 1,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 16,
+        "fp": 4,
+        "tp": 299
+      },
+      "max_abs_mass_error": 0.0005928781427214521,
+      "max_placement_error_pp": 0.08619435122137675,
+      "max_relative_ledger": 1.8882172666882382e-18,
+      "mean_MAE": 0.006930631637367138,
+      "mean_abs_mass_error": 0.00013368779882724283,
+      "mean_abs_reserve_error_per_H": 0.00013368779883479764,
+      "monotone_and_continuous": 6,
+      "passed": {
+        "endpoint": 6,
+        "global_mean": 6,
+        "grid": 4,
+        "ledger": 6,
+        "objects": 4,
+        "power": 2,
+        "reserve": 4
+      },
+      "placement_pairs": 3,
+      "placement_passed": 3,
+      "primary_measurable": 6,
+      "primary_passed": 3
+    },
+    "response": {
+      "active_mean_MAE": 0.0068987859568329386,
+      "all_pass": false,
+      "all_shells_measurable_passed": 2,
+      "fields": 6,
+      "fine_vs_coarse_primary_passed": 3,
+      "islands": {
+        "false_islands": 1,
+        "stable_teacher_islands": 27,
+        "stable_teacher_islands_recovered": 25
+      },
+      "joint": 1,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 16,
+        "fp": 4,
+        "tp": 299
+      },
+      "max_abs_mass_error": 0.0005918771036950037,
+      "max_placement_error_pp": 0.09205765147807904,
+      "max_relative_ledger": 3.715524298967178e-18,
+      "mean_MAE": 0.0068987859568329386,
+      "mean_abs_mass_error": 0.00014972466631190857,
+      "mean_abs_reserve_error_per_H": 0.00014972466631032718,
+      "monotone_and_continuous": 6,
+      "passed": {
+        "endpoint": 6,
+        "global_mean": 6,
+        "grid": 4,
+        "ledger": 6,
+        "objects": 4,
+        "power": 2,
+        "reserve": 4
+      },
+      "placement_pairs": 3,
+      "placement_passed": 3,
+      "primary_measurable": 6,
+      "primary_passed": 3
+    }
+  },
+  "confirmation_v4": {
+    "geometry": {
+      "active_mean_MAE": 0.00820953791900786,
+      "all_pass": false,
+      "all_shells_measurable_passed": 5,
+      "fields": 12,
+      "fine_vs_coarse_primary_passed": 10,
+      "islands": {
+        "false_islands": 1,
+        "stable_teacher_islands": 38,
+        "stable_teacher_islands_recovered": 34
+      },
+      "joint": 1,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 26,
+        "fp": 8,
+        "tp": 508
+      },
+      "max_abs_mass_error": 0.0031914334906331925,
+      "max_placement_error_pp": 0.33984025670681267,
+      "max_relative_ledger": 1.098143446711332e-16,
+      "mean_MAE": 0.00820953791900786,
+      "mean_abs_mass_error": 0.0003638315993248316,
+      "mean_abs_reserve_error_per_H": 0.00036383159932969894,
+      "monotone_and_continuous": 12,
+      "passed": {
+        "endpoint": 12,
+        "global_mean": 10,
+        "grid": 6,
+        "ledger": 12,
+        "objects": 8,
+        "power": 5,
+        "reserve": 3
+      },
+      "placement_pairs": 6,
+      "placement_passed": 6,
+      "primary_measurable": 12,
+      "primary_passed": 9
+    },
+    "overlap": {
+      "active_mean_MAE": 0.007278854533923855,
+      "all_pass": false,
+      "all_shells_measurable_passed": 6,
+      "fields": 12,
+      "fine_vs_coarse_primary_passed": 10,
+      "islands": {
+        "false_islands": 1,
+        "stable_teacher_islands": 38,
+        "stable_teacher_islands_recovered": 34
+      },
+      "joint": 1,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 18,
+        "fp": 9,
+        "tp": 516
+      },
+      "max_abs_mass_error": 0.0009539932876044405,
+      "max_placement_error_pp": 0.1902092932265127,
+      "max_relative_ledger": 2.0185873175002848e-16,
+      "mean_MAE": 0.007278854533923855,
+      "mean_abs_mass_error": 0.00021169905463944247,
+      "mean_abs_reserve_error_per_H": 0.00021169905464107282,
+      "monotone_and_continuous": 12,
+      "passed": {
+        "endpoint": 12,
+        "global_mean": 11,
+        "grid": 7,
+        "ledger": 12,
+        "objects": 8,
+        "power": 6,
+        "reserve": 4
+      },
+      "placement_pairs": 6,
+      "placement_passed": 6,
+      "primary_measurable": 12,
+      "primary_passed": 9
+    },
+    "response": {
+      "active_mean_MAE": 0.007289962546889035,
+      "all_pass": false,
+      "all_shells_measurable_passed": 7,
+      "fields": 12,
+      "fine_vs_coarse_primary_passed": 10,
+      "islands": {
+        "false_islands": 1,
+        "stable_teacher_islands": 38,
+        "stable_teacher_islands_recovered": 34
+      },
+      "joint": 1,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 18,
+        "fp": 9,
+        "tp": 516
+      },
+      "max_abs_mass_error": 0.0004510486647173184,
+      "max_placement_error_pp": 0.1902092932265127,
+      "max_relative_ledger": 2.0185873175002848e-16,
+      "mean_MAE": 0.007289962546889035,
+      "mean_abs_mass_error": 0.00014135329376777683,
+      "mean_abs_reserve_error_per_H": 0.00014135329377303033,
+      "monotone_and_continuous": 12,
+      "passed": {
+        "endpoint": 12,
+        "global_mean": 10,
+        "grid": 7,
+        "ledger": 12,
+        "objects": 8,
+        "power": 7,
+        "reserve": 4
+      },
+      "placement_pairs": 6,
+      "placement_passed": 6,
+      "primary_measurable": 12,
+      "primary_passed": 8
+    }
+  },
+  "development": {
+    "geometry": {
+      "active_mean_MAE": 0.007537503361554492,
+      "all_pass": false,
+      "all_shells_measurable_passed": 44,
+      "fields": 106,
+      "fine_vs_coarse_primary_passed": 73,
+      "islands": {
+        "false_islands": 17,
+        "stable_teacher_islands": 338,
+        "stable_teacher_islands_recovered": 304
+      },
+      "joint": 29,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 413,
+        "fp": 237,
+        "tp": 10002
+      },
+      "max_abs_mass_error": 0.0036512003407339977,
+      "max_placement_error_pp": 0.6676544321175844,
+      "max_relative_ledger": 1.286586578016132e-15,
+      "mean_MAE": 0.006897526661045155,
+      "mean_abs_mass_error": 0.00033580393357307716,
+      "mean_abs_reserve_error_per_H": 0.0003358039335879809,
+      "monotone_and_continuous": 106,
+      "passed": {
+        "endpoint": 106,
+        "global_mean": 82,
+        "grid": 64,
+        "ledger": 106,
+        "objects": 72,
+        "power": 53,
+        "reserve": 51
+      },
+      "placement_pairs": 50,
+      "placement_passed": 50,
+      "primary_measurable": 97,
+      "primary_passed": 62
+    },
+    "overlap": {
+      "active_mean_MAE": 0.006631526724921538,
+      "all_pass": false,
+      "all_shells_measurable_passed": 48,
+      "fields": 106,
+      "fine_vs_coarse_primary_passed": 73,
+      "islands": {
+        "false_islands": 16,
+        "stable_teacher_islands": 338,
+        "stable_teacher_islands_recovered": 312
+      },
+      "joint": 30,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 364,
+        "fp": 237,
+        "tp": 10051
+      },
+      "max_abs_mass_error": 0.0015951072057547814,
+      "max_placement_error_pp": 0.37290650210700393,
+      "max_relative_ledger": 1.286586578016132e-15,
+      "mean_MAE": 0.006068472569031981,
+      "mean_abs_mass_error": 0.00018745219240217992,
+      "mean_abs_reserve_error_per_H": 0.0001874521924167213,
+      "monotone_and_continuous": 106,
+      "passed": {
+        "endpoint": 105,
+        "global_mean": 92,
+        "grid": 70,
+        "ledger": 106,
+        "objects": 75,
+        "power": 56,
+        "reserve": 60
+      },
+      "placement_pairs": 50,
+      "placement_passed": 50,
+      "primary_measurable": 97,
+      "primary_passed": 65
+    },
+    "response": {
+      "active_mean_MAE": 0.006645080794605373,
+      "all_pass": false,
+      "all_shells_measurable_passed": 49,
+      "fields": 106,
+      "fine_vs_coarse_primary_passed": 73,
+      "islands": {
+        "false_islands": 17,
+        "stable_teacher_islands": 338,
+        "stable_teacher_islands_recovered": 312
+      },
+      "joint": 31,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 365,
+        "fp": 237,
+        "tp": 10050
+      },
+      "max_abs_mass_error": 0.0020374074977909523,
+      "max_placement_error_pp": 0.4427049766562241,
+      "max_relative_ledger": 1.286586578016132e-15,
+      "mean_MAE": 0.00608087582147851,
+      "mean_abs_mass_error": 0.00017812553893952745,
+      "mean_abs_reserve_error_per_H": 0.0001781255389534349,
+      "monotone_and_continuous": 106,
+      "passed": {
+        "endpoint": 106,
+        "global_mean": 93,
+        "grid": 69,
+        "ledger": 106,
+        "objects": 74,
+        "power": 58,
+        "reserve": 59
+      },
+      "placement_pairs": 50,
+      "placement_passed": 50,
+      "primary_measurable": 97,
+      "primary_passed": 64
+    }
+  },
+  "endpoints": {
+    "geometry": {
+      "active_mean_MAE": 0.0028209873131352864,
+      "all_pass": false,
+      "all_shells_measurable_passed": 0,
+      "fields": 4,
+      "fine_vs_coarse_primary_passed": 0,
+      "islands": {
+        "false_islands": 0,
+        "stable_teacher_islands": 0,
+        "stable_teacher_islands_recovered": 0
+      },
+      "joint": 2,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "max_abs_mass_error": 0.002195083752290909,
+      "max_placement_error_pp": 0.3787844630167373,
+      "max_relative_ledger": 6.672013369141567e-17,
+      "mean_MAE": 0.0014104936565676538,
+      "mean_abs_mass_error": 0.0008396561638226462,
+      "mean_abs_reserve_error_per_H": 0.0008396561638371793,
+      "monotone_and_continuous": 4,
+      "passed": {
+        "endpoint": 4,
+        "global_mean": 2,
+        "grid": 4,
+        "ledger": 4,
+        "objects": 4,
+        "power": 2,
+        "reserve": 2
+      },
+      "placement_pairs": 2,
+      "placement_passed": 2,
+      "primary_measurable": 2,
+      "primary_passed": 0
+    },
+    "overlap": {
+      "active_mean_MAE": 0.0022679250329394295,
+      "all_pass": false,
+      "all_shells_measurable_passed": 0,
+      "fields": 4,
+      "fine_vs_coarse_primary_passed": 0,
+      "islands": {
+        "false_islands": 0,
+        "stable_teacher_islands": 0,
+        "stable_teacher_islands_recovered": 0
+      },
+      "joint": 2,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "max_abs_mass_error": 0.0015892921115375543,
+      "max_placement_error_pp": 0.12118409424791665,
+      "max_relative_ledger": 6.672013369141567e-17,
+      "mean_MAE": 0.0011339625164697256,
+      "mean_abs_mass_error": 0.0006714128237184792,
+      "mean_abs_reserve_error_per_H": 0.0006714128237205277,
+      "monotone_and_continuous": 4,
+      "passed": {
+        "endpoint": 4,
+        "global_mean": 2,
+        "grid": 4,
+        "ledger": 4,
+        "objects": 4,
+        "power": 2,
+        "reserve": 2
+      },
+      "placement_pairs": 2,
+      "placement_passed": 2,
+      "primary_measurable": 2,
+      "primary_passed": 0
+    },
+    "response": {
+      "active_mean_MAE": 0.0022492737694200567,
+      "all_pass": false,
+      "all_shells_measurable_passed": 0,
+      "fields": 4,
+      "fine_vs_coarse_primary_passed": 0,
+      "islands": {
+        "false_islands": 0,
+        "stable_teacher_islands": 0,
+        "stable_teacher_islands_recovered": 0
+      },
+      "joint": 2,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "max_abs_mass_error": 0.001771075663726791,
+      "max_placement_error_pp": 0.19578868195645627,
+      "max_relative_ledger": 6.672013369141567e-17,
+      "mean_MAE": 0.0011246368847100392,
+      "mean_abs_mass_error": 0.0005475467836045687,
+      "mean_abs_reserve_error_per_H": 0.0005475467836066174,
+      "monotone_and_continuous": 4,
+      "passed": {
+        "endpoint": 4,
+        "global_mean": 3,
+        "grid": 4,
+        "ledger": 4,
+        "objects": 4,
+        "power": 2,
+        "reserve": 3
+      },
+      "placement_pairs": 2,
+      "placement_passed": 2,
+      "primary_measurable": 2,
+      "primary_passed": 0
+    }
+  },
+  "epochs": {
+    "geometry": {
+      "active_mean_MAE": 0.006158622353800515,
+      "all_pass": false,
+      "all_shells_measurable_passed": 6,
+      "fields": 6,
+      "fine_vs_coarse_primary_passed": 6,
+      "islands": {
+        "false_islands": 1,
+        "stable_teacher_islands": 38,
+        "stable_teacher_islands_recovered": 38
+      },
+      "joint": 5,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 8,
+        "fp": 6,
+        "tp": 1136
+      },
+      "max_abs_mass_error": 1.118535708499735e-08,
+      "max_placement_error_pp": 0.024523247761976563,
+      "max_relative_ledger": 4.934324535507795e-16,
+      "mean_MAE": 0.006158622353800515,
+      "mean_abs_mass_error": 3.517372078783628e-09,
+      "mean_abs_reserve_error_per_H": 3.5173739115051937e-09,
+      "monotone_and_continuous": 6,
+      "passed": {
+        "endpoint": 6,
+        "global_mean": 6,
+        "grid": 6,
+        "ledger": 6,
+        "objects": 5,
+        "power": 6,
+        "reserve": 6
+      },
+      "placement_pairs": 3,
+      "placement_passed": 3,
+      "primary_measurable": 6,
+      "primary_passed": 6
+    },
+    "overlap": {
+      "active_mean_MAE": 0.004723743380489631,
+      "all_pass": false,
+      "all_shells_measurable_passed": 6,
+      "fields": 6,
+      "fine_vs_coarse_primary_passed": 6,
+      "islands": {
+        "false_islands": 1,
+        "stable_teacher_islands": 38,
+        "stable_teacher_islands_recovered": 38
+      },
+      "joint": 5,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 6,
+        "fp": 9,
+        "tp": 1138
+      },
+      "max_abs_mass_error": 1.1185357029486198e-08,
+      "max_placement_error_pp": 0.05075208257601638,
+      "max_relative_ledger": 7.709882101091704e-16,
+      "mean_MAE": 0.004723743380489631,
+      "mean_abs_mass_error": 3.517372115791062e-09,
+      "mean_abs_reserve_error_per_H": 3.5173739115051937e-09,
+      "monotone_and_continuous": 6,
+      "passed": {
+        "endpoint": 6,
+        "global_mean": 6,
+        "grid": 6,
+        "ledger": 6,
+        "objects": 5,
+        "power": 6,
+        "reserve": 6
+      },
+      "placement_pairs": 3,
+      "placement_passed": 3,
+      "primary_measurable": 6,
+      "primary_passed": 6
+    },
+    "response": {
+      "active_mean_MAE": 0.004723743380489631,
+      "all_pass": false,
+      "all_shells_measurable_passed": 6,
+      "fields": 6,
+      "fine_vs_coarse_primary_passed": 6,
+      "islands": {
+        "false_islands": 1,
+        "stable_teacher_islands": 38,
+        "stable_teacher_islands_recovered": 38
+      },
+      "joint": 5,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 6,
+        "fp": 9,
+        "tp": 1138
+      },
+      "max_abs_mass_error": 1.1185357029486198e-08,
+      "max_placement_error_pp": 0.05075208257601638,
+      "max_relative_ledger": 7.709882101091704e-16,
+      "mean_MAE": 0.004723743380489631,
+      "mean_abs_mass_error": 3.517372115791062e-09,
+      "mean_abs_reserve_error_per_H": 3.5173739115051937e-09,
+      "monotone_and_continuous": 6,
+      "passed": {
+        "endpoint": 6,
+        "global_mean": 6,
+        "grid": 6,
+        "ledger": 6,
+        "objects": 5,
+        "power": 6,
+        "reserve": 6
+      },
+      "placement_pairs": 3,
+      "placement_passed": 3,
+      "primary_measurable": 6,
+      "primary_passed": 6
+    }
+  },
+  "frozen_models_54": {
+    "geometry": {
+      "active_mean_MAE": 0.008029020088738162,
+      "all_pass": false,
+      "all_shells_measurable_passed": 17,
+      "fields": 54,
+      "fine_vs_coarse_primary_passed": 39,
+      "islands": {
+        "false_islands": 8,
+        "stable_teacher_islands": 131,
+        "stable_teacher_islands_recovered": 114
+      },
+      "joint": 4,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 184,
+        "fp": 84,
+        "tp": 2441
+      },
+      "max_abs_mass_error": 0.0041025390526233455,
+      "max_placement_error_pp": 0.6676544321175844,
+      "max_relative_ledger": 2.0185872874209894e-16,
+      "mean_MAE": 0.008029020088738162,
+      "mean_abs_mass_error": 0.0006036055069940293,
+      "mean_abs_reserve_error_per_H": 0.0006036055069943995,
+      "monotone_and_continuous": 54,
+      "passed": {
+        "endpoint": 54,
+        "global_mean": 38,
+        "grid": 26,
+        "ledger": 54,
+        "objects": 37,
+        "power": 17,
+        "reserve": 15
+      },
+      "placement_pairs": 26,
+      "placement_passed": 26,
+      "primary_measurable": 54,
+      "primary_passed": 28
+    },
+    "response": {
+      "active_mean_MAE": 0.0069167847817980565,
+      "all_pass": false,
+      "all_shells_measurable_passed": 22,
+      "fields": 54,
+      "fine_vs_coarse_primary_passed": 39,
+      "islands": {
+        "false_islands": 7,
+        "stable_teacher_islands": 131,
+        "stable_teacher_islands_recovered": 121
+      },
+      "joint": 5,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 159,
+        "fp": 86,
+        "tp": 2466
+      },
+      "max_abs_mass_error": 0.0020374074977909523,
+      "max_placement_error_pp": 0.4427049766562241,
+      "max_relative_ledger": 2.0185873175002848e-16,
+      "mean_MAE": 0.0069167847817980565,
+      "mean_abs_mass_error": 0.00028088688020524283,
+      "mean_abs_reserve_error_per_H": 0.00028088688020483333,
+      "monotone_and_continuous": 54,
+      "passed": {
+        "endpoint": 54,
+        "global_mean": 45,
+        "grid": 30,
+        "ledger": 54,
+        "objects": 40,
+        "power": 22,
+        "reserve": 21
+      },
+      "placement_pairs": 26,
+      "placement_passed": 26,
+      "primary_measurable": 54,
+      "primary_passed": 30
+    }
+  },
+  "history_v2": {
+    "geometry": {
+      "active_mean_MAE": 0.004662856459321212,
+      "all_pass": false,
+      "all_shells_measurable_passed": 17,
+      "fields": 28,
+      "fine_vs_coarse_primary_passed": 20,
+      "islands": {
+        "false_islands": 2,
+        "stable_teacher_islands": 100,
+        "stable_teacher_islands_recovered": 90
+      },
+      "joint": 13,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 37,
+        "fp": 22,
+        "tp": 4284
+      },
+      "max_abs_mass_error": 0.00013859896038480313,
+      "max_placement_error_pp": 0.10790925615239733,
+      "max_relative_ledger": 1.286586578016132e-15,
+      "mean_MAE": 0.003996734107989626,
+      "mean_abs_mass_error": 1.2889741252662696e-05,
+      "mean_abs_reserve_error_per_H": 1.2889741297207373e-05,
+      "monotone_and_continuous": 28,
+      "passed": {
+        "endpoint": 28,
+        "global_mean": 27,
+        "grid": 21,
+        "ledger": 28,
+        "objects": 21,
+        "power": 21,
+        "reserve": 22
+      },
+      "placement_pairs": 14,
+      "placement_passed": 14,
+      "primary_measurable": 24,
+      "primary_passed": 20
+    },
+    "overlap": {
+      "active_mean_MAE": 0.004154572915207356,
+      "all_pass": false,
+      "all_shells_measurable_passed": 19,
+      "fields": 28,
+      "fine_vs_coarse_primary_passed": 20,
+      "islands": {
+        "false_islands": 2,
+        "stable_teacher_islands": 100,
+        "stable_teacher_islands_recovered": 94
+      },
+      "joint": 14,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 26,
+        "fp": 21,
+        "tp": 4295
+      },
+      "max_abs_mass_error": 0.00026875754913580074,
+      "max_placement_error_pp": 0.09480752945613702,
+      "max_relative_ledger": 1.286586578016132e-15,
+      "mean_MAE": 0.0035610624987491776,
+      "mean_abs_mass_error": 1.691326642958233e-05,
+      "mean_abs_reserve_error_per_H": 1.6913266473998346e-05,
+      "monotone_and_continuous": 28,
+      "passed": {
+        "endpoint": 28,
+        "global_mean": 28,
+        "grid": 22,
+        "ledger": 28,
+        "objects": 22,
+        "power": 23,
+        "reserve": 22
+      },
+      "placement_pairs": 14,
+      "placement_passed": 14,
+      "primary_measurable": 24,
+      "primary_passed": 20
+    },
+    "response": {
+      "active_mean_MAE": 0.004154261004778389,
+      "all_pass": false,
+      "all_shells_measurable_passed": 19,
+      "fields": 28,
+      "fine_vs_coarse_primary_passed": 20,
+      "islands": {
+        "false_islands": 2,
+        "stable_teacher_islands": 100,
+        "stable_teacher_islands_recovered": 94
+      },
+      "joint": 14,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 26,
+        "fp": 20,
+        "tp": 4295
+      },
+      "max_abs_mass_error": 0.00027661274731327623,
+      "max_placement_error_pp": 0.08651783493806153,
+      "max_relative_ledger": 1.286586578016132e-15,
+      "mean_MAE": 0.00356079514695292,
+      "mean_abs_mass_error": 1.239350181066063e-05,
+      "mean_abs_reserve_error_per_H": 1.2393501854388971e-05,
+      "monotone_and_continuous": 28,
+      "passed": {
+        "endpoint": 28,
+        "global_mean": 28,
+        "grid": 22,
+        "ledger": 28,
+        "objects": 22,
+        "power": 23,
+        "reserve": 23
+      },
+      "placement_pairs": 14,
+      "placement_passed": 14,
+      "primary_measurable": 24,
+      "primary_passed": 20
+    }
+  },
+  "independent": {
+    "geometry": {
+      "active_mean_MAE": 0.007947411561501524,
+      "all_pass": false,
+      "all_shells_measurable_passed": 5,
+      "fields": 20,
+      "fine_vs_coarse_primary_passed": 12,
+      "islands": {
+        "false_islands": 0,
+        "stable_teacher_islands": 32,
+        "stable_teacher_islands_recovered": 26
+      },
+      "joint": 0,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 37,
+        "fp": 3,
+        "tp": 228
+      },
+      "max_abs_mass_error": 0.0041025390526233455,
+      "max_placement_error_pp": 0.5849242877222324,
+      "max_relative_ledger": 1.1214373986112693e-16,
+      "mean_MAE": 0.007947411561501524,
+      "mean_abs_mass_error": 0.0008100414783450982,
+      "mean_abs_reserve_error_per_H": 0.0008100414783419977,
+      "monotone_and_continuous": 20,
+      "passed": {
+        "endpoint": 20,
+        "global_mean": 14,
+        "grid": 9,
+        "ledger": 20,
+        "objects": 16,
+        "power": 5,
+        "reserve": 6
+      },
+      "placement_pairs": 10,
+      "placement_passed": 10,
+      "primary_measurable": 20,
+      "primary_passed": 8
+    },
+    "overlap": {
+      "active_mean_MAE": 0.006620998540225956,
+      "all_pass": false,
+      "all_shells_measurable_passed": 6,
+      "fields": 20,
+      "fine_vs_coarse_primary_passed": 12,
+      "islands": {
+        "false_islands": 0,
+        "stable_teacher_islands": 32,
+        "stable_teacher_islands_recovered": 28
+      },
+      "joint": 0,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 30,
+        "fp": 6,
+        "tp": 235
+      },
+      "max_abs_mass_error": 0.002136032924814117,
+      "max_placement_error_pp": 0.3210415180145003,
+      "max_relative_ledger": 1.2761184191093755e-16,
+      "mean_MAE": 0.006620998540225956,
+      "mean_abs_mass_error": 0.00038180563850851774,
+      "mean_abs_reserve_error_per_H": 0.0003818056385061051,
+      "monotone_and_continuous": 20,
+      "passed": {
+        "endpoint": 20,
+        "global_mean": 15,
+        "grid": 9,
+        "ledger": 20,
+        "objects": 17,
+        "power": 6,
+        "reserve": 7
+      },
+      "placement_pairs": 10,
+      "placement_passed": 10,
+      "primary_measurable": 20,
+      "primary_passed": 10
+    },
+    "response": {
+      "active_mean_MAE": 0.006611888130445963,
+      "all_pass": false,
+      "all_shells_measurable_passed": 7,
+      "fields": 20,
+      "fine_vs_coarse_primary_passed": 12,
+      "islands": {
+        "false_islands": 0,
+        "stable_teacher_islands": 32,
+        "stable_teacher_islands_recovered": 29
+      },
+      "joint": 0,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 29,
+        "fp": 6,
+        "tp": 236
+      },
+      "max_abs_mass_error": 0.0020131102866276576,
+      "max_placement_error_pp": 0.3301571065715043,
+      "max_relative_ledger": 1.0627752520806523e-16,
+      "mean_MAE": 0.006611888130445963,
+      "mean_abs_mass_error": 0.0003200014361378113,
+      "mean_abs_reserve_error_per_H": 0.0003200014361332507,
+      "monotone_and_continuous": 20,
+      "passed": {
+        "endpoint": 20,
+        "global_mean": 16,
+        "grid": 10,
+        "ledger": 20,
+        "objects": 18,
+        "power": 7,
+        "reserve": 9
+      },
+      "placement_pairs": 10,
+      "placement_passed": 10,
+      "primary_measurable": 20,
+      "primary_passed": 10
+    }
+  },
+  "models": {
+    "geometry": "ff5ae62f6d21ae04bc98257b5f0b8d262d3c895d4b8afa3e26a27ea486f8369e",
+    "overlap": "deec362d3c8cc30f1f0d2006095becd2e255e95df442ecc7572a06b66da56c5a",
+    "response": "e23368752d9f1bb7d4f7c3bac8498d20f6d146490b0fc438a68eb76223285a93"
+  },
+  "power_diagnostics": {
+    "all": {
+      "geometry": {
+        "active": {
+          "active": 117,
+          "mass_precludes_joint_power": 33,
+          "median_primary_normalized_max": 0.021539772988827366,
+          "median_primary_raw_max": 0.023200859915642247,
+          "normalized_defined": 117,
+          "normalized_passed": 81,
+          "primary_passed": 70,
+          "raw_defined": 117,
+          "raw_passed": 70
+        },
+        "late_8cube_above_one_photon": {
+          "active": 25,
+          "mass_precludes_joint_power": 24,
+          "median_primary_normalized_max": 0.1837919348158602,
+          "median_primary_raw_max": 0.8422189602965627,
+          "normalized_defined": 25,
+          "normalized_passed": 1,
+          "primary_passed": 0,
+          "raw_defined": 25,
+          "raw_passed": 0
+        }
+      },
+      "overlap": {
+        "active": {
+          "active": 117,
+          "mass_precludes_joint_power": 28,
+          "median_primary_normalized_max": 0.016725461840665812,
+          "median_primary_raw_max": 0.02212971582244716,
+          "normalized_defined": 117,
+          "normalized_passed": 86,
+          "primary_passed": 75,
+          "raw_defined": 117,
+          "raw_passed": 77
+        },
+        "late_8cube_above_one_photon": {
+          "active": 25,
+          "mass_precludes_joint_power": 21,
+          "median_primary_normalized_max": 0.0532945011700211,
+          "median_primary_raw_max": 0.28352222128473625,
+          "normalized_defined": 25,
+          "normalized_passed": 11,
+          "primary_passed": 2,
+          "raw_defined": 25,
+          "raw_passed": 2
+        }
+      },
+      "response": {
+        "active": {
+          "active": 117,
+          "mass_precludes_joint_power": 28,
+          "median_primary_normalized_max": 0.015268188362165036,
+          "median_primary_raw_max": 0.020629695737430676,
+          "normalized_defined": 117,
+          "normalized_passed": 84,
+          "primary_passed": 74,
+          "raw_defined": 117,
+          "raw_passed": 78
+        },
+        "late_8cube_above_one_photon": {
+          "active": 25,
+          "mass_precludes_joint_power": 22,
+          "median_primary_normalized_max": 0.11392357230561967,
+          "median_primary_raw_max": 0.333645656028944,
+          "normalized_defined": 25,
+          "normalized_passed": 7,
+          "primary_passed": 0,
+          "raw_defined": 25,
+          "raw_passed": 2
+        }
+      }
+    },
+    "development": {
+      "geometry": {
+        "active": {
+          "active": 97,
+          "mass_precludes_joint_power": 24,
+          "median_primary_normalized_max": 0.01822137659352263,
+          "median_primary_raw_max": 0.021317986317026305,
+          "normalized_defined": 97,
+          "normalized_passed": 70,
+          "primary_passed": 62,
+          "raw_defined": 97,
+          "raw_passed": 62
+        },
+        "late_8cube_above_one_photon": {
+          "active": 19,
+          "mass_precludes_joint_power": 18,
+          "median_primary_normalized_max": 0.1837919348158602,
+          "median_primary_raw_max": 0.8422189602965627,
+          "normalized_defined": 19,
+          "normalized_passed": 1,
+          "primary_passed": 0,
+          "raw_defined": 19,
+          "raw_passed": 0
+        }
+      },
+      "overlap": {
+        "active": {
+          "active": 97,
+          "mass_precludes_joint_power": 22,
+          "median_primary_normalized_max": 0.013612826035711123,
+          "median_primary_raw_max": 0.0148891064372203,
+          "normalized_defined": 97,
+          "normalized_passed": 74,
+          "primary_passed": 65,
+          "raw_defined": 97,
+          "raw_passed": 66
+        },
+        "late_8cube_above_one_photon": {
+          "active": 19,
+          "mass_precludes_joint_power": 17,
+          "median_primary_normalized_max": 0.05533458202686692,
+          "median_primary_raw_max": 0.32814630855911775,
+          "normalized_defined": 19,
+          "normalized_passed": 8,
+          "primary_passed": 1,
+          "raw_defined": 19,
+          "raw_passed": 1
+        }
+      },
+      "response": {
+        "active": {
+          "active": 97,
+          "mass_precludes_joint_power": 22,
+          "median_primary_normalized_max": 0.013331655285685917,
+          "median_primary_raw_max": 0.0148891064372203,
+          "normalized_defined": 97,
+          "normalized_passed": 72,
+          "primary_passed": 64,
+          "raw_defined": 97,
+          "raw_passed": 66
+        },
+        "late_8cube_above_one_photon": {
+          "active": 19,
+          "mass_precludes_joint_power": 17,
+          "median_primary_normalized_max": 0.09860448608324024,
+          "median_primary_raw_max": 0.3551880169484447,
+          "normalized_defined": 19,
+          "normalized_passed": 5,
+          "primary_passed": 0,
+          "raw_defined": 19,
+          "raw_passed": 1
+        }
+      }
+    },
+    "independent": {
+      "geometry": {
+        "active": {
+          "active": 20,
+          "mass_precludes_joint_power": 9,
+          "median_primary_normalized_max": 0.03593433681472663,
+          "median_primary_raw_max": 0.07266123998297286,
+          "normalized_defined": 20,
+          "normalized_passed": 11,
+          "primary_passed": 8,
+          "raw_defined": 20,
+          "raw_passed": 8
+        },
+        "late_8cube_above_one_photon": {
+          "active": 6,
+          "mass_precludes_joint_power": 6,
+          "median_primary_normalized_max": 0.1775813432395703,
+          "median_primary_raw_max": 0.7950272146329378,
+          "normalized_defined": 6,
+          "normalized_passed": 0,
+          "primary_passed": 0,
+          "raw_defined": 6,
+          "raw_passed": 0
+        }
+      },
+      "overlap": {
+        "active": {
+          "active": 20,
+          "mass_precludes_joint_power": 6,
+          "median_primary_normalized_max": 0.030545948391943467,
+          "median_primary_raw_max": 0.04628941475701043,
+          "normalized_defined": 20,
+          "normalized_passed": 12,
+          "primary_passed": 10,
+          "raw_defined": 20,
+          "raw_passed": 11
+        },
+        "late_8cube_above_one_photon": {
+          "active": 6,
+          "mass_precludes_joint_power": 4,
+          "median_primary_normalized_max": 0.044967281466664566,
+          "median_primary_raw_max": 0.2644439638525409,
+          "normalized_defined": 6,
+          "normalized_passed": 3,
+          "primary_passed": 1,
+          "raw_defined": 6,
+          "raw_passed": 1
+        }
+      },
+      "response": {
+        "active": {
+          "active": 20,
+          "mass_precludes_joint_power": 6,
+          "median_primary_normalized_max": 0.03423383761499765,
+          "median_primary_raw_max": 0.039643165921937784,
+          "normalized_defined": 20,
+          "normalized_passed": 12,
+          "primary_passed": 10,
+          "raw_defined": 20,
+          "raw_passed": 12
+        },
+        "late_8cube_above_one_photon": {
+          "active": 6,
+          "mass_precludes_joint_power": 5,
+          "median_primary_normalized_max": 0.13274547652277774,
+          "median_primary_raw_max": 0.25648238307018945,
+          "normalized_defined": 6,
+          "normalized_passed": 2,
+          "primary_passed": 0,
+          "raw_defined": 6,
+          "raw_passed": 1
+        }
+      }
+    }
+  },
+  "power_v5": {
+    "geometry": {
+      "active_mean_MAE": 0.007947411561501524,
+      "all_pass": false,
+      "all_shells_measurable_passed": 5,
+      "fields": 20,
+      "fine_vs_coarse_primary_passed": 12,
+      "islands": {
+        "false_islands": 0,
+        "stable_teacher_islands": 32,
+        "stable_teacher_islands_recovered": 26
+      },
+      "joint": 0,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 37,
+        "fp": 3,
+        "tp": 228
+      },
+      "max_abs_mass_error": 0.0041025390526233455,
+      "max_placement_error_pp": 0.5849242877222324,
+      "max_relative_ledger": 1.1214373986112693e-16,
+      "mean_MAE": 0.007947411561501524,
+      "mean_abs_mass_error": 0.0008100414783450982,
+      "mean_abs_reserve_error_per_H": 0.0008100414783419977,
+      "monotone_and_continuous": 20,
+      "passed": {
+        "endpoint": 20,
+        "global_mean": 14,
+        "grid": 9,
+        "ledger": 20,
+        "objects": 16,
+        "power": 5,
+        "reserve": 6
+      },
+      "placement_pairs": 10,
+      "placement_passed": 10,
+      "primary_measurable": 20,
+      "primary_passed": 8
+    },
+    "overlap": {
+      "active_mean_MAE": 0.006620998540225956,
+      "all_pass": false,
+      "all_shells_measurable_passed": 6,
+      "fields": 20,
+      "fine_vs_coarse_primary_passed": 12,
+      "islands": {
+        "false_islands": 0,
+        "stable_teacher_islands": 32,
+        "stable_teacher_islands_recovered": 28
+      },
+      "joint": 0,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 30,
+        "fp": 6,
+        "tp": 235
+      },
+      "max_abs_mass_error": 0.002136032924814117,
+      "max_placement_error_pp": 0.3210415180145003,
+      "max_relative_ledger": 1.2761184191093755e-16,
+      "mean_MAE": 0.006620998540225956,
+      "mean_abs_mass_error": 0.00038180563850851774,
+      "mean_abs_reserve_error_per_H": 0.0003818056385061051,
+      "monotone_and_continuous": 20,
+      "passed": {
+        "endpoint": 20,
+        "global_mean": 15,
+        "grid": 9,
+        "ledger": 20,
+        "objects": 17,
+        "power": 6,
+        "reserve": 7
+      },
+      "placement_pairs": 10,
+      "placement_passed": 10,
+      "primary_measurable": 20,
+      "primary_passed": 10
+    },
+    "response": {
+      "active_mean_MAE": 0.006611888130445963,
+      "all_pass": false,
+      "all_shells_measurable_passed": 7,
+      "fields": 20,
+      "fine_vs_coarse_primary_passed": 12,
+      "islands": {
+        "false_islands": 0,
+        "stable_teacher_islands": 32,
+        "stable_teacher_islands_recovered": 29
+      },
+      "joint": 0,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 29,
+        "fp": 6,
+        "tp": 236
+      },
+      "max_abs_mass_error": 0.0020131102866276576,
+      "max_placement_error_pp": 0.3301571065715043,
+      "max_relative_ledger": 1.0627752520806523e-16,
+      "mean_MAE": 0.006611888130445963,
+      "mean_abs_mass_error": 0.0003200014361378113,
+      "mean_abs_reserve_error_per_H": 0.0003200014361332507,
+      "monotone_and_continuous": 20,
+      "passed": {
+        "endpoint": 20,
+        "global_mean": 16,
+        "grid": 10,
+        "ledger": 20,
+        "objects": 18,
+        "power": 7,
+        "reserve": 9
+      },
+      "placement_pairs": 10,
+      "placement_passed": 10,
+      "primary_measurable": 20,
+      "primary_passed": 10
+    }
+  },
+  "prospective_v2": {
+    "geometry": {
+      "active_mean_MAE": 0.008632956240854604,
+      "all_pass": false,
+      "all_shells_measurable_passed": 4,
+      "fields": 14,
+      "fine_vs_coarse_primary_passed": 9,
+      "islands": {
+        "false_islands": 3,
+        "stable_teacher_islands": 45,
+        "stable_teacher_islands_recovered": 39
+      },
+      "joint": 2,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 88,
+        "fp": 61,
+        "tp": 1190
+      },
+      "max_abs_mass_error": 0.002759677646391699,
+      "max_placement_error_pp": 0.4303755236577571,
+      "max_relative_ledger": 2.018587347579579e-16,
+      "mean_MAE": 0.008016316509364994,
+      "mean_abs_mass_error": 0.0006434697861396863,
+      "mean_abs_reserve_error_per_H": 0.0006434697861377603,
+      "monotone_and_continuous": 14,
+      "passed": {
+        "endpoint": 14,
+        "global_mean": 8,
+        "grid": 8,
+        "ledger": 14,
+        "objects": 8,
+        "power": 5,
+        "reserve": 5
+      },
+      "placement_pairs": 6,
+      "placement_passed": 6,
+      "primary_measurable": 13,
+      "primary_passed": 4
+    },
+    "overlap": {
+      "active_mean_MAE": 0.007590183285008101,
+      "all_pass": false,
+      "all_shells_measurable_passed": 4,
+      "fields": 14,
+      "fine_vs_coarse_primary_passed": 9,
+      "islands": {
+        "false_islands": 3,
+        "stable_teacher_islands": 45,
+        "stable_teacher_islands_recovered": 40
+      },
+      "joint": 1,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 80,
+        "fp": 61,
+        "tp": 1198
+      },
+      "max_abs_mass_error": 0.0015951072057547814,
+      "max_placement_error_pp": 0.1439368896716413,
+      "max_relative_ledger": 2.0185857533769444e-16,
+      "mean_MAE": 0.007048027336078959,
+      "mean_abs_mass_error": 0.0003585724302793099,
+      "mean_abs_reserve_error_per_H": 0.000358572430274028,
+      "monotone_and_continuous": 14,
+      "passed": {
+        "endpoint": 13,
+        "global_mean": 10,
+        "grid": 8,
+        "ledger": 14,
+        "objects": 9,
+        "power": 4,
+        "reserve": 7
+      },
+      "placement_pairs": 6,
+      "placement_passed": 6,
+      "primary_measurable": 13,
+      "primary_passed": 8
+    },
+    "response": {
+      "active_mean_MAE": 0.0076751966537651605,
+      "all_pass": false,
+      "all_shells_measurable_passed": 4,
+      "fields": 14,
+      "fine_vs_coarse_primary_passed": 9,
+      "islands": {
+        "false_islands": 3,
+        "stable_teacher_islands": 45,
+        "stable_teacher_islands_recovered": 40
+      },
+      "joint": 2,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 80,
+        "fp": 61,
+        "tp": 1198
+      },
+      "max_abs_mass_error": 0.0016583685602719611,
+      "max_placement_error_pp": 0.18854364664022588,
+      "max_relative_ledger": 2.0185857533769444e-16,
+      "mean_MAE": 0.007126968321353367,
+      "mean_abs_mass_error": 0.0003355766562663128,
+      "mean_abs_reserve_error_per_H": 0.00033557665626332756,
+      "monotone_and_continuous": 14,
+      "passed": {
+        "endpoint": 14,
+        "global_mean": 9,
+        "grid": 8,
+        "ledger": 14,
+        "objects": 9,
+        "power": 5,
+        "reserve": 7
+      },
+      "placement_pairs": 6,
+      "placement_passed": 6,
+      "primary_measurable": 13,
+      "primary_passed": 8
+    }
+  },
+  "response_v3": {
+    "geometry": {
+      "active_mean_MAE": 0.008004745387897088,
+      "all_pass": false,
+      "all_shells_measurable_passed": 7,
+      "fields": 22,
+      "fine_vs_coarse_primary_passed": 17,
+      "islands": {
+        "false_islands": 7,
+        "stable_teacher_islands": 61,
+        "stable_teacher_islands_recovered": 54
+      },
+      "joint": 3,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 121,
+        "fp": 73,
+        "tp": 1705
+      },
+      "max_abs_mass_error": 0.002656637647679358,
+      "max_placement_error_pp": 0.6676544321175844,
+      "max_relative_ledger": 2.0185872874209894e-16,
+      "mean_MAE": 0.008004745387897088,
+      "mean_abs_mass_error": 0.0005467222099489836,
+      "mean_abs_reserve_error_per_H": 0.0005467222099500561,
+      "monotone_and_continuous": 22,
+      "passed": {
+        "endpoint": 22,
+        "global_mean": 14,
+        "grid": 11,
+        "ledger": 22,
+        "objects": 13,
+        "power": 7,
+        "reserve": 6
+      },
+      "placement_pairs": 10,
+      "placement_passed": 10,
+      "primary_measurable": 22,
+      "primary_passed": 11
+    },
+    "overlap": {
+      "active_mean_MAE": 0.0069700678781683045,
+      "all_pass": false,
+      "all_shells_measurable_passed": 8,
+      "fields": 22,
+      "fine_vs_coarse_primary_passed": 17,
+      "islands": {
+        "false_islands": 5,
+        "stable_teacher_islands": 61,
+        "stable_teacher_islands_recovered": 58
+      },
+      "joint": 4,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 111,
+        "fp": 70,
+        "tp": 1715
+      },
+      "max_abs_mass_error": 0.0014675724083132316,
+      "max_placement_error_pp": 0.37290650210700393,
+      "max_relative_ledger": 2.0185872874209894e-16,
+      "mean_MAE": 0.0069700678781683045,
+      "mean_abs_mass_error": 0.000281457898640123,
+      "mean_abs_reserve_error_per_H": 0.0002814578986422635,
+      "monotone_and_continuous": 22,
+      "passed": {
+        "endpoint": 22,
+        "global_mean": 18,
+        "grid": 14,
+        "ledger": 22,
+        "objects": 15,
+        "power": 8,
+        "reserve": 10
+      },
+      "placement_pairs": 10,
+      "placement_passed": 10,
+      "primary_measurable": 22,
+      "primary_passed": 12
+    },
+    "response": {
+      "active_mean_MAE": 0.006990412047523062,
+      "all_pass": false,
+      "all_shells_measurable_passed": 8,
+      "fields": 22,
+      "fine_vs_coarse_primary_passed": 17,
+      "islands": {
+        "false_islands": 6,
+        "stable_teacher_islands": 61,
+        "stable_teacher_islands_recovered": 58
+      },
+      "joint": 4,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 112,
+        "fp": 71,
+        "tp": 1714
+      },
+      "max_abs_mass_error": 0.0020374074977909523,
+      "max_placement_error_pp": 0.4427049766562241,
+      "max_relative_ledger": 2.0185872874209894e-16,
+      "mean_MAE": 0.006990412047523062,
+      "mean_abs_mass_error": 0.00032143742195970756,
+      "mean_abs_reserve_error_per_H": 0.0003214374219599829,
+      "monotone_and_continuous": 22,
+      "passed": {
+        "endpoint": 22,
+        "global_mean": 19,
+        "grid": 13,
+        "ledger": 22,
+        "objects": 14,
+        "power": 8,
+        "reserve": 8
+      },
+      "placement_pairs": 10,
+      "placement_passed": 10,
+      "primary_measurable": 22,
+      "primary_passed": 12
+    }
+  },
+  "structure": {
+    "geometry": {
+      "active_mean_MAE": 0.01656102849193503,
+      "all_pass": false,
+      "all_shells_measurable_passed": 2,
+      "fields": 8,
+      "fine_vs_coarse_primary_passed": 5,
+      "islands": {
+        "false_islands": 2,
+        "stable_teacher_islands": 18,
+        "stable_teacher_islands_recovered": 15
+      },
+      "joint": 2,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 103,
+        "fp": 62,
+        "tp": 842
+      },
+      "max_abs_mass_error": 0.0004420204581747078,
+      "max_placement_error_pp": 0.26686070730879674,
+      "max_relative_ledger": 1.2761184191093753e-16,
+      "mean_MAE": 0.012420771368951302,
+      "mean_abs_mass_error": 0.00012000637279073307,
+      "mean_abs_reserve_error_per_H": 0.00012000637281112862,
+      "monotone_and_continuous": 8,
+      "passed": {
+        "endpoint": 8,
+        "global_mean": 6,
+        "grid": 2,
+        "ledger": 8,
+        "objects": 5,
+        "power": 4,
+        "reserve": 2
+      },
+      "placement_pairs": 3,
+      "placement_passed": 3,
+      "primary_measurable": 6,
+      "primary_passed": 5
+    },
+    "overlap": {
+      "active_mean_MAE": 0.015517992643544181,
+      "all_pass": false,
+      "all_shells_measurable_passed": 2,
+      "fields": 8,
+      "fine_vs_coarse_primary_passed": 5,
+      "islands": {
+        "false_islands": 3,
+        "stable_teacher_islands": 18,
+        "stable_teacher_islands_recovered": 14
+      },
+      "joint": 2,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 97,
+        "fp": 60,
+        "tp": 848
+      },
+      "max_abs_mass_error": 0.00044202045817468005,
+      "max_placement_error_pp": 0.24816866350547695,
+      "max_relative_ledger": 1.337658922822948e-16,
+      "mean_MAE": 0.011638494482658166,
+      "mean_abs_mass_error": 0.00010278520113555386,
+      "mean_abs_reserve_error_per_H": 0.00010278520116183213,
+      "monotone_and_continuous": 8,
+      "passed": {
+        "endpoint": 8,
+        "global_mean": 6,
+        "grid": 2,
+        "ledger": 8,
+        "objects": 4,
+        "power": 4,
+        "reserve": 2
+      },
+      "placement_pairs": 3,
+      "placement_passed": 3,
+      "primary_measurable": 6,
+      "primary_passed": 4
+    },
+    "response": {
+      "active_mean_MAE": 0.015517834620849907,
+      "all_pass": false,
+      "all_shells_measurable_passed": 2,
+      "fields": 8,
+      "fine_vs_coarse_primary_passed": 5,
+      "islands": {
+        "false_islands": 3,
+        "stable_teacher_islands": 18,
+        "stable_teacher_islands_recovered": 14
+      },
+      "joint": 2,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 97,
+        "fp": 60,
+        "tp": 848
+      },
+      "max_abs_mass_error": 0.00044202045817468005,
+      "max_placement_error_pp": 0.24364553898741104,
+      "max_relative_ledger": 1.2761184191093753e-16,
+      "mean_MAE": 0.011638375965637462,
+      "mean_abs_mass_error": 0.00011317065524535909,
+      "mean_abs_reserve_error_per_H": 0.00011317065526812354,
+      "monotone_and_continuous": 8,
+      "passed": {
+        "endpoint": 8,
+        "global_mean": 6,
+        "grid": 2,
+        "ledger": 8,
+        "objects": 4,
+        "power": 4,
+        "reserve": 2
+      },
+      "placement_pairs": 3,
+      "placement_passed": 3,
+      "primary_measurable": 6,
+      "primary_passed": 4
+    }
+  }
+}

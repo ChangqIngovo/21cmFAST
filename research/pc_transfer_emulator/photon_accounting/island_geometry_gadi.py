@@ -11,19 +11,25 @@ from .island_pbs_submit import CONTROL_REVISION
 NAME = "geometry"
 
 
-def _training_live(train: Path) -> bool:
-    """Detect unfinished spatial training before preparing an independent fit."""
-    from research.pc_transfer_emulator.fesc_validation.submit import current_job
-
-    from . import island_pbs_recovery as recovery
-
-    lock = train.parent / "controller.lock"
+def _controller_live(folder: Path) -> bool:
+    lock = folder / "controller.lock"
     if lock.is_file():
         with lock.open("rb") as stream:
             try:
                 fcntl.flock(stream, fcntl.LOCK_SH | fcntl.LOCK_NB)
             except BlockingIOError:
                 return True
+    return False
+
+
+def _training_live(train: Path) -> bool:
+    """Detect unfinished spatial training before preparing an independent fit."""
+    from research.pc_transfer_emulator.fesc_validation.submit import current_job
+
+    from . import island_pbs_recovery as recovery
+
+    if _controller_live(train.parent):
+        return True
     registry = train / "successor_jobs.json"
     if not registry.is_file():
         return False
@@ -45,24 +51,27 @@ def _training_live(train: Path) -> bool:
     return False
 
 
-def control_training(root: Path, output: Path, cfg: dict) -> bool:
+def control_training(
+    root: Path, output: Path, cfg: dict, *, additional_revisions=()
+) -> bool:
     """Reuse an authenticated, completed spatial trial without changing its files.
 
     Only manifests, file existence and PBS state are checked on the login node.
     The adoption worker verifies the actual weights, ICs and training archives.
     """
+    allowed = (cfg["revision"], *additional_revisions, CONTROL_REVISION)
     meta = output / "campaign.json"
     if meta.is_file():
         pinned = data.read_result(meta)
         if "control_revision" not in pinned:
             return False
         revisions = (pinned["control_revision"],)
-        if revisions[0] not in (cfg["revision"], CONTROL_REVISION):
+        if revisions[0] not in allowed:
             raise ValueError("Unknown geometry control revision")
     elif (output / "train" / "campaign.json").is_file():
         return False
     else:
-        revisions = (cfg["revision"], CONTROL_REVISION)
+        revisions = allowed
     for revision in revisions:
         train = root / revision / "spatial-candidate" / "train"
         files = [
@@ -166,7 +175,7 @@ def identity(output: Path, control: dict) -> str:
     return model["sha256"]
 
 
-def paired(rows):
+def paired(rows, *, baseline=spatial.CANDIDATE, trial=NAME):
     """Count per-field gains and regressions under the original science gates."""
 
     def flags(row, name):
@@ -176,7 +185,7 @@ def paired(rows):
 
     changes = {}
     for _case, row in rows:
-        before, after = flags(row, spatial.CANDIDATE), flags(row, NAME)
+        before, after = flags(row, baseline), flags(row, trial)
         for key in before:
             tally = changes.setdefault(key, {"gained": 0, "lost": 0, "unchanged": 0})
             if before[key] == after[key]:

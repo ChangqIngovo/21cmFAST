@@ -21,6 +21,7 @@ from . import island_geometry_gadi as geometry
 from . import island_history_steps as history
 from . import island_path_forecast as legacy
 from . import island_pbs_recovery as recovery
+from . import island_response_gadi as response
 from . import island_sparse_gadi as archived
 from . import island_spatial_gadi as spatial
 from . import island_successor_gadi as campaign
@@ -402,10 +403,14 @@ def _models(previous: Path, work: Path, output: Path) -> tuple[dict, dict, dict]
         if cfg.get("geometry"):
             control = spatial.module(spatial.CANDIDATE).load(output / "continuous.json")
             identity[geometry.NAME] = geometry.identity(output, control)
+            if cfg.get("response"):
+                identity[response.NAME] = response.identity(
+                    output, identity[geometry.NAME], control
+                )
     return student, prior, identity
 
 
-def _adopted_identity(output: Path, cfg: dict) -> dict | None:
+def _adoption_receipt(output: Path, cfg: dict) -> dict | None:
     path = output / "adopted.json"
     if not path.is_file():
         return None
@@ -414,7 +419,14 @@ def _adopted_identity(output: Path, cfg: dict) -> dict | None:
         raise ValueError("Adopted weights belong to a different validation campaign")
     if cfg.get("geometry") and geometry.NAME not in receipt["model_identity"]:
         raise ValueError("Geometry model missing from adoption receipt")
-    return receipt["model_identity"]
+    if cfg.get("response") and response.NAME not in receipt["model_identity"]:
+        raise ValueError("Response model missing from adoption receipt")
+    return receipt
+
+
+def _adopted_identity(output: Path, cfg: dict) -> dict | None:
+    receipt = _adoption_receipt(output, cfg)
+    return receipt["model_identity"] if receipt else None
 
 
 def _adopt_validation_models(output: Path, cfg: dict) -> None:
@@ -439,18 +451,18 @@ def _adopt_validation_models(output: Path, cfg: dict) -> None:
     spatial.adopt(
         output, trained, revision=cfg.get("control_revision", cfg["revision"])
     )
-    if cfg.get("geometry"):
+    if cfg.get("response"):
+        response.fit(output, cfg)
+    elif cfg.get("geometry"):
         geometry.fit(output, trained)
     _, _, identity = _models(previous, work, output)
-    campaign._pin(
-        output / "adopted.json",
-        data.signed(
-            {
-                "campaign_checksum": data.teacher._checksum(cfg),
-                "model_identity": identity,
-            }
-        ),
-    )
+    receipt = {
+        "campaign_checksum": data.teacher._checksum(cfg),
+        "model_identity": identity,
+    }
+    if cfg.get("response"):
+        receipt["response_heads"] = response.selection(output, identity[response.NAME])
+    campaign._pin(output / "adopted.json", data.signed(receipt))
 
 
 def _worker(output: Path, task: str, threads: int):
@@ -543,15 +555,16 @@ def _worker(output: Path, task: str, threads: int):
 def _spatial_predictors(output, identity, geo, case, sources):
     """Load precisely the spatial weights recorded by this score worker."""
     predictors = {}
-    for name in (*spatial.MODELS, spatial.CANDIDATE, geometry.NAME):
+    ordered = (spatial.CANDIDATE, geometry.NAME, response.NAME)
+    for name in (*spatial.MODELS, *ordered):
         if name not in identity:
             continue
-        api = spatial.module(spatial.CANDIDATE if name == geometry.NAME else name)
+        api = spatial.module(spatial.CANDIDATE if name in ordered else name)
         model = api.load(output / (name + ".json"))
         if identity[name] != model["sha256"]:
             raise ValueError("Spatial checkpoint changed during evaluation")
         predict = partial(api.predict, model, **geo)
-        if name in (spatial.CANDIDATE, geometry.NAME):
+        if name in ordered:
             if case[0] != "historical":
                 _check_held_out(model, sources.get("initial_density_sha256"))
             predict = _ScaledPredictor(
@@ -693,9 +706,11 @@ def _report_methods(output, cfg, identity):
         return METHODS, "distilled"
     if cfg.get("geometry"):
         methods = (*METHODS, *spatial.MODELS, spatial.CANDIDATE, geometry.NAME)
+        if cfg.get("response"):
+            methods += (response.NAME,)
         if identity and set(methods) != set(identity):
-            raise ValueError("Incomplete geometry comparison")
-        return methods, geometry.NAME
+            raise ValueError(f"Incomplete {methods[-1]} comparison")
+        return methods, methods[-1]
     if not identity:
         return (*METHODS, *spatial.methods(output)), spatial.selected(output)
     candidates = (*spatial.MODELS, spatial.CANDIDATE)
@@ -708,6 +723,69 @@ def _report_methods(output, cfg, identity):
         methods,
         spatial.CANDIDATE if spatial.CANDIDATE in identity else spatial.PRIMARY,
     )
+
+
+def _method_summary(ds, n, contrasts):
+    """Score a single method over either a cohort or the full campaign."""
+    return {
+        "fields": len(ds),
+        **{
+            "median_" + kind: median(d[kind] for d in ds)
+            for kind in (
+                "cold_wall_seconds",
+                "sweep_wall_seconds",
+                "amortized_wall_seconds",
+            )
+            if all(kind in d for d in ds)
+        },
+        "mean_mae": float(np.mean([d["mae"] for d in ds])),
+        "mean_rmse": float(np.mean([d["rmse"] for d in ds])),
+        "all_shells_power_passed": sum(d["power"]["pass"] for d in ds),
+        "primary_power_passed": sum(d["power"]["primary_pass"] for d in ds),
+        "primary_spectra": _primary_spectra(ds),
+        **{
+            key + "_passed": sum(d["gates"][key] for d in ds)
+            for key in (
+                "global_mean",
+                "grid",
+                "objects",
+                "reserve",
+                "ledger",
+                "endpoint",
+            )
+        },
+        **{
+            key + "_passed": sum(d["response"][key] for d in ds)
+            for key in ("monotone", "contracting")
+        },
+        "source_response_passed": sum(d["response"]["pass"] for d in ds),
+        "worst_reserve_error_per_H": max(abs(d["reserve_error_per_H"]) for d in ds),
+        "slope_pairs": len(contrasts),
+        **{
+            quantity + "_slope_passed": sum(
+                c["models"][n][quantity]["pass"] for c in contrasts
+            )
+            for quantity in ("volume", "mass")
+        },
+        "stable_islands_found": sum(
+            d["islands"]["stable_teacher_islands_recovered"] for d in ds
+        ),
+        "stable_islands": sum(d["islands"]["stable_teacher_islands"] for d in ds),
+        "false_islands": sum(d["islands"]["false_islands"] for d in ds),
+        "worst_raw_power_error": max(
+            (d["power"]["raw_max"] for d in ds if d["power"]["raw_max"] is not None),
+            default=None,
+        ),
+        "worst_normalized_power_error": max(
+            (
+                d["power"]["normalized_max"]
+                for d in ds
+                if d["power"]["normalized_max"] is not None
+            ),
+            default=None,
+        ),
+        "max_ledger_residual": max(d["relative_photon_residual"] for d in ds),
+    }
 
 
 def report(output: Path, identity: dict | None, *, write: bool) -> dict:
@@ -770,76 +848,7 @@ def report(output: Path, identity: dict | None, *, write: bool) -> dict:
                 "models": comparisons,
             }
         )
-    summary = {}
-    for n, ds in metrics.items():
-        if ds:
-            summary[n] = {
-                "fields": len(ds),
-                **{
-                    "median_" + kind: median(d[kind] for d in ds)
-                    for kind in (
-                        "cold_wall_seconds",
-                        "sweep_wall_seconds",
-                        "amortized_wall_seconds",
-                    )
-                    if all(kind in d for d in ds)
-                },
-                "mean_mae": float(np.mean([d["mae"] for d in ds])),
-                "mean_rmse": float(np.mean([d["rmse"] for d in ds])),
-                "all_shells_power_passed": sum(d["power"]["pass"] for d in ds),
-                "primary_power_passed": sum(d["power"]["primary_pass"] for d in ds),
-                "primary_spectra": _primary_spectra(ds),
-                **{
-                    key + "_passed": sum(d["gates"][key] for d in ds)
-                    for key in (
-                        "global_mean",
-                        "grid",
-                        "objects",
-                        "reserve",
-                        "ledger",
-                        "endpoint",
-                    )
-                },
-                **{
-                    key + "_passed": sum(d["response"][key] for d in ds)
-                    for key in ("monotone", "contracting")
-                },
-                "source_response_passed": sum(d["response"]["pass"] for d in ds),
-                "worst_reserve_error_per_H": max(
-                    abs(d["reserve_error_per_H"]) for d in ds
-                ),
-                "slope_pairs": len(contrasts),
-                **{
-                    quantity + "_slope_passed": sum(
-                        c["models"][n][quantity]["pass"] for c in contrasts
-                    )
-                    for quantity in ("volume", "mass")
-                },
-                "stable_islands_found": sum(
-                    d["islands"]["stable_teacher_islands_recovered"] for d in ds
-                ),
-                "stable_islands": sum(
-                    d["islands"]["stable_teacher_islands"] for d in ds
-                ),
-                "false_islands": sum(d["islands"]["false_islands"] for d in ds),
-                "worst_raw_power_error": max(
-                    (
-                        d["power"]["raw_max"]
-                        for d in ds
-                        if d["power"]["raw_max"] is not None
-                    ),
-                    default=None,
-                ),
-                "worst_normalized_power_error": max(
-                    (
-                        d["power"]["normalized_max"]
-                        for d in ds
-                        if d["power"]["normalized_max"] is not None
-                    ),
-                    default=None,
-                ),
-                "max_ledger_residual": max(d["relative_photon_residual"] for d in ds),
-            }
+    summary = {n: _method_summary(ds, n, contrasts) for n, ds in metrics.items() if ds}
     ratios = [
         r["methods"]["distilled"]["median_wall_seconds"]
         / r["methods"]["front"]["median_wall_seconds"]
@@ -935,6 +944,17 @@ def report(output: Path, identity: dict | None, *, write: bool) -> dict:
     }
     if cfg.get("geometry"):
         result["geometry_vs_continuous"] = geometry.paired(rows)
+    if cfg.get("response"):
+        result["response_vs_geometry"] = geometry.paired(
+            rows, baseline=geometry.NAME, trial=response.NAME
+        )
+        result["response_minus_geometry_by_cohort"] = response.by_cohort(
+            rows, contrasts, _method_summary
+        )
+        if adopted := _adoption_receipt(output, cfg):
+            if adopted["model_identity"] != identity:
+                raise ValueError("Response selection belongs to a different campaign")
+            result["response_heads"] = adopted["response_heads"]
     if write:
         _save(output / "summary.json", data.signed(result))
     sys.stdout.write(
@@ -1036,6 +1056,8 @@ def schedule_after_training(
     field_jobs: dict[Case, list[str]] | None = None,
 ) -> str | None:
     """Queue spatial validation behind pending PBS jobs without opening fields or weights."""
+    if cfg.get("response") and not cfg.get("geometry"):
+        raise ValueError("Response requires its paired geometry control")
     if cfg.get("geometry") and (
         recovery.CURRENT.get() is None
         or not cfg.get("continuous")
@@ -1058,7 +1080,10 @@ def schedule_after_training(
         }
         options = {"resources": metadata_resources} if metadata else {}
         if task == "adopt" and cfg.get("geometry"):
-            options["resources"] = "ncpus=8,mem=40GB,jobfs=8GB,walltime=24:00:00"
+            memory = 64 if cfg.get("response") else 40
+            options["resources"] = f"ncpus=8,mem={memory}GB,jobfs=8GB,walltime=24:00:00"
+        elif cfg.get("response") and not metadata:
+            options["resources"] = "ncpus=8,mem=48GB,jobfs=8GB,walltime=24:00:00"
         if task.startswith("report_join_"):
             options["resources"] = "ncpus=1,mem=1GB,jobfs=1GB,walltime=00:05:00"
         return campaign._launch(
@@ -1085,8 +1110,10 @@ def schedule_after_training(
         ]
         upstream = list(dict.fromkeys([*train_jobs, *reference_jobs]))
         adopted = _adopted_identity(output, cfg)
-        ready = spatial.ready(output, True) and (
-            not cfg.get("geometry") or (output / "geometry.json").is_file()
+        ready = (
+            spatial.ready(output, True)
+            and (not cfg.get("geometry") or (output / "geometry.json").is_file())
+            and (not cfg.get("response") or (output / "response.json").is_file())
         )
         summary = output / "summary.json"
         if not upstream and adopted is not None and ready and summary.is_file():

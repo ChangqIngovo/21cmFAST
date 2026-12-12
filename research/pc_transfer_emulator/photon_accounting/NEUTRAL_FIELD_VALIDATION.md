@@ -1,6 +1,8 @@
 # Neutral-field calibration and validation on Gadi
 
-For the paired neural candidate, see the [pilot results and Gadi instructions](ORDERED_DOSE_PILOT.md). Use `spatial-candidate` for a separate run with bounded submission and no PBS dependency chains.
+For the current paired trial, see the [response model, evidence and PBS commands](RESPONSE_PILOT.md). Start it with `response-candidate` and inspect it with `response-status`.
+
+For the previous neural candidate, see the [pilot results and Gadi instructions](ORDERED_DOSE_PILOT.md). Use `spatial-candidate` for a separate run with bounded submission and no PBS dependency chains.
 
 ## Earlier campaigns
 
