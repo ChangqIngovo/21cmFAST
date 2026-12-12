@@ -167,6 +167,15 @@ def recover(args, output, *, planner=None, sleep=time.sleep):
         while True:
             if state["active"] and state["phase"] != "stopped":
                 _wait(wave, sleep)
+            # A worker can publish its receipt and subsequently fail in teardown.
+            # Keep the paired trial closed on a failed or unconfirmed PBS exit.
+            if getattr(args, "action", None) == "spatial-candidate":
+                for key, row in state["finished"].items():
+                    if row["outcome"] != "exit 0":
+                        raise RuntimeError(
+                            f"{Path(key).name} failed PBS verification "
+                            f"({row['outcome']}). Inspect {row['log']}"
+                        )
             # Probe the same planner without qsub. A finished task still requested by
             # the planner has no valid receipt, even when PBS reported a successful exit.
             wave.probe = True

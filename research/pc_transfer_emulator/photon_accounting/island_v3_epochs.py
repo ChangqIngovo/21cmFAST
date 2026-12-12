@@ -26,11 +26,15 @@ SEED, BOX = 94788173, 16.0
 DEVELOPMENT_SEED = 94788011
 
 
-def native(z: float, arm: str, seed: int = SEED) -> tuple:
+def native(
+    z: float, arm: str, seed: int = SEED, *, yield_per_h: float | None = None
+) -> tuple:
     """Construct two budget-matched source distributions at fixed cell size (2 cMpc)."""
     if arm not in ARMS:
         raise ValueError(arm)
-    eta = dict(EPOCHS)[z]
+    eta = dict(EPOCHS)[z] if yield_per_h is None else float(yield_per_h)
+    if not np.isfinite(eta) or eta < 0:
+        raise ValueError("Invalid yield per H")
     rng = np.random.default_rng(seed)
     noise = rng.normal(size=(8,) * 3)
     density = gaussian_filter(noise, 1.15, mode="wrap")

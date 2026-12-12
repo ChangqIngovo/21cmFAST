@@ -102,14 +102,36 @@ def _completion_limits(examples):
     # geometry and epoch, backed by more than one independent training seed.
     limits = {}
     for key, rows in examples.items():
-        seeds = {seed for seed, _, complete in rows if complete}
-        if len(seeds) < 2:
-            continue
-        last_active = max((energy for _, energy, complete in rows if not complete), default=0.)
-        above = [energy for _, energy, complete in rows if complete and energy > last_active]
-        if above and all(any(a > last_active and ok and s == seed for s, a, ok in rows) for seed in seeds):
-            limits[key] = max(min(a for s, a, ok in rows if s == seed and a > last_active and ok) for seed in seeds)
+        last_active = max(
+            (e for _, e, complete in rows if not complete), default=0.0
+        )
+        # An earlier completion at a different source placement supplies no
+        # evidence at the last active dose. Count independent confirmations
+        # strictly above that dose, keeping a rounding margin on equal yields.
+        first = {}
+        for seed, e, complete in rows:
+            if complete and e > last_active + 8 * np.spacing(last_active):
+                first[seed] = min(first.get(seed, e), e)
+        if len(first) >= 2:
+            limits[key] = max(first.values())
     return limits
+
+
+def _complete_label(row: dict) -> bool:
+    """Apply the native one-ion rounding bound used for held-out spectra."""
+    c = np.asarray(row["c"], dtype=np.float64)
+    field = np.asarray(row["xhi"], dtype=np.float64)
+    if (
+        field.shape != c.shape
+        or not np.isfinite(field).all()
+        or field.min() < 0
+        or field.max() > 1
+    ):
+        raise ValueError("Invalid field for training the complete-ionization endpoint")
+    if row.get("fidelity") == "sparse_finite_pulse":
+        # Sparse labels store remaining/c. Compare in the native 1 - ions/c convention.
+        field = 1.0 - (c - field * c) / c
+    return bool(np.all(field <= 1.0 - np.nextafter(c, 0.0) / c))
 
 
 def fit(samples, *, training_seeds):
@@ -119,7 +141,7 @@ def fit(samples, *, training_seeds):
     For a prefix, scale s to the cumulative emitted total and pass the number of
     completed doses. Every sample must belong to a declared training seed.
     """
-    allowed = set(int(seed) for seed in training_seeds)
+    allowed = {int(seed) for seed in training_seeds}
     features, energies, doses, targets, used = [], [], [], [], set()
     endpoints = {}
     for row in samples:
@@ -134,12 +156,9 @@ def fit(samples, *, training_seeds):
         if e == 0:
             continue
         if dose == 32 and "xhi" in row:
-            true_field = np.asarray(row["xhi"])
-            if true_field.shape != np.shape(row["c"]) or not np.isfinite(true_field).all():
-                raise ValueError("Invalid field for training the complete-ionization endpoint")
             key = _geometry_key(len(row["c"]), row["box_len"], row["redshift"], row["periods"])
-            complete = e >= 1 and np.max(true_field) <= 8 * np.finfo(np.float64).eps
-            endpoints.setdefault(key, []).append((seed, e, bool(complete)))
+            complete = _complete_label(row) and e >= 1
+            endpoints.setdefault(key, []).append((seed, e, complete))
         features.append(shape)
         energies.append(e)
         targets.append(np.log(_implied_width(e, y)))
@@ -200,20 +219,67 @@ def curve(model, source, capacity, *, redshift, box_len, periods=8):
     return grid, grid - absorb, energy
 
 
+def predict_mass(
+    model: dict,
+    source: np.ndarray,
+    capacity: np.ndarray,
+    *,
+    redshift: float,
+    box_len: float,
+    periods: int = 8,
+) -> tuple[float, float]:
+    """Compute the spatial head's mass target without evaluating the spatial model.
+
+    Parameters
+    ----------
+    model
+        Fitted native inventory checkpoint.
+    source, capacity
+        Native emitted-photon and hydrogen counts on the same cubic grid.
+    redshift, box_len, periods
+        Coeval redshift, box length in cMpc and path length in box periods.
+
+    Returns
+    -------
+    mass, reserve
+        Neutral mass fraction and unabsorbed photons per hydrogen atom.
+    """
+    s, c = _fields(source, capacity)
+    xs, ys, energy = curve(
+        model, s, c, redshift=redshift, box_len=box_len, periods=periods
+    )
+    if energy == 0.0:
+        return 1.0, 0.0
+    atoms = c.sum(dtype=np.longdouble)
+    emitted = s.sum(dtype=np.longdouble)
+    # Subtract before rounding to match the packaged emulator's exact inventory
+    # floor. float(emitted / atoms) - 1 can leave spurious neutral atoms.
+    excess = (emitted - atoms) / atoms
+    floor = max(0.0, float(excess))
+    key = _geometry_key(len(c), box_len, redshift, periods)
+    limit = model["completed_energy_per_H"].get(key)
+    if emitted >= atoms:
+        if limit is not None and energy >= limit:
+            return 0.0, floor
+        # A saturated interval stays saturated between knots and beyond the
+        # last tabulated energy. Never round a positive model tail to zero.
+        lo = int(np.searchsorted(xs, energy, side="right")) - 1
+        hi = min(int(np.searchsorted(xs, energy)), len(xs) - 1)
+        if ys[lo] == xs[lo] - 1.0 and ys[hi] == xs[hi] - 1.0:
+            return 0.0, floor
+    reserve = float(np.interp(energy, xs, ys) + max(0.0, energy - xs[-1]))
+    upper = local_bound(s, c, redshift, box_len)
+    neutral_max = np.sum(c * upper, dtype=np.longdouble) / atoms
+    ceiling = max(floor, min(energy, float(excess + neutral_max)))
+    reserve = float(np.clip(reserve, floor, ceiling))
+    if emitted >= atoms and reserve == floor:
+        return 0.0, floor
+    mass = float(np.clip(np.longdouble(reserve) - excess, 0, 1))
+    return mass, reserve
+
+
 def predict(model, source, capacity, *, redshift, box_len, periods=8):
     """Predict escaped plus pending photons per H from native inputs."""
-    xs, ys, energy = curve(model, source, capacity, redshift=redshift, box_len=box_len, periods=periods)
-    reserve = float(np.interp(energy, xs, ys) + max(0., energy - xs[-1]))
-    if energy == 0.0:
-        return 0.0
-    limit = model["completed_energy_per_H"].get(_geometry_key(len(capacity), box_len, redshift, periods))
-    if limit is not None and energy >= limit:
-        return max(0.0, energy - 1.0)
-    # The spatial head observes the same native one-cell absorption bound.
-    # Its maximum remaining H implies an upper bound on the predicted reserve.
-    s, c = _fields(source, capacity)
-    upper = local_bound(s, c, redshift, box_len)
-    neutral_max = np.sum(c * upper, dtype=np.longdouble) / c.sum(dtype=np.longdouble)
-    floor = max(0.0, energy - 1.0)
-    ceiling = max(floor, min(energy, float(energy - 1 + neutral_max)))
-    return float(np.clip(reserve, floor, ceiling))
+    return predict_mass(
+        model, source, capacity, redshift=redshift, box_len=box_len, periods=periods
+    )[1]

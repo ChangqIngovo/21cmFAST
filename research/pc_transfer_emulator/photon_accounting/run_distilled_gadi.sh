@@ -13,7 +13,7 @@ previous=${PC_ISLAND_SUCCESSOR_ROOT:-$runs/pc_island_front_L256}/$parent/$refere
 output=${PC_DISTILLED_ROOT:-$runs/pc_distilled_emulator_L256}/$revision
 pkg=research/pc_transfer_emulator/photon_accounting
 case "$action" in
-    spatial|spatial-run|spatial-submit|spatial-reset|spatial-recover|spatial-quick|spatial-quick-submit|spatial-status|spatial-quick-status|spatial-train|train-spatial|spatial-train-status|train|train-status|predict|spatial-predict)
+    spatial|spatial-run|spatial-submit|spatial-candidate|spatial-candidate-status|spatial-reset|spatial-recover|spatial-quick|spatial-quick-submit|spatial-status|spatial-quick-status|spatial-train|train-spatial|spatial-train-status|train|train-status|predict|spatial-predict)
         shift
         # Read metadata and submit the PBS dependency graph. All field work runs in workers.
         args=(--repo "$repo" --revision "$revision" --root "${PC_DISTILLED_ROOT:-$runs/pc_distilled_emulator_L256}")
@@ -41,7 +41,7 @@ case "$action" in
             --previous "$previous" --path-root "${PC_SUCCESSOR_PATH_ROOT:-$runs/pc_teacher_path_audit_L256}" "$action" "$@"
         ;;
     run|quick|submit|watch|status|quick-status) ;;
-    *) echo 'Usage: run_distilled_gadi.sh spatial-submit|spatial-reset|spatial-recover|train-spatial|spatial-predict|spatial-status|spatial-quick|run|quick|submit|watch|status' >&2; exit 2 ;;
+    *) echo 'Usage: run_distilled_gadi.sh spatial-candidate|spatial-candidate-status|spatial-submit|spatial-reset|spatial-recover|train-spatial|spatial-predict|spatial-status|spatial-quick|run|quick|submit|watch|status' >&2; exit 2 ;;
 esac
 extra=()
 if [[ $action == quick || $action == quick-status ]]; then

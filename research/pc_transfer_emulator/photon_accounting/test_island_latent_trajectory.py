@@ -142,3 +142,96 @@ def test_spectral_fit_recognizes_exact_or_unresolved_spectra() -> None:
     np.testing.assert_allclose(beta, np.zeros((8, 3)), atol=1e-14)
     with pytest.raises(ValueError, match="No nonzero fluctuation spectra"):
         trajectory._spectral_fit([(s.copy(), s.copy(), s, c, 6.5, 16, 8)])
+
+
+def test_smooth_confidence_channels_near_core_threshold():
+    """Crossing 0.9 must not toggle a raw cell or any smoothed feature."""
+    c = np.ones((4,) * 3)
+
+    def columns(v):
+        raw = np.full_like(c, v)
+        return trajectory._features(
+            c, c, raw, raw, raw, c, 32, 6.5, 8, 8, directional=True, continuous=True
+        )
+
+    x, y = columns(0.9 - 1e-6), columns(0.9 + 1e-6)
+    assert 0 < np.max(abs(x - y)) < 1.0e-4
+
+
+def test_ordered_queries_bracket_reversing_neural_fields(monkeypatch):
+    """Use an intentionally nonmonotone network with a known inventory on both sides of a knot."""
+    from . import island_learned_inventory as inv
+
+    c = np.ones((4,) * 3)
+    s = np.zeros_like(c)
+    s[0] = 4.0
+
+    def mass(_model, source, capacity, **kw):
+        e = source.sum() / capacity.sum()
+        return max(1 - e, 0.0), max(0.0, e - 1.0)
+
+    def oscillate(model, source, capacity, **kw):
+        value = np.ones_like(capacity) * 0.1
+        value[round(source.mean() * 128) % 3 + 1] = 0.97
+        return value, {}
+
+    def no_teacher(*args, **kwargs):
+        raise AssertionError("No transport or field labels at inference")
+
+    monkeypatch.setattr(inv, "predict_mass", mass)
+    monkeypatch.setattr(trajectory, "_propose", oscillate)
+    monkeypatch.setattr(base, "predict", no_teacher)
+    model = {
+        "continuous": True,
+        "decoder": "ordered-dose-v1",
+        "schema": trajectory.SCHEMA,
+        "sha256": "forced-reversal",
+        "parent": {"inventory": {}},
+    }
+    geom = {"redshift": 6.5, "box_len": 8}
+    scales = np.array(
+        [
+            0.0,
+            0.65,
+            0.78,
+            0.81,
+            0.864,
+            0.87499,
+            0.875,
+            0.87501,
+            0.88,
+            0.92,
+            0.99,
+            1.0,
+            1.3,
+        ]
+    )
+    fields = []
+    for scale, (field, audit) in zip(
+        scales, trajectory.predict_scales(model, s, c, scales, **geom), strict=True
+    ):
+        direct, _ = trajectory.predict(model, s * scale, c, **geom)
+        np.testing.assert_allclose(field, direct, atol=1e-12, rtol=0)
+        assert np.all(field <= trajectory.local_bound(s * scale, c, 6.5, 8) + 1.0e-14)
+        assert audit["relative_photon_residual"] < 1.0e-12
+        assert abs(field.mean() - max(0.0, 1.0 - scale)) < 1.0e-12
+        fields.append(field)
+    assert np.diff(fields, axis=0).max() < 1.0e-10
+    assert abs(fields[7] - fields[5]).max() < 0.005
+    assert np.all(fields[0] == 1.0)
+    assert np.all(fields[-1] == 0.0)
+    with pytest.raises(ValueError, match="amplitude"):
+        next(trajectory.predict_scales(model, s, c, [-1], **geom))
+
+
+def test_stratified_sample_includes_rare_core_errors():
+    """Both signs of rare core mismatch should survive the production-size cap."""
+    y = np.full(20000, 0.7)
+    p = y.copy()
+    p[4], y[10] = 0.95, 0.95
+    sel = trajectory._training_cells(
+        np.random.default_rng(54), np.arange(len(y)), y, p, 32
+    )
+    assert len(set(sel)) == 16384
+    assert 4 in sel
+    assert 10 in sel

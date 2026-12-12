@@ -52,6 +52,15 @@ def test_heldout_budget_bounds_and_periodic_translation() -> None:
     assert report["relative_photon_residual"] == 0.0
 
 
+def test_exact_neutral_endpoint_when_capacity_weights_round_up() -> None:
+    """No photons may be absorbed when normalized weights sum just above one."""
+    upper = np.ones(2)
+    weights = np.full(2, np.nextafter(0.5, 1.0))
+    assert np.dot(weights, upper) > 1.0
+    field = patch._mass(np.array([-10.0, 2.0]), upper, weights, 1.0)
+    np.testing.assert_array_equal(field, upper)
+
+
 def test_periodic_patch_indices() -> None:
     """Every sampled patch is a contiguous periodic cube, reproducibly assigned by seed."""
     ids = patch._ids(32, 5)

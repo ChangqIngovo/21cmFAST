@@ -76,6 +76,7 @@ def _features(
     periods: int,
     *,
     directional: bool = False,
+    continuous: bool = False,
 ) -> np.ndarray:
     dtype = np.float32
     c = (c / c.mean()).astype(dtype)
@@ -84,6 +85,12 @@ def _features(
     old, raw, history = (np.asarray(a, dtype=dtype) for a in (prev, raw, old_base))
     delta = (history - raw).clip(-1, 1)
     err = old - history
+
+    # Preserve distance from the decision surface in all six mask channels.
+    def confidence(a):
+        return expit((a - 0.9) / 0.035) if continuous else (a > 0.9).astype(dtype)
+
+    old_core = confidence(old)
     opaque = old * c
     ionized = (1 - old) * c
     active_source = np.maximum(0.0, light - c * (1 - upper))
@@ -111,8 +118,8 @@ def _features(
             np.log1p(light),
             np.sqrt(light / (0.1 + light)),
             np.log1p(active_source),
-            (old > 0.9).astype(dtype),
-            (raw > 0.9).astype(dtype),
+            old_core,
+            confidence(raw),
         )
     )
     for v in (
@@ -153,7 +160,7 @@ def _features(
                 supply,
                 np.log1p(arrival),
                 np.log1p(shadow),
-                smooth((old > 0.9).astype(dtype)),
+                smooth(old_core),
             )
         )
         energy_grad, atom_grad, alignment = (np.zeros_like(old) for _ in range(3))
@@ -249,16 +256,25 @@ def _update(
     prior: np.ndarray,
     c: np.ndarray,
     mass: float,
+    *,
+    continuous: bool = False,
 ) -> np.ndarray:
     # Locally emitted photons always absorb first. Earlier neutral budgets are
     # a second upper bound when compatible with the assigned total neutral mass.
     cap = np.minimum(upper, prior)
-    if np.average(cap, weights=c) + 1e-13 < mass:
+    shortfall = mass - np.average(cap, weights=c)
+    if continuous and shortfall > 0:
+        spare = upper - cap
+        gap = np.average(spare, weights=c)
+        if gap > 0:
+            cap = cap + min(1.0, shortfall / gap) * spare
+    elif shortfall > 1e-13:
         cap = upper
     if mass <= 0 or mass >= 1:
         return np.full_like(c, mass)
     angle = _angle(raw, upper)
     shift = _prediction(head, x).reshape(c.shape) / head["target_scale"]
+    shift *= head.get("gain", 1.0)
     trial = upper * np.square(np.sin(np.clip(angle + shift, 0, np.pi / 2)))
     return _project(np.minimum(trial, cap), cap, c, mass)
 
@@ -310,7 +326,9 @@ def _spectral_factors(
     return np.array([1.0, np.clip((e - 0.87) / 0.13, -1.25, 1.25), float(len(c) == 8)])
 
 
-def _spectral_fit(records: Iterable[tuple], reg: float = 0.002) -> np.ndarray:
+def _spectral_fit(
+    records: Iterable[tuple], reg: float = 0.002, *, joint: bool = False
+) -> np.ndarray:
     xx = []
     yy = []
     ww = []
@@ -353,7 +371,10 @@ def _spectral_fit(records: Iterable[tuple], reg: float = 0.002) -> np.ndarray:
         ok = (Y > 1e-12) & (P > 1e-12)
         if not ok.any():
             continue
-        t = np.clip(np.log(Y[ok] / P[ok]), -0.20, 0.20)
+        # For q=P/Y the normalized ratio is alpha*q. Their worst relative
+        # error is minimized at q=2/(1+alpha) with the inventory held fixed.
+        alpha = (np.sum(y * c) / np.sum(field * c)) ** 2 if joint else 1.0
+        t = np.clip(np.log((Y[ok] / P[ok]) * (2 / (1 + alpha))), -0.20, 0.20)
         inp = np.einsum(
             "ij,h->ijh", rel[ok], _spectral_factors(s, c, z, box, p)
         ).reshape(len(t), -1)
@@ -409,7 +430,7 @@ def _spectral_apply(
     )
 
 
-def predict(
+def _propose(
     model: dict,
     s: np.ndarray,
     c: np.ndarray,
@@ -444,9 +465,17 @@ def predict(
                 box_len,
                 periods,
                 directional=model.get("directional", False),
+                continuous=model.get("continuous", False),
             )
             field = _update(
-                model["readout"], cols, raw, upper, prev, c, audit["mass_xhi"]
+                model["readout"],
+                cols,
+                raw,
+                upper,
+                prev,
+                c,
+                audit["mass_xhi"],
+                continuous=model.get("continuous", False),
             )
             del cols
         prev, hist = field, raw
@@ -469,6 +498,164 @@ def predict(
         "predicted_absorbed": float(ionized),
         "relative_photon_residual": float(rel),
     }
+
+
+def _between(proposal, below, above, c, mass):
+    """Project a proposal into a nested pair of fields at fixed neutral mass."""
+    span = np.maximum(above - below, 0.0)
+    target = mass - np.average(below, weights=c)
+    if target <= 0:
+        return below
+    residual = np.clip(proposal - below, 0, span)
+    if abs(np.average(residual, weights=c) - target) < 2e-15:
+        return np.minimum(above, below + residual)
+    return np.minimum(above, below + _project(residual, span, c, target))
+
+
+def predict_scales(model, s, c, scales, *, redshift, box_len, periods=8):
+    """Yield predictions in caller order, sharing only fixed physical dose knots.
+
+    Each bisection node is a bounded neural prediction for this source shape.
+    Its interval is fixed before seeing any query. Interpolate by the remaining
+    neutral mass, keeping dose order even as the inventory saturates.
+    """
+    from . import island_learned_inventory as inventory
+
+    if model.get("schema") != SCHEMA or model.get("decoder") != "ordered-dose-v1":
+        raise ValueError("Expected an ordered neural trajectory checkpoint")
+    s, c = inventory._fields(s, c)
+    if (
+        not isinstance(periods, (np.integer, int))
+        or isinstance(periods, (bool, np.bool_))
+        or not 1 <= periods <= 24
+    ):
+        raise ValueError("Expected an integral path length from 1 to 24 box lengths")
+    geom = {
+        "redshift": float(redshift),
+        "box_len": float(box_len),
+        "periods": int(periods),
+    }
+    atoms = c.sum(dtype=np.longdouble)
+    energy = s.sum(dtype=np.longdouble) / atoms
+    unit = np.asarray(s / energy, float) if energy else s
+    # A binary tree up to 2 photons/H matches the reserve head's resolved
+    # domain. The all-ionized end is a lower bound, not a reference label.
+    zero, one = np.zeros_like(c), np.ones_like(c)
+    cache = {0.0: (one, 1.0)}
+
+    def node(e, left, right):
+        if e not in cache:
+            src = unit * e
+            high, low = left[0], right[0]
+            m, _ = inventory.predict_mass(model["parent"]["inventory"], src, c, **geom)
+            if m == 0:
+                value = zero
+            elif m == 1:
+                value = one
+            else:
+                proposal, _ = _propose(model, src, c, **geom)
+                high = np.minimum(high, local_bound(src, c, redshift, box_len))
+                value = _between(proposal, low, high, c, m)
+                if abs(np.average(value, weights=c) - m) > 1e-11:
+                    raise ValueError("Infeasible dose ordering at neural knot")
+            cache[e] = value, m
+        return cache[e]
+
+    for scale in scales:
+        if not np.isfinite(scale) or scale < 0:
+            raise ValueError("Invalid source amplitude")
+        source = s * float(scale)
+        emitted = source.sum(dtype=np.longdouble)
+        e = float(emitted / atoms)
+        mass, reserve = inventory.predict_mass(
+            model["parent"]["inventory"], source, c, **geom
+        )
+        if mass in (0.0, 1.0):
+            field = np.full_like(c, mass)
+        else:
+            a, b = 0.0, 2.0
+            left, right = cache[0.0], node(b, cache[0.0], (zero, 0.0))
+            while b - a > 1 / 128 and a < e < b:
+                mid = (a + b) / 2
+                middle = node(mid, left, right)
+                if e < mid:
+                    b, right = mid, middle
+                else:
+                    a, left = mid, middle
+            high, m0 = left
+            low, m1 = right
+            weight = np.clip((mass - m1) / (m0 - m1), 0, 1) if m0 > m1 else 0.0
+            interp = low + weight * (high - low)
+            cap = np.minimum(high, local_bound(source, c, redshift, box_len))
+            field = _between(interp, np.minimum(low, cap), cap, c, mass)
+        neutral = float(np.sum(field * c, dtype=np.longdouble) / atoms)
+        if abs(neutral - mass) > 1e-11 or np.any((field < 0) | (field > 1)):
+            raise ValueError("Ordered trajectory violates the neutral budget")
+        absorbed = ((1 - field) * c).sum(dtype=np.longdouble)
+        unabsorbed = reserve * atoms
+        rel = abs(emitted - absorbed - unabsorbed) / (emitted if emitted else atoms)
+        yield (
+            field,
+            {
+                **geom,
+                "model_sha256": model["sha256"],
+                "field_name": "continuous",
+                "predicted_unabsorbed": float(unabsorbed),
+                "unabsorbed_per_H": reserve,
+                "predicted_absorbed": float(absorbed),
+                "emitted_per_H": e,
+                "mass_xhi": neutral,
+                "volume_xhi": float(field.mean()),
+                "relative_photon_residual": float(rel),
+            },
+        )
+
+
+def predict(
+    model: dict,
+    s: np.ndarray,
+    c: np.ndarray,
+    *,
+    redshift: float,
+    box_len: float,
+    periods: int = 8,
+) -> tuple[np.ndarray, dict]:
+    """Roll out a native neural trajectory with the checkpoint's dose decoder."""
+    geom = {"redshift": redshift, "box_len": box_len, "periods": periods}
+    if model.get("continuous"):
+        return next(predict_scales(model, s, c, (1.0,), **geom))
+    return _propose(model, s, c, **geom)
+
+
+def _loss_weights(y, raw, k, continuous):
+    # Dense and faint fronts contribute, including confident neutral grids.
+    wt = 0.2 + np.sqrt(y * (1 - y)) + 0.45 * np.exp(-(((y - 0.9) / 0.1) ** 2))
+    if continuous:
+        wt += 0.22 * np.minimum(1, abs(y - raw) / 0.15) + 0.20 * np.exp(
+            -(((raw - 0.9) / 0.1) ** 2)
+        )
+    wt *= 1.4 if k == 32 else 0.8
+    return wt
+
+
+def _training_cells(rng, inside, y, raw, dose):
+    """Keep a broad sample and reserve space for rare, badly predicted fronts."""
+    limit = 16384 if dose == 32 else 4096
+    if len(inside) <= limit:
+        return inside
+    truth, proposal = y.flat[inside], raw.flat[inside]
+    missed = (truth > 0.9) & (proposal <= 0.9)
+    false = (truth <= 0.9) & (proposal > 0.9)
+    hard = (abs(truth - proposal) > 0.25) & ~(missed | false)
+    selected = np.zeros(len(inside), bool)
+    for region in (missed, false, hard):
+        candidates = np.flatnonzero(region)
+        take = min(len(candidates), limit // 12)
+        selected[rng.choice(candidates, take, replace=False)] = True
+    selected[
+        rng.choice(np.flatnonzero(~selected), limit - selected.sum(), replace=False)
+    ] = True
+    return inside[selected]
 
 
 def _fit_model(x: np.ndarray, y: np.ndarray, weight: np.ndarray, epochs: int) -> dict:
@@ -524,6 +711,7 @@ def fit(
     stages: Sequence[int] = STAGES,
     epochs: int = 40,
     directional: bool = True,
+    continuous: bool = False,
 ) -> dict:
     """Distil cumulative neutral-fraction fields into a shared neural update.
 
@@ -542,6 +730,9 @@ def fit(
     stages, epochs, directional
         Cumulative dose indices, maximum neural-fit epochs per pass, and whether
         to include direction-sensitive features of the propagating front.
+    continuous
+        Fit smooth confidence channels, stratify boundary examples, calibrate
+        both spectra and decode on shared absolute photon-dose knots.
     """
     base._verify(parent)
     stages = tuple(int(k) for k in stages)
@@ -617,30 +808,37 @@ def fit(
                     box,
                     periods,
                     directional=directional,
+                    continuous=continuous,
                 )
                 if k in truth:
                     y = np.asarray(truth[k])
                     inside = np.flatnonzero((u > 0.005) & ((raw > 0.005) | (y > 0.005)))
                     if inside.size:
                         limit = 850 if k == 32 else 380
-                        indices = rng.choice(
-                            inside, min(limit, len(inside)), replace=False
-                        )
+                        if continuous:
+                            indices = _training_cells(rng, inside, y, raw, k)
+                        else:
+                            indices = rng.choice(
+                                inside, min(limit, len(inside)), replace=False
+                            )
                         r = _angle(y, u) - _angle(raw, u)
                         xparts.append(cols[indices])
                         yparts.append(r.flat[indices])
-                        # Dense and faint fronts contribute, including confident neutral grids.
-                        wt = (
-                            0.2
-                            + np.sqrt(y * (1 - y))
-                            + 0.45 * np.exp(-(((y - 0.9) / 0.1) ** 2))
-                        )
-                        wt *= 1.4 if k == 32 else 0.8
+                        wt = _loss_weights(y, raw, k, continuous)
                         wparts.append(wt.flat[indices])
                 if head is None:
                     prev = 0.72 * raw + 0.28 * truth[k] if k in truth else raw
                 else:
-                    prev = _update(head, cols, raw, u, prev, c, audit["mass_xhi"])
+                    prev = _update(
+                        head,
+                        cols,
+                        raw,
+                        u,
+                        prev,
+                        c,
+                        audit["mass_xhi"],
+                        continuous=continuous,
+                    )
                 hist = raw
                 del cols
         if not xparts:
@@ -659,6 +857,11 @@ def fit(
         "stages": list(stages),
         "training_seeds": sorted(used),
     }
+    if continuous:
+        # Dampen overconfident corrections at application time. The held-out
+        # spectral calibration sees this same gain and the full ordered decoder.
+        head["gain"] = 0.8
+        payload.update(continuous=True, decoder="ordered-dose-v1")
     return {**payload, "sha256": base._digest(payload)}
 
 
@@ -674,6 +877,7 @@ def calibrate(
     forbidden.update(model["parent"]["inventory"]["training_seeds"])
     forbidden.update(model["parent"]["field"]["training_seeds"])
     seen = set()
+    calibration_ic = set()
 
     def records():
         for row in samples:
@@ -683,6 +887,8 @@ def calibrate(
                     "Spectral calibration overlaps spatial or inventory training seeds"
                 )
             seen.add(seed)
+            if row.get("ic"):
+                calibration_ic.add(row["ic"])
             s, c = np.asarray(row["s"], np.float64), np.asarray(row["c"], np.float64)
             z, box, periods = (
                 float(row["redshift"]),
@@ -707,8 +913,12 @@ def calibrate(
             field, _ = predict(model, s, c, redshift=z, box_len=box, periods=periods)
             yield field, truth, s, c, z, box, periods
 
-    beta = _spectral_fit(records(), reg=regularization)
+    beta = _spectral_fit(
+        records(), reg=regularization, joint=model.get("continuous", False)
+    )
     payload = {key: value for key, value in model.items() if key != "sha256"}
+    if model.get("continuous"):
+        payload["spectral_initial_conditions"] = sorted(calibration_ic)
     payload.update(
         spectral=beta.tolist(),
         spectral_training_seeds=sorted(seen),

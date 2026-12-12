@@ -70,7 +70,7 @@ def test_new_panels_bind_yields_and_independent_native_inputs(tmp_path):
     assert {v[0] for v in benchmark.ENDPOINT_CASES.values()}.isdisjoint(
         {v[0] for v in benchmark.STRUCTURE_CASES.values()}
     )
-    for panel in ("structure", "endpoints"):
+    for panel in ("structure", "endpoints", "blind", "epochs", "confirmation"):
         for name, case in benchmark._cases(panel).items():
             s, c = benchmark._native(case)
             assert float(s.sum() / c.sum()) == pytest.approx(case[3])
@@ -90,7 +90,7 @@ def test_new_panel_forecast_receipts_remain_separate(tmp_path, monkeypatch):
 
     monkeypatch.setattr(benchmark.emulator, "predict", equivariant)
     model = {"sha256": "weights", "field_name": "distilled"}
-    for panel in ("structure", "endpoints"):
+    for panel in ("structure", "endpoints", "blind", "epochs", "confirmation"):
         root = benchmark._forecast(tmp_path, model, panel=panel)
         receipt = benchmark._receipt(root / "forecast.json")
         assert receipt["panel"] == panel

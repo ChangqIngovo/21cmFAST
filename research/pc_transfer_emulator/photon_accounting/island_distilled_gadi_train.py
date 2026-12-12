@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import sys
 import time
 from collections.abc import Iterator
@@ -12,6 +13,9 @@ from . import island_distilled_gadi as g
 from . import island_spatial_gadi as spatial
 
 Z = g.data.LATE
+ANCHOR_SEEDS = spatial.FIT_SEEDS[:2]
+ANCHOR_EPOCHS = (6.4, 6.3)
+EXTENDED_EPOCHS = (12.0, 9.0, 7.0, *ANCHOR_EPOCHS, 6.0, 5.0, 3.0)
 
 
 def _original(study: Path, seed: int, scenario: str) -> Path:
@@ -99,15 +103,46 @@ def _jobs(cfg: dict, output: Path) -> dict:
                 [label] if label in tasks else [],
                 ("stages", row),
             )
-    tasks["standalone_fit"] = (
-        output / "trained.json",
-        tuple(
-            k
-            for k in tasks
-            if k.startswith(("standalone_label_", "standalone_stages_"))
-        ),
-        ("fit",),
+    deps = tuple(
+        k for k in tasks if k.startswith(("standalone_label_", "standalone_stages_"))
     )
+    if cfg.get("continuous"):
+        anchors = labels / "anchors"
+        for seed in ANCHOR_SEEDS:
+            for sc in ("fid_flat", *(f"fid_{a}" for a in g.data.ARMS)):
+                tasks[f"standalone_series_{seed}_{sc}"] = (
+                    anchors / "original" / str(seed) / sc / "ready.json",
+                    (),
+                    ("series", seed, sc),
+                )
+            for z in cfg["anchor_epochs"]:
+                for arm in g.data.ARMS:
+                    case = g.data.reference_case(seed, z, arm, 1536)
+                    tasks[f"standalone_anchor_{case}"] = (
+                        anchors / case / "result.json",
+                        (
+                            f"standalone_series_{seed}_fid_flat",
+                            f"standalone_series_{seed}_fid_{arm}",
+                        ),
+                        ("anchor", seed, z, arm),
+                    )
+        tasks["standalone_parent"] = (
+            output / "parent_ready.json",
+            tuple(
+                k
+                for k in tasks
+                if k.startswith(("standalone_label_", "standalone_anchor_"))
+            ),
+            ("parent",),
+        )
+        for name in (spatial.PRIMARY, spatial.CANDIDATE):
+            tasks["standalone_" + name] = (
+                output / (name + "_ready.json"),
+                ("standalone_parent", *deps),
+                ("trajectory", name),
+            )
+        deps = ("standalone_" + spatial.PRIMARY, "standalone_" + spatial.CANDIDATE)
+    tasks["standalone_fit"] = (output / "trained.json", deps, ("fit",))
     return tasks
 
 
@@ -152,6 +187,108 @@ def _samples(cfg: dict, *, seeds=None, nominal_only=False) -> Iterator[dict]:
             )
 
 
+def _candidate_rows(cfg: dict) -> Iterator[dict]:
+    """Validate both arms of each new endpoint anchor against the late training IC."""
+    seeds = {}
+    for row in _samples(cfg, seeds=spatial.FIT_SEEDS):
+        if seeds.setdefault(row["seed"], row["ic"]) != row["ic"]:
+            raise ValueError("Parent slopes do not share an initial density")
+        yield row
+    if set(seeds) != set(spatial.FIT_SEEDS) or len(set(seeds.values())) != len(seeds):
+        raise ValueError("Incomplete or duplicated parent training ICs")
+    root = Path(cfg["study"])
+    anchors = Path(cfg["labels"]) / "anchors"
+    epochs = tuple(cfg["anchor_epochs"])
+    for seed in ANCHOR_SEEDS:
+        for z in epochs:
+            for arm in g.data.ARMS:
+                fields, sha, ic = g.data.inputs(
+                    root, anchors, seed, z, arm, training_epochs=epochs
+                )
+                if ic != seeds[seed]:
+                    raise ValueError("Endpoint anchor has a different training IC")
+                xhi, left = g.data.reference(
+                    root, anchors, seed, z, arm, 1536, fields, sha, ic
+                )
+                yield {
+                    "seed": seed,
+                    "arm": arm,
+                    "native_sha": sha,
+                    "ic": ic,
+                    "doses": 32,
+                    "s": fields["s"],
+                    "c": fields["c"],
+                    "xhi": xhi,
+                    "unabsorbed_per_H": float(
+                        left / fields["c"].sum(dtype="longdouble")
+                    ),
+                    "redshift": z,
+                    "box_len": g.data.GEOMETRY["box_len"],
+                    "periods": 8,
+                }
+
+
+def _candidate_parent(output: Path, cfg: dict) -> None:
+    """Share one CNN and one multiepoch photon inventory across both trajectories."""
+    from . import island_learned_inventory as inventory
+
+    dest = output / "emulator.json"
+    if dest.exists():
+        model.load(dest)
+        return
+    if not cfg.get("reuse_cnn"):
+        g.fit(
+            Path(cfg["study"]),
+            Path(cfg["labels"]),
+            output,
+            extra=None,
+            sample_factory=lambda: _candidate_rows(cfg),
+            training_seeds=spatial.FIT_SEEDS,
+        )
+        return
+    previous = model.load(Path(cfg["reuse_cnn"]))
+    if (
+        set(previous["field"]["training_seeds"]) != set(spatial.FIT_SEEDS)
+        or previous["training"]["direction_count"] != 1536
+        or previous["field_name"] != "distilled"
+    ):
+        raise ValueError("Reused CNN differs from the registered training split")
+    records = []
+
+    def rows():
+        for row in _candidate_rows(cfg):
+            keys = (
+                "seed",
+                "arm",
+                "native_sha",
+                "ic",
+                "doses",
+                "redshift",
+                "unabsorbed_per_H",
+            )
+            records.append(
+                {
+                    **{k: row[k] for k in keys},
+                    "xhi_sha256": g.data.teacher._digest(row["xhi"]),
+                }
+            )
+            yield row
+
+    head = inventory.fit(rows(), training_seeds=spatial.FIT_SEEDS)
+    nominal = [r for r in records if r["redshift"] == Z]
+    if not previous["training"]["cases"] or any(
+        r not in nominal for r in previous["training"]["cases"]
+    ):
+        raise ValueError("Prior CNN and current training labels differ")
+    training = {
+        **previous["training"],
+        "cases": records,
+        "reused_parent_sha256": previous["sha256"],
+        "redshifts": sorted({r["redshift"] for r in records}),
+    }
+    model.save(dest, model.package_model(previous["field"], head, training=training))
+
+
 def worker(output: Path, task: str, threads: int) -> None:
     """Compute one missing training input, labelled coeval or trained checkpoint."""
     cfg = g.data.read_result(output / "campaign.json")
@@ -166,6 +303,21 @@ def worker(output: Path, task: str, threads: int) -> None:
         if op == "native":
             _, seed, scenario = args
             g.data.native_series(labels, seed, scenario, training_epochs=(Z,))
+        elif op == "series":
+            g.data.native_series(
+                labels / "anchors",
+                *args[1:],
+                training_epochs=tuple(cfg["anchor_epochs"]),
+            )
+        elif op == "anchor":
+            g.data.transport(
+                Path(cfg["study"]),
+                labels / "anchors",
+                *args[1:],
+                1536,
+                threads,
+                training_epochs=tuple(cfg["anchor_epochs"]),
+            )
         elif op == "label":
             row = args[1]
             seed, arm, root = row["seed"], row["arm"], Path(row["source"])
@@ -186,10 +338,42 @@ def worker(output: Path, task: str, threads: int) -> None:
                 row["seed"],
                 row["arm"],
                 threads,
+                **(
+                    {"reuse": Path(cfg["reuse_stages"])}
+                    if cfg.get("reuse_stages")
+                    else {}
+                ),
+            )
+        elif op in ("parent", "trajectory"):
+            if op == "parent":
+                _candidate_parent(output, cfg)
+                name = "emulator"
+            else:
+                name = args[1]
+                spatial.fit(
+                    output,
+                    lambda: _samples(
+                        cfg, seeds=spatial.SPECTRAL_SEEDS, nominal_only=True
+                    ),
+                    continuous=name == spatial.CANDIDATE,
+                )
+            checkpoint = output / (name + ".json")
+            trained, _ = spatial.dispatch(checkpoint)
+            g._save(
+                receipt,
+                g.data.signed({"model": str(checkpoint), "sha256": trained["sha256"]}),
             )
         else:
             dest = output / "emulator.json"
-            if not dest.is_file():
+            if cfg.get("continuous"):
+                for key in ("standalone_parent", *stages[task][1]):
+                    ready = g.data.read_result(stages[key][0])
+                    if (
+                        spatial.dispatch(Path(ready["model"]))[0]["sha256"]
+                        != ready["sha256"]
+                    ):
+                        raise ValueError("Spatial weights changed before verification")
+            elif not dest.is_file():
                 g.fit(
                     Path(cfg["study"]),
                     labels,
@@ -204,7 +388,11 @@ def worker(output: Path, task: str, threads: int) -> None:
                 )
             runtime = model
             trained = model.load(dest)
-            if cfg.get("spatial"):
+            if cfg.get("continuous"):
+                dest = output / (spatial.CANDIDATE + ".json")
+                trained = spatial.module(spatial.CANDIDATE).load(dest)
+                runtime = spatial
+            elif cfg.get("spatial"):
                 spatial.fit(
                     output,
                     lambda: _samples(
@@ -294,6 +482,55 @@ def _external_dependencies(cfg, archive):
     return shared_reference_jobs
 
 
+def _register_anchors(cfg):
+    extended = os.getenv("PC_SPATIAL_EXTRA_EPOCHS", "0")
+    if extended not in ("0", "1"):
+        raise ValueError("Set PC_SPATIAL_EXTRA_EPOCHS to 0 or 1")
+    epochs = (
+        EXTENDED_EPOCHS
+        if extended == "1" and not cfg.get("reuse_cnn")
+        else ANCHOR_EPOCHS
+    )
+    cfg.update(continuous=True, anchor_epochs=list(epochs))
+    sys.stdout.write(
+        f"Paired training uses {len(ANCHOR_SEEDS)} seeds for {len(epochs)} extra epochs, "
+        f"{len(ANCHOR_SEEDS) * len(g.data.ARMS) * len(epochs)} anchor labels. "
+        f"Reusing prior CNN: {bool(cfg.get('reuse_cnn'))}.\n"
+    )
+
+
+def _reuse_training(cfg, reuse_train, continuous):
+    """Pin compatible prior native sources and weights without modifying their owner."""
+    prev = g.data.read_result(reuse_train / "campaign.json")
+    if (prev["study"], prev["archive"], prev["runtime"]) != (
+        cfg["study"],
+        cfg["archive"],
+        cfg["runtime"],
+    ):
+        raise ValueError(
+            "Older training receipts use different native inputs or runtime"
+        )
+    if continuous and prev.get("spatial"):
+        cfg["reuse_stages"] = str(reuse_train)
+        if (reuse_train / "emulator.json").is_file():
+            cfg["reuse_cnn"] = str(reuse_train / "emulator.json")
+    existing = {(r["seed"], r["arm"]): r for r in prev["cases"]}
+    for i, row in enumerate(cfg["cases"]):
+        key = row["seed"], row["arm"]
+        if key in existing:
+            old = existing[key]
+            receipt = (
+                Path(old["reference"])
+                / g.data.reference_case(key[0], Z, key[1], 1536)
+                / "result.json"
+            )
+            if (
+                receipt.is_file()
+                and (_matched(Path(old["source"]), *key) / "native.npz").is_file()
+            ):
+                cfg["cases"][i] = old
+
+
 def submit(
     output: Path,
     study: Path,
@@ -302,10 +539,13 @@ def submit(
     runtime: Path,
     *,
     upgraded: bool = False,
+    continuous: bool = False,
     reuse_train: Path | None = None,
     shared_reference_jobs: dict[tuple[int, str], list[str]] | None = None,
 ) -> str | None:
     """Attach the fit to missing training-only PBS jobs, resuming the pinned plan."""
+    if continuous and (not upgraded or g.recovery.CURRENT.get() is None):
+        raise ValueError("Paired training requires the bounded spatial controller")
     with g.campaign._lock(output, "submit"):
         meta = output / "campaign.json"
         if not meta.exists():
@@ -317,32 +557,9 @@ def submit(
                     for row in cfg["cases"]:
                         row.update(source=str(study), reference=str(archive))
                 if reuse_train and (reuse_train / "campaign.json").is_file():
-                    prev = g.data.read_result(reuse_train / "campaign.json")
-                    if (prev["study"], prev["archive"], prev["runtime"]) != (
-                        str(study),
-                        str(archive),
-                        str(runtime),
-                    ):
-                        raise ValueError(
-                            "Older training receipts use different native inputs or runtime"
-                        )
-                    existing = {(r["seed"], r["arm"]): r for r in prev["cases"]}
-                    for i, row in enumerate(cfg["cases"]):
-                        key = row["seed"], row["arm"]
-                        if key in existing:
-                            old = existing[key]
-                            receipt = (
-                                Path(old["reference"])
-                                / g.data.reference_case(key[0], Z, key[1], 1536)
-                                / "result.json"
-                            )
-                            if (
-                                receipt.is_file()
-                                and (
-                                    _matched(Path(old["source"]), *key) / "native.npz"
-                                ).is_file()
-                            ):
-                                cfg["cases"][i] = old
+                    _reuse_training(cfg, reuse_train, continuous)
+            if continuous:
+                _register_anchors(cfg)
             g._save(meta, g.data.signed(cfg))
         cfg = g.data.read_result(meta)
         if (cfg["study"], cfg["archive"], cfg["revision"], cfg["runtime"]) != (
@@ -354,7 +571,10 @@ def submit(
             raise ValueError(
                 "Existing emulator training directory belongs to different source archives"
             )
-        if bool(cfg.get("spatial")) != upgraded:
+        if (
+            bool(cfg.get("spatial")) != upgraded
+            or bool(cfg.get("continuous")) != continuous
+        ):
             raise ValueError(
                 "Training output already belongs to a different forecast family"
             )
@@ -387,7 +607,7 @@ def submit(
                 # Early exposure replays consume only their own nominal reference.
                 rows = (
                     cfg["cases"]
-                    if operation[0] == "fit"
+                    if operation[0] in ("fit", "parent")
                     else ([operation[1]] if operation[0] == "stages" else [])
                 )
                 shared = sorted(
@@ -409,7 +629,7 @@ def submit(
                 check_dependencies=True,
                 **(
                     {"resources": "ncpus=1,mem=32GB,jobfs=8GB,walltime=24:00:00"}
-                    if task == "standalone_fit"
+                    if operation[0] in ("fit", "parent", "trajectory", "series", "native")
                     else {}
                 ),
             )

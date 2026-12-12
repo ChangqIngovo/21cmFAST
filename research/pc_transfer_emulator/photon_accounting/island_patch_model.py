@@ -83,7 +83,9 @@ def _mass(
     """Find a common logit shift, retaining each nonzero cell's local upper bound."""
     if target <= 0:
         return np.zeros_like(upper)
-    if target >= np.dot(weights, upper):
+    # A rounded sum of normalized weights can exceed unity by one ulp.
+    # A zero photon budget requires the exactly neutral endpoint.
+    if target >= min(1.0, np.dot(weights, upper)):
         return upper.copy()
     offset = 0.0
     low, high = -float(logits.max()) - 75.0, -float(logits.min()) + 75.0

@@ -55,7 +55,26 @@ ENDPOINT_CASES = {
     for eta in (1.005, 1.04)
     for arm in epochs.ARMS
 }
-_PANELS = ("legacy", "structure", "endpoints")
+BLIND_CASES = {
+    f"{seed}_{arm}_z6.5_E{eta:.2f}": (seed, arm, 6.5, eta)
+    for seed, eta in ((118901003, 0.86), (118901029, 0.94), (118901047, 1.02))
+    for arm in epochs.ARMS
+}
+EPOCH_CASES = {
+    f"118902023_{arm}_z{z:g}_E{eta:.2f}": (118902023, arm, z, eta)
+    for z, eta in ((12.0, 0.18), (9.0, 0.45), (7.0, 0.72))
+    for arm in epochs.ARMS
+}
+CONFIRMATION_CASES = {
+    f"{seed}_{arm}_z{z:g}_E{eta:.3f}": (seed, arm, z, eta)
+    for seed, z, eta in (
+        (118903073, 6.5, 1.016),
+        (118903033, 6.5, 0.89),
+        (118903117, 8.0, 0.58),
+    )
+    for arm in epochs.ARMS
+}
+_PANELS = ("legacy", "structure", "endpoints", "blind", "epochs", "confirmation")
 _PREDICTORS = {
     "native": "island_distilled_emulator",
     "topology": "island_topology_readout",
@@ -66,9 +85,14 @@ _PREDICTORS = {
 def _cases(panel: str) -> dict:
     if panel not in _PANELS:
         raise ValueError(f"Unknown reference panel {panel!r}")
-    return {"legacy": CASES, "structure": STRUCTURE_CASES, "endpoints": ENDPOINT_CASES}[
-        panel
-    ]
+    return {
+        "legacy": CASES,
+        "structure": STRUCTURE_CASES,
+        "endpoints": ENDPOINT_CASES,
+        "blind": BLIND_CASES,
+        "epochs": EPOCH_CASES,
+        "confirmation": CONFIRMATION_CASES,
+    }[panel]
 
 
 SCALES = (0.999, 0.99999, 1.0, 1.00001, 1.001)
@@ -78,7 +102,9 @@ def _native(case: tuple) -> tuple:
     seed, arm, z = case[:3]
     if arm == "N16":
         return data.pilot._draw(seed)
-    source, capacity = epochs.native(z, arm, seed)
+    source, capacity = epochs.native(
+        z, arm, seed, yield_per_h=case[3] if z not in dict(epochs.EPOCHS) else None
+    )
     if len(case) == 4:
         source = source * (case[3] * capacity.sum() / source.sum())
     return source, capacity
@@ -98,7 +124,13 @@ def _checkpoint(root: Path, case: tuple, order: int) -> Path:
     seed, arm, z = case[:3]
     if len(case) == 4:
         # These public directory names match the registered native acquisitions.
-        for name, item in (STRUCTURE_CASES | ENDPOINT_CASES).items():
+        for name, item in (
+            STRUCTURE_CASES
+            | ENDPOINT_CASES
+            | BLIND_CASES
+            | EPOCH_CASES
+            | CONFIRMATION_CASES
+        ).items():
             if item == case:
                 return root / name / f"d{order}"
         raise ValueError("Unregistered fixed-yield case")
@@ -203,16 +235,18 @@ def _write_forecast(
     for name, case in _cases(panel).items():
         s, c = _native(case)
         fields, budgets, durations = [], [], []
+        geom = {"redshift": case[2], "box_len": 2.0 * len(c), "periods": 8}
+        sequence = (
+            predictor.predict_scales(model, s, c, SCALES, **geom)
+            if model.get("continuous")
+            else None
+        )
         for scale in SCALES:
             start = perf_counter()
-            x, diagnostics = predictor.predict(
-                model,
-                s * scale,
-                c,
-                redshift=case[2],
-                box_len=2.0 * len(c),
-                periods=8,
-            )
+            if sequence is None:
+                x, diagnostics = predictor.predict(model, s * scale, c, **geom)
+            else:
+                x, diagnostics = next(sequence)
             durations.append(perf_counter() - start)
             fields.append(x)
             budgets.append(diagnostics["predicted_unabsorbed"])
@@ -222,6 +256,7 @@ def _write_forecast(
             xhi=fields,
             reserve=budgets,
             seconds=durations,
+            shared_dose_knots=sequence is not None,
             scales=SCALES,
             source_sha256=teacher._digest(s),
             capacity_sha256=teacher._digest(c),
@@ -290,7 +325,11 @@ def _score(root: Path, receipt_path: Path) -> dict:
                 budget,
             )
             result["response"] = study.response_metrics(fields)
-            result["median_seconds"] = float(np.median(saved["seconds"]))
+            if "shared_dose_knots" in saved and bool(saved["shared_dose_knots"]):
+                result["first_scale_seconds"] = float(saved["seconds"][0])
+                result["amortized_seconds"] = float(np.mean(saved["seconds"]))
+            else:
+                result["median_seconds"] = float(np.median(saved["seconds"]))
         rows[name] = {
             **result,
             "fine_checkpoint_sha256": fine_sha,

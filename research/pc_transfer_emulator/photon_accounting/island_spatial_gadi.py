@@ -3,6 +3,7 @@
 import argparse
 import importlib
 import json
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -16,13 +17,28 @@ from . import island_v3_gadi_data as data
 # Architecture and four cumulative exposures selected on disjoint development seeds.
 MODELS = {"trajectory": "island_latent_trajectory"}
 PRIMARY = "trajectory"
+CANDIDATE = "continuous"
 STAGES = (8, 16, 24, 32)
 FIT_SEEDS = tuple(data.SPLITS["train"][:-1])
 SPECTRAL_SEEDS = tuple(data.SPLITS["train"][-1:])
 
 
+def methods(output: Path) -> tuple[str, ...]:
+    """Discover the paired trial only after the candidate checkpoint is published."""
+    if (output / (CANDIDATE + ".json")).is_file():
+        return (*MODELS, CANDIDATE)
+    return tuple(MODELS)
+
+
+def selected(output: Path) -> str:
+    """Use the preregistered candidate in its own trial independently of test scores."""
+    return CANDIDATE if CANDIDATE in methods(output) else PRIMARY
+
+
 def module(name: str):
     """Return the native predictor for a registered spatial correction."""
+    if name == CANDIDATE:
+        name = PRIMARY
     return importlib.import_module("." + MODELS[name], __package__)
 
 
@@ -39,7 +55,16 @@ def paths(output: Path, seed: int, arm: str):
     return folder / "trajectory.npz", folder / "ready.json"
 
 
-def acquire(output: Path, study: Path, work: Path, seed: int, arm: str, threads: int):
+def acquire(
+    output: Path,
+    study: Path,
+    work: Path,
+    seed: int,
+    arm: str,
+    threads: int,
+    *,
+    reuse: Path | None = None,
+):
     """Read genuine cumulative labels, replaying only up to the last missing exposure."""
     dest, receipt = paths(output, seed, arm)
     if receipt.is_file():
@@ -67,6 +92,37 @@ def acquire(output: Path, study: Path, work: Path, seed: int, arm: str, threads:
         "kernel": data.teacher.solver.build_identity(source_cube_periods=8),
     }
     dest.parent.mkdir(parents=True, exist_ok=True)
+    if reuse is not None:
+        old, signed = paths(reuse, seed, arm)
+        if old.is_file() and signed.is_file():
+            info = data.read_result(signed)
+            if (
+                info["identity"] == ident
+                and info["reference"] == str(work)
+                and info["source"] == str(study)
+            ):
+                with (
+                    NamedTemporaryFile(dir=dest.parent, delete=False) as tmp,
+                    old.open("rb") as src,
+                ):
+                    shutil.copyfileobj(src, tmp)
+                archived = Path(tmp.name)
+                try:
+                    record = history.read_trajectory(
+                        archived, expected_sha256=info["sha256"]
+                    )
+                    if not np.array_equal(record["xhi_stages"][-1], final):
+                        raise ValueError(
+                            "Prior trajectory differs from the matched target"
+                        )
+                    archived.replace(dest)
+                finally:
+                    archived.unlink(missing_ok=True)
+                data.teacher.write(
+                    receipt,
+                    data.signed({**info, "record": str(dest), "reused_from": str(old)}),
+                )
+                return
     if missing and np.any(s):
         replay = dest.parent / "early"
         replay.mkdir(exist_ok=True)
@@ -152,13 +208,14 @@ def trajectories(output: Path):
             yield r
 
 
-def fit(output: Path, spectral_rows: Callable) -> None:
-    """Fit the four-stage directional trajectory and a disjoint island-preserving spectral readout."""
-    api = module(PRIMARY)
+def fit(output: Path, spectral_rows: Callable, *, continuous: bool = False) -> None:
+    """Fit one trajectory variant and a disjoint spectral readout."""
+    name = CANDIDATE if continuous else PRIMARY
+    api = module(name)
     parent = cnn.load(output / "emulator.json")
     if set(parent["training"]["seeds"]) != set(FIT_SEEDS):
         raise ValueError("Parent CNN does not use the registered pre-calibration seeds")
-    raw = output / "trajectory_uncalibrated.json"
+    raw = output / (name + "_uncalibrated.json")
     if not raw.is_file():
         api.save(
             raw,
@@ -169,6 +226,7 @@ def fit(output: Path, spectral_rows: Callable) -> None:
                 stages=STAGES,
                 epochs=40,
                 directional=True,
+                **({"continuous": True} if continuous else {}),
             ),
         )
     model = api.load(raw)
@@ -177,17 +235,21 @@ def fit(output: Path, spectral_rows: Callable) -> None:
         or set(model["training_seeds"]) != set(FIT_SEEDS)
         or tuple(model["stages"]) != STAGES
         or not model.get("directional")
+        or bool(model.get("continuous")) != continuous
     ):
         raise ValueError(
             "Stored trajectory differs from expected parent CNN or seed split"
         )
-    dest = output / (PRIMARY + ".json")
+    dest = output / (name + ".json")
 
     def calibration():
         seen = set()
+        training_ics = {r["ic"] for r in parent["training"].get("cases", [])}
         for r in spectral_rows():
             if r["seed"] not in SPECTRAL_SEEDS or r["doses"] != 32:
                 raise ValueError("Unregistered spectral calibration field")
+            if r.get("ic") in training_ics:
+                raise ValueError("Spectral calibration overlaps a training IC")
             seen.add((r["seed"], r["arm"]))
             yield r
         if seen != {(s, a) for s in SPECTRAL_SEEDS for a in data.ARMS}:
@@ -203,15 +265,25 @@ def fit(output: Path, spectral_rows: Callable) -> None:
         or fixed["readout"] != model["readout"]
         or tuple(fixed["stages"]) != STAGES
         or not fixed.get("directional")
+        or bool(fixed.get("continuous")) != continuous
     ):
         raise ValueError("Final spatial checkpoint has a different registered split")
 
 
 def ready(output: Path, enabled: bool) -> bool:
     """Return whether all requested predictions have a fitted checkpoint."""
-    return (output / "emulator.json").is_file() and (
-        not enabled or all((output / (name + ".json")).is_file() for name in MODELS)
-    )
+    if not (output / "emulator.json").is_file():
+        return False
+    if not enabled:
+        return True
+    cfg = output / "campaign.json"
+    if (
+        cfg.is_file()
+        and data.read_result(cfg).get("continuous")
+        and CANDIDATE not in methods(output)
+    ):
+        return False
+    return all((output / (name + ".json")).is_file() for name in MODELS)
 
 
 def adopt(output: Path, trained: Path, *, revision: str) -> None:
@@ -219,16 +291,26 @@ def adopt(output: Path, trained: Path, *, revision: str) -> None:
     from . import island_distilled_gadi_train as standalone
 
     cfg = data.read_result(trained / "campaign.json")
+    trial = bool(cfg.get("continuous"))
     if (
         not cfg.get("spatial")
         or cfg["revision"] != revision
+        or trial != (CANDIDATE in methods(trained))
+        or (
+            (output / "campaign.json").is_file()
+            and trial
+            != bool(data.read_result(output / "campaign.json").get("continuous"))
+        )
         or not standalone._done(trained)
     ):
         raise ValueError(
             "The specified standalone training run has different or incomplete weights"
         )
-    for filename in ("emulator.json", PRIMARY + ".json"):
+    for name in ("emulator", *methods(trained)):
+        filename = name + ".json"
         want, _ = dispatch(trained / filename)
+        if bool(want.get("continuous")) != (name == CANDIDATE):
+            raise ValueError("Unexpected trajectory variant for " + filename)
         dest = output / filename
         if dest.exists():
             if dispatch(dest)[0]["sha256"] != want["sha256"]:

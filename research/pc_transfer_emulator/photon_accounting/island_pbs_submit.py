@@ -34,6 +34,8 @@ def _has_spatial_campaign(root: Path, revision: str) -> bool:
 
 def campaign_revision(args):
     """Keep partial and active PBS campaigns at their original scientific output path."""
+    if args.action.startswith("spatial-candidate"):
+        return args.revision
     if owner := getattr(args, "recovery_owner", None):
         return owner.parent.name
     if not args.action.startswith("spatial") and args.action != "train-spatial":
@@ -74,11 +76,20 @@ def campaign_revision(args):
     return origins[0] if origins else args.revision
 
 
+def _output(args) -> Path:
+    root = args.root / campaign_revision(args)
+    if args.action.startswith("spatial-candidate"):
+        return root / "spatial-candidate"
+    if args.action.startswith("spatial") or args.action == "train-spatial":
+        return root / "spatial"
+    return root
+
+
 def _resolve_runtime(args) -> Path:
     """Locate the native environment from the same campaign used for PBS submission."""
     root = args.root / campaign_revision(args)
     spatial = args.action.startswith("spatial") or args.action == "train-spatial"
-    owner = root / "spatial" if spatial else root
+    owner = _output(args)
     alternate = root if spatial else root / "spatial"
     manifests = [owner / "train" / "campaign.json", owner / "campaign.json"]
     if args.action.startswith("spatial-quick"):
@@ -87,6 +98,10 @@ def _resolve_runtime(args) -> Path:
         plan = folder / "reference_plan.json"
         if plan.is_file():
             manifests.append(Path(read(plan)["study"]) / "campaign.json")
+    if args.action == "spatial-candidate":
+        manifests.append(
+            args.root / PRIOR_SPATIAL / "spatial" / "train" / "campaign.json"
+        )
     manifests.extend(
         [
             alternate / "train" / "campaign.json",
@@ -138,12 +153,29 @@ def status(output, training):
                 sys.stdout.write(
                     f"Scored {present}/{result['expected']}. Report: {receipt}\n"
                 )
+                if "full_release_passed" in result:
+                    sys.stdout.write(
+                        f"full_release_passed={result['full_release_passed']}\n"
+                    )
+                for variant in ("trajectory", "continuous"):
+                    row = result.get("summary", {}).get(variant)
+                    if not row or "primary_spectra" not in row:
+                        continue
+                    power = row["primary_spectra"]
+                    sys.stdout.write(
+                        f"{variant}  MAE={row['mean_mae']:.6g}  "
+                        f"response={row['source_response_passed']}/{row['fields']}  "
+                        f"islands={row['stable_islands_found']}/{row['stable_islands']}  "
+                        f"false={row['false_islands']}  "
+                        f"primary={power['measurable_passed']}/{power['measurable_fields']}  "
+                        f"reserve={row['reserve_passed']}/{row['fields']}\n"
+                    )
                 return
     reset = output / "reset_status.json"
-    if not training and reset.exists():
-        controller = output / "recovery_state.json"
+    controller = output / "recovery_state.json"
+    if not training and (reset.exists() or controller.is_file()):
         state = read(controller) if controller.is_file() else {}
-        phase = state.get("phase", read(reset)["phase"])
+        phase = state.get("phase") or read(reset)["phase"]
         sys.stdout.write(
             f"Recovery: {phase}. Recorded active workers: {len(state.get('active', {}))}.\n"
         )
@@ -174,6 +206,13 @@ def status(output, training):
         sys.stdout.write(f"Saved field scores: {count}\n")
 
 
+def _require_controller():
+    from .island_pbs_recovery import CURRENT
+
+    if CURRENT.get() is None:
+        raise RuntimeError("Candidate submission requires the bounded PBS controller")
+
+
 def submit(args):
     """Build the train, reference and evaluation dependencies from registered paths."""
     from . import island_distilled_gadi as g
@@ -181,10 +220,11 @@ def submit(args):
 
     root = args.root
     science_revision = campaign_revision(args)
-    output = root / science_revision
+    output = _output(args)
     spatial = args.action.startswith("spatial") or args.action == "train-spatial"
-    if spatial:
-        output = output / "spatial"
+    candidate = args.action == "spatial-candidate"
+    if candidate:
+        _require_controller()
     trained = output / "train"
     study, work, previous, angular = args.study, args.work, args.previous, args.angular
     runtime = args.runtime
@@ -206,6 +246,10 @@ def submit(args):
     def training(reference_jobs=None):
         # Reuse archived labels and any original production fit already in flight.
         reuse = root / PRIOR_BASE / "train"
+        if candidate:
+            prior = root / PRIOR_SPATIAL / "spatial" / "train"
+            if (prior / "campaign.json").is_file():
+                reuse = prior
         return train.submit(
             trained,
             study,
@@ -215,6 +259,7 @@ def submit(args):
             upgraded=spatial,
             reuse_train=reuse,
             shared_reference_jobs=reference_jobs,
+            **({"continuous": True} if candidate else {}),
         )
 
     if args.action.endswith("predict"):
@@ -264,7 +309,9 @@ def submit(args):
     quick = args.action.startswith("spatial-quick")
     if quick:
         output = output / "late-only"
-    if getattr(args, "recovery_owner", None):
+    if getattr(args, "recovery_owner", None) or (
+        candidate and (output / "reference_plan.json").is_file()
+    ):
         bound = g.data.read_result(output / "reference_plan.json")
         study, work, previous, fine, coarse = (
             Path(bound[key]) for key in ("study", "work", "previous", "fine", "coarse")
@@ -292,6 +339,8 @@ def submit(args):
         "coarse": str(coarse),
         "trained": str(trained),
     }
+    if candidate:
+        cfg["continuous"] = True
     ref_jobs = refs.schedule_references(
         args.repo,
         study,
@@ -370,6 +419,8 @@ def main():
             "spatial",
             "spatial-run",
             "spatial-submit",
+            "spatial-candidate",
+            "spatial-candidate-status",
             "spatial-quick",
             "spatial-quick-submit",
             "spatial-reset",
@@ -391,14 +442,22 @@ def main():
         sys.stdout.write(f"{_resolve_runtime(args)}\n")
         return
     if args.action.endswith("status"):
-        out = args.root / campaign_revision(args)
-        if args.action.startswith("spatial"):
-            out /= "spatial"
+        out = _output(args)
         if "quick" in args.action:
             out /= "late-only"
         if "train" in args.action:
             out /= "train"
         status(out, "train" in args.action)
+        return
+    if args.action == "spatial-candidate":
+        from .island_pbs_recovery import recover
+
+        output = _output(args).resolve()
+        with _controller_lock(output):
+            sys.stdout.write(f"Paired candidate campaign: {output}\n")
+            sys.stdout.flush()
+            recover(args, output)
+            status(output, False)
         return
     if args.action in (
         "spatial-reset",

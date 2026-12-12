@@ -167,9 +167,15 @@ def test_prediction_queues_without_opening_native_arrays(batch, tmp_path, monkey
 def test_empty_status_does_not_submit(batch):
     """Report empty campaign state without reserving any compute resources."""
     run, jobs = batch
-    for action in ("spatial-status", "spatial-train-status"):
+    for action in (
+        "spatial-status",
+        "spatial-train-status",
+        "spatial-candidate-status",
+    ):
         result = run(action)
         assert result.returncode == 0, result.stdout + result.stderr
+        if action == "spatial-candidate-status":
+            assert "/spatial-candidate" in result.stdout
     assert not jobs()
 
 

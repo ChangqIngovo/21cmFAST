@@ -2,9 +2,11 @@
 
 import argparse
 import json
+import math
 import sys
 import time
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 from statistics import median
@@ -261,14 +263,54 @@ def inputs_for(
     return s, c, fine, coarse, ledger["escaped"] + ledger["pending"], coords, {}
 
 
+@dataclass(frozen=True)
+class _ScaledPredictor:
+    """Pair standalone inference with an optimized same-source perturbation sweep."""
+
+    predict: Callable
+    predict_scales: Callable
+
+    def __call__(self, s, c):
+        return self.predict(s, c)
+
+    def sweep(self, s, c):
+        """Time the first prediction and the full sweep including anchor setup."""
+        start = time.perf_counter()
+        results = iter(self.predict_scales(s, c, FACTORS))
+        first = next(results)
+        cold = time.perf_counter() - start
+        samples = [first, *results]
+        elapsed = time.perf_counter() - start
+        if len(samples) != len(FACTORS):
+            raise ValueError("Incomplete source multiplier sweep")
+        fields = [field for field, _ in samples]
+        if any(
+            x.shape != c.shape or not np.isfinite(x).all() or x.min() < 0 or x.max() > 1
+            for x in fields
+        ):
+            raise ValueError("Invalid field in source multiplier sweep")
+        return samples[FACTORS.index(1.0)], {
+            "response": scoring.response_metrics(fields),
+            "first_scale": FACTORS[0],
+            "cold_wall_seconds": cold,
+            "sweep_wall_seconds": elapsed,
+            "amortized_wall_seconds": elapsed / len(samples),
+        }
+
+
 def score_case(case: Case, predictors: dict[str, Callable], inputs: tuple) -> dict:
     """Measure two warm predictions per method and evaluate all registered field gates."""
     _, _, _, z, _ = case
     s, c, fine, coarse, reserve, coords, ident = inputs
     nominals, metrics = {}, {}
-    for predict in predictors.values():
+    sweeps = {}
+    for name, predict in predictors.items():
+        if isinstance(predict, _ScaledPredictor):
+            nominals[name], sweeps[name] = predict.sweep(s, c)
+    for name, predict in predictors.items():
         # Warm up compilation and feature caches outside the paired timings.
-        predict(s, c)
+        if name not in sweeps:
+            predict(s, c)
     walls = {name: [] for name in predictors}
     for order in (tuple(predictors), tuple(reversed(predictors))):
         for name in order:
@@ -279,14 +321,23 @@ def score_case(case: Case, predictors: dict[str, Callable], inputs: tuple) -> di
                 x, nominals[name][0], atol=1e-12, rtol=0
             ):
                 raise ArithmeticError("Repeated inference changed the prediction")
+            if name in sweeps and not math.isclose(
+                audit["predicted_unabsorbed"],
+                nominals[name][1]["predicted_unabsorbed"],
+                rel_tol=1e-12,
+                abs_tol=1e-12,
+            ):
+                raise ArithmeticError("Repeated inference changed the reserve")
             nominals[name] = x, audit
     for name, predict in predictors.items():
         x, audit = nominals[name]
         d = scoring.assess(x, fine, coarse, s, c, z, 256.0, audit, reserve)
-        varied = [x if f == 1 else predict(f * s, c)[0] for f in FACTORS]
+        if name not in sweeps:
+            varied = [x if f == 1 else predict(f * s, c)[0] for f in FACTORS]
+            sweeps[name] = {"response": scoring.response_metrics(varied)}
         metrics[name] = {
             **d,
-            "response": scoring.response_metrics(varied),
+            **sweeps[name],
             "wall_seconds": walls[name],
             "median_wall_seconds": median(walls[name]),
             "prediction_sha256": data.teacher._digest(x),
@@ -334,12 +385,19 @@ def _models(previous: Path, work: Path, output: Path) -> tuple[dict, dict, dict]
         "front": prior["model_sha256"],
         "distilled": data.teacher._checksum(student),
     }
-    if data.read_result(output / "campaign.json").get("spatial"):
-        for name in spatial.MODELS:
+    cfg = data.read_result(output / "campaign.json")
+    if cfg.get("spatial"):
+        for name in spatial.methods(output):
             m = spatial.module(name).load(output / (name + ".json"))
             if m["parent"]["sha256"] != student["sha256"]:
                 raise ValueError("Spatial fit differs from parent CNN")
+            if bool(m.get("continuous")) != (name == spatial.CANDIDATE):
+                raise ValueError(
+                    "Spatial checkpoint does not match the requested method"
+                )
             identity[name] = m["sha256"]
+        if cfg.get("continuous") and spatial.CANDIDATE not in identity:
+            raise ValueError("Campaign requires a continuous checkpoint")
     return student, prior, identity
 
 
@@ -459,26 +517,185 @@ def _worker(output: Path, task: str, threads: int):
                 "front": partial(legacy.forecast, prior, threads=threads, **geo),
                 "distilled": partial(emulator.predict, student, **geo),
             }
+            inputs = inputs_for(case, study, work, fine, coarse)
             if cfg.get("spatial"):
-                for name in spatial.MODELS:
-                    api = spatial.module(name)
-                    m = api.load(output / (name + ".json"))
-                    predictions[name] = partial(api.predict, m, **geo)
-            row = score_case(
-                case, predictions, inputs_for(case, study, work, fine, coarse)
-            )
+                predictions.update(
+                    _spatial_predictors(output, identity, geo, case, inputs[-1])
+                )
+            row = score_case(case, predictions, inputs)
             _save(
                 dest / (case_id(case) + ".json"),
                 data.signed({**row, "identity": identity}),
             )
 
 
+def _spatial_predictors(output, identity, geo, case, sources):
+    """Load precisely the spatial weights recorded by this score worker."""
+    predictors = {}
+    for name in (*spatial.MODELS, spatial.CANDIDATE):
+        if name not in identity:
+            continue
+        api = spatial.module(name)
+        model = api.load(output / (name + ".json"))
+        if identity[name] != model["sha256"]:
+            raise ValueError("Spatial checkpoint changed during evaluation")
+        predict = partial(api.predict, model, **geo)
+        if name == spatial.CANDIDATE:
+            if case[0] != "historical":
+                _check_held_out(model, sources.get("initial_density_sha256"))
+            predict = _ScaledPredictor(
+                predict, partial(api.predict_scales, model, **geo)
+            )
+        predictors[name] = predict
+    return predictors
+
+
+def _check_held_out(model, ic):
+    """Reject a held-out initial density used to fit or calibrate the candidate."""
+    fitted = {r["ic"] for r in model["parent"]["training"]["cases"]}
+    calibrated = set(model["spectral_initial_conditions"])
+    if not ic or not fitted or not calibrated or ic in fitted | calibrated:
+        raise ValueError("Missing or overlapping held-out initial conditions")
+
+
+def _joint_power_bound(score):
+    """Bound the larger fractional error attainable at the predicted neutral mass."""
+    power = score["power"]
+    b, t = score["mass_xhi"], score["reference_mass_xhi"]
+    if (
+        min(b, t) <= 0
+        or power["reference_within_one_ulp_of_ionized"]
+        or power["prediction_within_one_ulp_of_ionized"]
+        or not any(q["primary"] and q["reference_power"] > 0 for q in power["bins"])
+    ):
+        return None
+    # The normalized ratio equals the raw ratio times (t / b)^2. Equal and
+    # opposite signed errors minimize their maximum at fixed neutral mass.
+    scale = max(b, t)
+    x, y = (b / scale) ** 2, (t / scale) ** 2
+    bound = abs(x - y) / (x + y)
+    return {
+        "neutral_mass_ratio": b / t,
+        "optimal_raw_power_ratio": 2 * x / (x + y),
+        "min_joint_fractional_error": bound,
+        "mass_compatible_with_power_tol": bound <= scoring.POWER_TOL,
+    }
+
+
+def _primary_spectra(scores: list[dict]) -> dict:
+    """Separate measurable 5% tests from matched zero shells and ionized endpoints."""
+    size = data.GEOMETRY["dimension"]
+    width = 2 * math.pi / data.GEOMETRY["box_len"]
+    expected = [(i, 4 * i + 2 <= size) for i in range(1, size // 2 + 1)]
+    measured = passed = floor = zero = missing = undefined = 0
+    raw, normalized = [], []
+    valid = True
+    for score in scores:
+        power = score["power"]
+        shells = power["bins"]
+        actual = [(math.floor(q["k"] / width + 0.5), q["primary"]) for q in shells]
+        if actual != expected or any(q["modes"] <= 0 for q in shells):
+            missing += 1
+            valid = False
+            continue
+        if power["reference_within_one_ulp_of_ionized"]:
+            floor += 1
+            valid &= power["prediction_within_one_ulp_of_ionized"]
+            continue
+        ok = True
+        observable = False
+        for q in shells:
+            if not q["primary"]:
+                continue
+            if q["reference_power"] == 0:
+                ok &= q["prediction_power"] == 0
+                continue
+            observable = True
+            a, b = q["signed_raw"], q["signed_normalized"]
+            if not all(v is not None and math.isfinite(v) for v in (a, b)):
+                undefined += 1
+                ok = False
+                continue
+            raw.append(abs(a))
+            normalized.append(abs(b))
+            ok &= max(abs(a), abs(b)) <= scoring.POWER_TOL
+        if observable:
+            measured += 1
+            passed += int(ok)
+        else:
+            zero += 1
+        valid &= ok
+    return {
+        "tolerance": scoring.POWER_TOL,
+        "primary_shells_per_field": sum(primary for _, primary in expected),
+        "measurable_fields": measured,
+        "measurable_passed": passed,
+        "ionized_endpoint_fields": floor,
+        "zero_primary_power_fields": zero,
+        "incomplete_shell_fields": missing,
+        "undefined_positive_reference_shells": undefined,
+        "worst_raw_error": max(raw, default=None),
+        "worst_normalized_error": max(normalized, default=None),
+        "pass": bool(valid and measured),
+    }
+
+
+def _coverage(rows, contrasts, histories, selected):
+    """Check the full registered design, distinct initial conditions and path controls."""
+    registered = list(cases(True))
+    counts = {}
+    for cohort in dict.fromkeys(case[0] for case in registered):
+        counts[cohort] = {
+            "completed": sum(case[0] == cohort for case, _ in rows),
+            "expected": sum(case[0] == cohort for case in registered),
+        }
+    ic, controls = {}, {}
+    for (group, seed, arm, _z, _p), row in rows:
+        src = row["sources"]
+        if group == "historical":
+            controls.setdefault(arm, set()).add((src["source"], src["capacity"]))
+        else:
+            ic.setdefault(seed, set()).add(src.get("initial_density_sha256"))
+    seeds = {c[1] for c in registered if c[0] != "historical"}
+    unique = {s: next(iter(v)) for s, v in ic.items() if len(v) == 1 and all(v)}
+    steps = sum(len(h[selected]["steps"]) for h in histories.values())
+    expected_steps = len(data.HISTORY_SEEDS) * (len(data.EPOCHS) - 1) * len(data.ARMS)
+    return {
+        "cohorts": counts,
+        "slope_pairs": len(contrasts),
+        "expected_slope_pairs": len(registered) // len(data.ARMS),
+        "adjacent_steps": steps,
+        "expected_adjacent_steps": expected_steps,
+        "missing_or_mixed_initial_conditions": sorted(seeds - unique.keys()),
+        "distinct_initial_conditions": len(set(unique.values())),
+        "expected_initial_conditions": len(seeds),
+        "same_path_inputs": controls.keys() == set(data.ARMS)
+        and all(len(v) == 1 for v in controls.values()),
+        "complete_source_sweep": bool(rows)
+        and all(tuple(r["source_multipliers"]) == FACTORS for _, r in rows),
+    }
+
+
 def report(output: Path, identity: dict | None, *, write: bool) -> dict:
     """Aggregate all fields, paired slope contrasts, and adjacent-redshift changes."""
     missing, rows, pairs = [], [], {}
     cfg = data.read_result(output / "campaign.json")
-    methods = (*METHODS, *spatial.MODELS) if cfg.get("spatial") else METHODS
-    selected = spatial.PRIMARY if cfg.get("spatial") else "distilled"
+    methods, selected = METHODS, "distilled"
+    if cfg.get("spatial"):
+        # A report worker can use the sealed adoption record without opening weights.
+        if identity:
+            candidates = (*spatial.MODELS, spatial.CANDIDATE)
+            methods = (*METHODS, *(n for n in candidates if n in identity))
+            selected = (
+                spatial.CANDIDATE if spatial.CANDIDATE in identity else spatial.PRIMARY
+            )
+            if cfg.get("continuous") and spatial.CANDIDATE not in identity:
+                raise ValueError("Campaign requires a continuous checkpoint")
+            if spatial.PRIMARY not in methods or set(methods) != set(identity):
+                raise ValueError("Incompatible spatial model identity")
+        else:
+            methods = (*METHODS, *spatial.methods(output))
+            selected = spatial.selected(output)
     metrics = {n: [] for n in methods}
     failed = {n: [] for n in methods}
     full = cfg["multi_epoch"]
@@ -488,6 +705,8 @@ def report(output: Path, identity: dict | None, *, write: bool) -> dict:
         if not row:
             missing.append(case_id(case))
             continue
+        if row["methods"].keys() != set(methods):
+            raise ValueError(f"Score has the wrong methods for {case_id(case)}")
         rows.append((case, row))
         pairs.setdefault((cohort, seed, z, p), {})[arm] = row["methods"]
         for name in methods:
@@ -537,12 +756,46 @@ def report(output: Path, identity: dict | None, *, write: bool) -> dict:
         if ds:
             summary[n] = {
                 "fields": len(ds),
+                **{
+                    "median_" + kind: median(d[kind] for d in ds)
+                    for kind in (
+                        "cold_wall_seconds",
+                        "sweep_wall_seconds",
+                        "amortized_wall_seconds",
+                    )
+                    if all(kind in d for d in ds)
+                },
                 "mean_mae": float(np.mean([d["mae"] for d in ds])),
                 "mean_rmse": float(np.mean([d["rmse"] for d in ds])),
                 "all_shells_power_passed": sum(d["power"]["pass"] for d in ds),
                 "primary_power_passed": sum(d["power"]["primary_pass"] for d in ds),
-                "grid_passed": sum(d["gates"]["grid"] for d in ds),
-                "objects_passed": sum(d["gates"]["objects"] for d in ds),
+                "primary_spectra": _primary_spectra(ds),
+                **{
+                    key + "_passed": sum(d["gates"][key] for d in ds)
+                    for key in (
+                        "global_mean",
+                        "grid",
+                        "objects",
+                        "reserve",
+                        "ledger",
+                        "endpoint",
+                    )
+                },
+                **{
+                    key + "_passed": sum(d["response"][key] for d in ds)
+                    for key in ("monotone", "contracting")
+                },
+                "source_response_passed": sum(d["response"]["pass"] for d in ds),
+                "worst_reserve_error_per_H": max(
+                    abs(d["reserve_error_per_H"]) for d in ds
+                ),
+                "slope_pairs": len(contrasts),
+                **{
+                    quantity + "_slope_passed": sum(
+                        c["models"][n][quantity]["pass"] for c in contrasts
+                    )
+                    for quantity in ("volume", "mass")
+                },
                 "stable_islands_found": sum(
                     d["islands"]["stable_teacher_islands_recovered"] for d in ds
                 ),
@@ -603,6 +856,24 @@ def report(output: Path, identity: dict | None, *, write: bool) -> dict:
         }
         for seed in (data.HISTORY_SEEDS if full else ())
     }
+    coverage = _coverage(rows, contrasts, histories, selected)
+    scoped_pass = bool(rows) and not missing and not failed[selected]
+    release = {
+        "full_scope": full,
+        "all_scientific_gates": scoped_pass,
+        "all_cohorts": all(
+            v["completed"] == v["expected"] for v in coverage["cohorts"].values()
+        ),
+        "all_slope_pairs": coverage["slope_pairs"] == coverage["expected_slope_pairs"],
+        "all_adjacent_steps": coverage["adjacent_steps"]
+        == coverage["expected_adjacent_steps"],
+        "initial_conditions": coverage["distinct_initial_conditions"]
+        == coverage["expected_initial_conditions"]
+        and not coverage["missing_or_mixed_initial_conditions"],
+        "same_path_inputs": coverage["same_path_inputs"],
+        "complete_source_sweep": coverage["complete_source_sweep"],
+        "primary_spectra": bool(rows) and summary[selected]["primary_spectra"]["pass"],
+    }
     result = {
         "schema": "paired-distilled-L256-v1",
         "scope": "full" if full else "late-only",
@@ -619,10 +890,19 @@ def report(output: Path, identity: dict | None, *, write: bool) -> dict:
         "summary": summary,
         "failed_gates": failed,
         "slopes": contrasts,
+        "joint_power_bounds": {
+            case_id(case): {
+                name: _joint_power_bound(row["methods"][name]) for name in methods
+            }
+            for case, row in rows
+        },
         "adjacent_redshift_steps": histories,
         "median_distilled_over_front_wall": elapsed,
         "median_over_distilled_wall": relative,
-        "all_scientific_gates_pass": not missing and not failed[selected],
+        "all_scientific_gates_pass": scoped_pass,
+        "validation_coverage": coverage,
+        "full_release_checks": release,
+        "full_release_passed": all(release.values()),
         "at_least_as_fast_as_front": (
             median(
                 r["methods"][selected]["median_wall_seconds"]
@@ -788,6 +1068,7 @@ def schedule_after_training(
                 record["complete"]
                 and record["output"] == str(output)
                 and record["model_identity"] == adopted
+                and (not cfg["multi_epoch"] or "full_release_passed" in record)
                 and record["expected"] == record["completed"] == len(registered)
                 and not record["missing"]
                 and not pending
