@@ -74,7 +74,37 @@ CONFIRMATION_CASES = {
     )
     for arm in epochs.ARMS
 }
-_PANELS = ("legacy", "structure", "endpoints", "blind", "epochs", "confirmation")
+PROSPECTIVE_CASES = {
+    f"{seed}_{arm}_z{z:g}_E{e:.3f}": (seed, arm, z, e)
+    for seed, z, e in (
+        (119807011, 6.5, 0.85),
+        (119807029, 6.5, 0.93),
+        (119807043, 6.5, 1.005),
+        (119807057, 6.5, 1.017),
+        (119807069, 6.5, 1.022),
+        (119807081, 8.0, 0.55),
+    )
+    for arm in epochs.ARMS
+} | {
+    f"{seed}_N16_z6.5_E0.870": (seed, "N16", 6.5, 0.87)
+    for seed in (119807097, 119807109)
+}
+HISTORY_CASES = {
+    f"{seed}_{arm}_z{z:g}_E{e:.3f}": (seed, arm, z, e)
+    for seed in (119808019, 119808043)
+    for arm in epochs.ARMS
+    for z, e in epochs.EPOCHS
+}
+_PANELS = (
+    "legacy",
+    "structure",
+    "endpoints",
+    "blind",
+    "epochs",
+    "confirmation",
+    "prospective_v2",
+    "history_v2",
+)
 _PREDICTORS = {
     "native": "island_distilled_emulator",
     "topology": "island_topology_readout",
@@ -92,6 +122,8 @@ def _cases(panel: str) -> dict:
         "blind": BLIND_CASES,
         "epochs": EPOCH_CASES,
         "confirmation": CONFIRMATION_CASES,
+        "prospective_v2": PROSPECTIVE_CASES,
+        "history_v2": HISTORY_CASES,
     }[panel]
 
 
@@ -130,6 +162,8 @@ def _checkpoint(root: Path, case: tuple, order: int) -> Path:
             | BLIND_CASES
             | EPOCH_CASES
             | CONFIRMATION_CASES
+            | PROSPECTIVE_CASES
+            | HISTORY_CASES
         ).items():
             if item == case:
                 return root / name / f"d{order}"
@@ -201,6 +235,12 @@ def _implementation(model: dict, predictor: ModuleType = emulator) -> dict:
             f"{__package__}.island_front_model",
             "research.pc_field_emulator.evaluation",
         )
+    if "geometry" in model:
+        names += (f"{__package__}.island_geometry_model",)
+        if "shadow" in model["geometry"]:
+            names += (f"{__package__}.island_shadow_features",)
+    if "conditional" in parent.get("inventory", {}):
+        names += (f"{__package__}.island_conditional_inventory",)
     return {name: _hash(Path(importlib.util.find_spec(name).origin)) for name in names}
 
 

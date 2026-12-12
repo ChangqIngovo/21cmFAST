@@ -1,0 +1,93 @@
+{
+  "model": "ff5ae62f6d21ae04bc98257b5f0b8d262d3c895d4b8afa3e26a27ea486f8369e",
+  "sweeps": [
+    {
+      "arm": "dense",
+      "max_bound_excess": 0.0,
+      "max_ledger": 1.7094310721717937e-14,
+      "max_local_increase": 1.513659819599737e-16,
+      "min_absorption_change": 0.0,
+      "min_reserve_change": -5.421010862427522e-18,
+      "queries": 130,
+      "reversals_gt_1e-9": 0,
+      "seed": 169805283
+    },
+    {
+      "arm": "diffuse",
+      "max_bound_excess": 0.0,
+      "max_ledger": 1.0885008646928199e-13,
+      "max_local_increase": 0.0,
+      "min_absorption_change": -2.220446049250313e-16,
+      "min_reserve_change": 0.0,
+      "queries": 130,
+      "reversals_gt_1e-9": 0,
+      "seed": 169805290
+    },
+    {
+      "arm": "dense",
+      "max_bound_excess": 0.0,
+      "max_ledger": 1.975365536291754e-15,
+      "max_local_increase": 0.0,
+      "min_absorption_change": 0.0,
+      "min_reserve_change": -3.5236570605778894e-18,
+      "queries": 130,
+      "reversals_gt_1e-9": 0,
+      "seed": 169805297
+    },
+    {
+      "arm": "diffuse",
+      "max_bound_excess": 0.0,
+      "max_ledger": 8.427639012001393e-15,
+      "max_local_increase": 0.0,
+      "min_absorption_change": 0.0,
+      "min_reserve_change": 1.8431436932253575e-18,
+      "queries": 130,
+      "reversals_gt_1e-9": 0,
+      "seed": 169805304
+    },
+    {
+      "arm": "dense",
+      "max_bound_excess": 0.0,
+      "max_ledger": 1.63334210251994e-14,
+      "max_local_increase": 0.0,
+      "min_absorption_change": -1.1102230246251565e-16,
+      "min_reserve_change": -5.551115123125783e-17,
+      "queries": 130,
+      "reversals_gt_1e-9": 0,
+      "seed": 169805311
+    },
+    {
+      "arm": "diffuse",
+      "max_bound_excess": 0.0,
+      "max_ledger": 1.9242386275954843e-14,
+      "max_local_increase": 2.714842098726489e-18,
+      "min_absorption_change": 0.0,
+      "min_reserve_change": -1.463672932855431e-18,
+      "queries": 130,
+      "reversals_gt_1e-9": 0,
+      "seed": 169805318
+    },
+    {
+      "arm": "dense",
+      "max_bound_excess": 0.0,
+      "max_ledger": 1.5189841843111366e-15,
+      "max_local_increase": 0.0,
+      "min_absorption_change": -2.220446049250313e-16,
+      "min_reserve_change": -5.551115123125783e-17,
+      "queries": 130,
+      "reversals_gt_1e-9": 0,
+      "seed": 169805325
+    },
+    {
+      "arm": "diffuse",
+      "max_bound_excess": 0.0,
+      "max_ledger": 1.3267246459433519e-14,
+      "max_local_increase": 0.0,
+      "min_absorption_change": 0.0,
+      "min_reserve_change": -1.1102230246251565e-16,
+      "queries": 130,
+      "reversals_gt_1e-9": 0,
+      "seed": 169805332
+    }
+  ]
+}

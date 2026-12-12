@@ -39,12 +39,16 @@ class Wave:
         self.path = path
         self.state = state
         self.probe = True
+        self.needed = None
 
     def permit(self, owner, name, deps, worker):
         """Only dispatch candidates whose input workers have already published receipts."""
         if any(deps):
             return False
         key = str(owner / name)
+        if self.needed is not None:
+            self.needed.add(key)
+            return False
         done = self.state["finished"].get(key)
         if done:
             raise RuntimeError(
@@ -142,6 +146,55 @@ def _wait(wave, sleep):
             return
         if active:
             sleep(POLL_SECONDS)
+
+
+def retry_geometry(args, output, *, planner=None, sleep=time.sleep):
+    """Explicitly retry missing receipts once, under the existing controller lock.
+
+    Finish reconciling the entire previous wave before probing. A failed exit
+    with a remaining receipt is ambiguous and stays blocked. The normal launch
+    path checks the shared task registry for a live job again before qsub.
+    """
+    from .island_pbs_submit import _output, submit
+
+    path = output / "recovery_state.json"
+    if not (
+        getattr(args, "retry_geometry", False)
+        and getattr(args, "geometry", False)
+        and args.action == "spatial-candidate"
+        and output == _output(args).resolve()
+        and path.is_file()
+    ):
+        raise ValueError("geometry-retry requires an existing geometry campaign")
+    state = json.loads(path.read_text())
+    if state["phase"] != "stopped":
+        raise ValueError("Use geometry-retry only after a stopped campaign")
+    wave = Wave(path, state)
+    while state["active"]:
+        _wait(wave, sleep)
+    wave.needed = set()
+    token = CURRENT.set(wave)
+    try:
+        (planner or submit)(args)
+    finally:
+        CURRENT.reset(token)
+    finished = state["finished"]
+    for key, row in finished.items():
+        if row["outcome"] != "exit 0" and key not in wave.needed:
+            raise RuntimeError(
+                f"{Path(key).name} failed with a receipt or is no longer requested. "
+                f"Inspect {row['log']} before retrying."
+            )
+    targets = sorted(wave.needed.intersection(finished))
+    state.setdefault("retry_history", []).append(
+        {
+            "error": state.pop("error", None),
+            "attempts": {key: finished.pop(key) for key in targets},
+        }
+    )
+    state["phase"] = "planning"
+    _save(path, state)
+    return recover(args, output, planner=planner, sleep=sleep)
 
 
 def recover(args, output, *, planner=None, sleep=time.sleep):

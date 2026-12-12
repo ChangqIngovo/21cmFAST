@@ -195,6 +195,12 @@ def curve(model, source, capacity, *, redshift, box_len, periods=8):
     """Construct a monotone 1-Lipschitz reserve curve reusable for source rescalings."""
     if model.get("schema") != SCHEMA:
         raise ValueError("Incompatible learned inventory coefficients")
+    if "conditional" in model:
+        from . import island_conditional_inventory as conditional
+
+        return conditional.curve(
+            model, source, capacity, redshift=redshift, box_len=box_len, periods=periods
+        )
     shape, energy = _columns(source, capacity, box_len, redshift, periods)
     # Sampling width in absolute E/H makes predictions invariant to how many
     # source amplitudes a caller requests in one batch.
@@ -248,6 +254,11 @@ def predict_mass(
     xs, ys, energy = curve(
         model, s, c, redshift=redshift, box_len=box_len, periods=periods
     )
+    return _mass_at(model, s, c, xs, ys, energy, redshift, box_len, periods)
+
+
+def _mass_at(model, s, c, xs, ys, energy, redshift, box_len, periods):
+    """Evaluate a prepared reserve curve for the same normalized source."""
     if energy == 0.0:
         return 1.0, 0.0
     atoms = c.sum(dtype=np.longdouble)

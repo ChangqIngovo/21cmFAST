@@ -196,6 +196,12 @@ def _gradients(x, upper, truth, weights):
         )
         / np.maximum(np.sum(importance * (upper > 0.001)), 1.0)
     )
+    return _backward(x, weights, (initial, states, last), grad)
+
+
+def _backward(x, weights, cache, grad):
+    """Reverse a cached CNN forward pass from a per-grid logit derivative."""
+    initial, states, last = cache
     grad = grad[..., None]
 
     def flat(a):

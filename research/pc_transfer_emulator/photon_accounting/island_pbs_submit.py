@@ -15,6 +15,7 @@ def read(path):
     return json.loads(path.read_text())
 
 
+CONTROL_REVISION = "8e868bbf369a9c5f4706e38b5519d53a40df0543"
 PRIOR_SPATIAL = "a93304020c23d7d4e87f297abcde48cb4a3dfe2b"
 PRIOR_BASE = "531281dd2b043bef5914fde22978616e0194de69"
 PARALLEL_SPATIAL = "dae014b270d5527e964de09daf16bcfd4b864914"
@@ -76,10 +77,26 @@ def campaign_revision(args):
     return origins[0] if origins else args.revision
 
 
+def _normalize_action(args):
+    """Keep geometry on the paired controller, with a separate output owner."""
+    if args.action in ("geometry-candidate", "geometry-retry", "geometry-status"):
+        args.geometry = True
+        args.retry_geometry = args.action == "geometry-retry"
+        args.action = (
+            "spatial-candidate-status"
+            if args.action.endswith("status")
+            else "spatial-candidate"
+        )
+
+
 def _output(args) -> Path:
     root = args.root / campaign_revision(args)
     if args.action.startswith("spatial-candidate"):
-        return root / "spatial-candidate"
+        return root / (
+            "geometry-candidate"
+            if getattr(args, "geometry", False)
+            else "spatial-candidate"
+        )
     if args.action.startswith("spatial") or args.action == "train-spatial":
         return root / "spatial"
     return root
@@ -99,6 +116,11 @@ def _resolve_runtime(args) -> Path:
         if plan.is_file():
             manifests.append(Path(read(plan)["study"]) / "campaign.json")
     if args.action == "spatial-candidate":
+        if getattr(args, "geometry", False):
+            manifests.extend(
+                args.root / rev / "spatial-candidate" / "train" / "campaign.json"
+                for rev in (args.revision, CONTROL_REVISION)
+            )
         manifests.append(
             args.root / PRIOR_SPATIAL / "spatial" / "train" / "campaign.json"
         )
@@ -124,7 +146,9 @@ def status(output, training):
     """Use small manifests and directory entries; only the PBS report job aggregates fields."""
     receipt = output / ("trained.json" if training else "summary.json")
     count = None
-    if receipt.is_file():
+    controller = output / "recovery_state.json"
+    state = read(controller) if controller.is_file() else {}
+    if receipt.is_file() and state.get("phase") != "stopped":
         result = read(receipt)
         if training:
             missing = [
@@ -157,7 +181,7 @@ def status(output, training):
                     sys.stdout.write(
                         f"full_release_passed={result['full_release_passed']}\n"
                     )
-                for variant in ("trajectory", "continuous"):
+                for variant in ("trajectory", "continuous", "geometry"):
                     row = result.get("summary", {}).get(variant)
                     if not row or "primary_spectra" not in row:
                         continue
@@ -172,9 +196,7 @@ def status(output, training):
                     )
                 return
     reset = output / "reset_status.json"
-    controller = output / "recovery_state.json"
-    if not training and (reset.exists() or controller.is_file()):
-        state = read(controller) if controller.is_file() else {}
+    if not training and (reset.exists() or state):
         phase = state.get("phase") or read(reset)["phase"]
         sys.stdout.write(
             f"Recovery: {phase}. Recorded active workers: {len(state.get('active', {}))}.\n"
@@ -213,6 +235,17 @@ def _require_controller():
         raise RuntimeError("Candidate submission requires the bounded PBS controller")
 
 
+def _candidate(args):
+    candidate = args.action == "spatial-candidate"
+    if args.action.startswith("geometry") or (
+        getattr(args, "geometry", False) and not candidate
+    ):
+        raise ValueError("Geometry must use the paired PBS controller")
+    if candidate:
+        _require_controller()
+    return candidate
+
+
 def submit(args):
     """Build the train, reference and evaluation dependencies from registered paths."""
     from . import island_distilled_gadi as g
@@ -222,9 +255,7 @@ def submit(args):
     science_revision = campaign_revision(args)
     output = _output(args)
     spatial = args.action.startswith("spatial") or args.action == "train-spatial"
-    candidate = args.action == "spatial-candidate"
-    if candidate:
-        _require_controller()
+    candidate = _candidate(args)
     trained = output / "train"
     study, work, previous, angular = args.study, args.work, args.previous, args.angular
     runtime = args.runtime
@@ -341,6 +372,12 @@ def submit(args):
     }
     if candidate:
         cfg["continuous"] = True
+    reuse_control = False
+    if getattr(args, "geometry", False):
+        from .island_geometry_gadi import control_training
+
+        cfg["geometry"] = True
+        reuse_control = control_training(root, output, cfg)
     ref_jobs = refs.schedule_references(
         args.repo,
         study,
@@ -358,7 +395,7 @@ def submit(args):
         raise ValueError(
             "Reference plan does not cover the registered validation fields"
         )
-    fit_job = training(ref_jobs.training_fields)
+    fit_job = None if reuse_control else training(ref_jobs.training_fields)
     job = g.schedule_after_training(
         output,
         cfg,
@@ -419,6 +456,9 @@ def main():
             "spatial",
             "spatial-run",
             "spatial-submit",
+            "geometry-candidate",
+            "geometry-retry",
+            "geometry-status",
             "spatial-candidate",
             "spatial-candidate-status",
             "spatial-quick",
@@ -438,6 +478,7 @@ def main():
     )
     parser.add_argument("forecast", nargs="*")
     args = parser.parse_args()
+    _normalize_action(args)
     if args.resolve_runtime:
         sys.stdout.write(f"{_resolve_runtime(args)}\n")
         return
@@ -450,13 +491,16 @@ def main():
         status(out, "train" in args.action)
         return
     if args.action == "spatial-candidate":
-        from .island_pbs_recovery import recover
+        from .island_pbs_recovery import recover, retry_geometry
 
         output = _output(args).resolve()
         with _controller_lock(output):
             sys.stdout.write(f"Paired candidate campaign: {output}\n")
             sys.stdout.flush()
-            recover(args, output)
+            if getattr(args, "retry_geometry", False):
+                retry_geometry(args, output)
+            else:
+                recover(args, output)
             status(output, False)
         return
     if args.action in (

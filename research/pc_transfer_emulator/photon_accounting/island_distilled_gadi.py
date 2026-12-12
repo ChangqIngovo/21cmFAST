@@ -17,6 +17,7 @@ from research.pc_transfer_emulator.gadi_campaign.submit import _save
 
 from . import island_front_compare as paired
 from . import island_front_path_model as front
+from . import island_geometry_gadi as geometry
 from . import island_history_steps as history
 from . import island_path_forecast as legacy
 from . import island_pbs_recovery as recovery
@@ -398,6 +399,9 @@ def _models(previous: Path, work: Path, output: Path) -> tuple[dict, dict, dict]
             identity[name] = m["sha256"]
         if cfg.get("continuous") and spatial.CANDIDATE not in identity:
             raise ValueError("Campaign requires a continuous checkpoint")
+        if cfg.get("geometry"):
+            control = spatial.module(spatial.CANDIDATE).load(output / "continuous.json")
+            identity[geometry.NAME] = geometry.identity(output, control)
     return student, prior, identity
 
 
@@ -408,6 +412,8 @@ def _adopted_identity(output: Path, cfg: dict) -> dict | None:
     receipt = data.read_result(path)
     if receipt["campaign_checksum"] != data.teacher._checksum(cfg):
         raise ValueError("Adopted weights belong to a different validation campaign")
+    if cfg.get("geometry") and geometry.NAME not in receipt["model_identity"]:
+        raise ValueError("Geometry model missing from adoption receipt")
     return receipt["model_identity"]
 
 
@@ -429,7 +435,12 @@ def _adopt_validation_models(output: Path, cfg: dict) -> None:
     runtime = json.loads((study / "campaign.json").read_text())["parent"]
     if Path(runtime).resolve() != Path(cfg["runtime"]).resolve():
         raise ValueError("Reference campaign uses a different native runtime")
-    spatial.adopt(output, Path(cfg["trained"]), revision=cfg["revision"])
+    trained = Path(cfg["trained"])
+    spatial.adopt(
+        output, trained, revision=cfg.get("control_revision", cfg["revision"])
+    )
+    if cfg.get("geometry"):
+        geometry.fit(output, trained)
     _, _, identity = _models(previous, work, output)
     campaign._pin(
         output / "adopted.json",
@@ -532,15 +543,15 @@ def _worker(output: Path, task: str, threads: int):
 def _spatial_predictors(output, identity, geo, case, sources):
     """Load precisely the spatial weights recorded by this score worker."""
     predictors = {}
-    for name in (*spatial.MODELS, spatial.CANDIDATE):
+    for name in (*spatial.MODELS, spatial.CANDIDATE, geometry.NAME):
         if name not in identity:
             continue
-        api = spatial.module(name)
+        api = spatial.module(spatial.CANDIDATE if name == geometry.NAME else name)
         model = api.load(output / (name + ".json"))
         if identity[name] != model["sha256"]:
             raise ValueError("Spatial checkpoint changed during evaluation")
         predict = partial(api.predict, model, **geo)
-        if name == spatial.CANDIDATE:
+        if name in (spatial.CANDIDATE, geometry.NAME):
             if case[0] != "historical":
                 _check_held_out(model, sources.get("initial_density_sha256"))
             predict = _ScaledPredictor(
@@ -676,26 +687,34 @@ def _coverage(rows, contrasts, histories, selected):
     }
 
 
+def _report_methods(output, cfg, identity):
+    """Select each campaign's preregistered model before opening scores."""
+    if not cfg.get("spatial"):
+        return METHODS, "distilled"
+    if cfg.get("geometry"):
+        methods = (*METHODS, *spatial.MODELS, spatial.CANDIDATE, geometry.NAME)
+        if identity and set(methods) != set(identity):
+            raise ValueError("Incomplete geometry comparison")
+        return methods, geometry.NAME
+    if not identity:
+        return (*METHODS, *spatial.methods(output)), spatial.selected(output)
+    candidates = (*spatial.MODELS, spatial.CANDIDATE)
+    methods = (*METHODS, *(n for n in candidates if n in identity))
+    if cfg.get("continuous") and spatial.CANDIDATE not in identity:
+        raise ValueError("Campaign requires a continuous checkpoint")
+    if spatial.PRIMARY not in methods or set(methods) != set(identity):
+        raise ValueError("Incompatible spatial model identity")
+    return (
+        methods,
+        spatial.CANDIDATE if spatial.CANDIDATE in identity else spatial.PRIMARY,
+    )
+
+
 def report(output: Path, identity: dict | None, *, write: bool) -> dict:
     """Aggregate all fields, paired slope contrasts, and adjacent-redshift changes."""
     missing, rows, pairs = [], [], {}
     cfg = data.read_result(output / "campaign.json")
-    methods, selected = METHODS, "distilled"
-    if cfg.get("spatial"):
-        # A report worker can use the sealed adoption record without opening weights.
-        if identity:
-            candidates = (*spatial.MODELS, spatial.CANDIDATE)
-            methods = (*METHODS, *(n for n in candidates if n in identity))
-            selected = (
-                spatial.CANDIDATE if spatial.CANDIDATE in identity else spatial.PRIMARY
-            )
-            if cfg.get("continuous") and spatial.CANDIDATE not in identity:
-                raise ValueError("Campaign requires a continuous checkpoint")
-            if spatial.PRIMARY not in methods or set(methods) != set(identity):
-                raise ValueError("Incompatible spatial model identity")
-        else:
-            methods = (*METHODS, *spatial.methods(output))
-            selected = spatial.selected(output)
+    methods, selected = _report_methods(output, cfg, identity)
     metrics = {n: [] for n in methods}
     failed = {n: [] for n in methods}
     full = cfg["multi_epoch"]
@@ -914,6 +933,8 @@ def report(output: Path, identity: dict | None, *, write: bool) -> dict:
             else None
         ),
     }
+    if cfg.get("geometry"):
+        result["geometry_vs_continuous"] = geometry.paired(rows)
     if write:
         _save(output / "summary.json", data.signed(result))
     sys.stdout.write(
@@ -1015,6 +1036,12 @@ def schedule_after_training(
     field_jobs: dict[Case, list[str]] | None = None,
 ) -> str | None:
     """Queue spatial validation behind pending PBS jobs without opening fields or weights."""
+    if cfg.get("geometry") and (
+        recovery.CURRENT.get() is None
+        or not cfg.get("continuous")
+        or not cfg.get("multi_epoch")
+    ):
+        raise ValueError("Geometry requires the full paired PBS controller")
     if not cfg.get("spatial") or not cfg.get("trained"):
         raise ValueError("Spatial validation requires its standalone training campaign")
     output = output.resolve()
@@ -1030,6 +1057,8 @@ def schedule_after_training(
             "PC_DISTILLED_RUNTIME": cfg["runtime"],
         }
         options = {"resources": metadata_resources} if metadata else {}
+        if task == "adopt" and cfg.get("geometry"):
+            options["resources"] = "ncpus=8,mem=40GB,jobfs=8GB,walltime=24:00:00"
         if task.startswith("report_join_"):
             options["resources"] = "ncpus=1,mem=1GB,jobfs=1GB,walltime=00:05:00"
         return campaign._launch(
@@ -1056,13 +1085,11 @@ def schedule_after_training(
         ]
         upstream = list(dict.fromkeys([*train_jobs, *reference_jobs]))
         adopted = _adopted_identity(output, cfg)
+        ready = spatial.ready(output, True) and (
+            not cfg.get("geometry") or (output / "geometry.json").is_file()
+        )
         summary = output / "summary.json"
-        if (
-            not upstream
-            and adopted is not None
-            and spatial.ready(output, True)
-            and summary.is_file()
-        ):
+        if not upstream and adopted is not None and ready and summary.is_file():
             record = data.read_result(summary)
             if (
                 record["complete"]
@@ -1076,8 +1103,8 @@ def schedule_after_training(
                 return None
 
         prepare = []
-        if upstream or adopted is None or not spatial.ready(output, True):
-            prepare.append(launch("adopt", upstream, metadata=True))
+        if upstream or adopted is None or not ready:
+            prepare.append(launch("adopt", upstream, metadata=not cfg.get("geometry")))
         wave = recovery.CURRENT.get()
         if wave and (prepare or any((field_jobs or {}).values())):
             return recovery.PENDING

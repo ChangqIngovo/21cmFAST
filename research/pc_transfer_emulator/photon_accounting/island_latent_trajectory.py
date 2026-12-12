@@ -543,17 +543,33 @@ def predict_scales(model, s, c, scales, *, redshift, box_len, periods=8):
     zero, one = np.zeros_like(c), np.ones_like(c)
     cache = {0.0: (one, 1.0)}
 
+    # A single reserve curve suffices for every node of this fixed source shape.
+    if "geometry" in model:
+        from .island_geometry_model import propose
+
+        xs, ys, _ = inventory.curve(model["parent"]["inventory"], s, c, **geom)
+
+    def budget(source):
+        head = model["parent"]["inventory"]
+        if "geometry" in model:
+            energy_at_scale = float(source.sum(dtype=np.longdouble) / atoms)
+            return inventory._mass_at(head, source, c, xs, ys, energy_at_scale, **geom)
+        return inventory.predict_mass(head, source, c, **geom)
+
     def node(e, left, right):
         if e not in cache:
             src = unit * e
             high, low = left[0], right[0]
-            m, _ = inventory.predict_mass(model["parent"]["inventory"], src, c, **geom)
+            m, _ = budget(src)
             if m == 0:
                 value = zero
             elif m == 1:
                 value = one
             else:
-                proposal, _ = _propose(model, src, c, **geom)
+                if "geometry" in model:
+                    proposal = propose(model, src, c, m, **geom)
+                else:
+                    proposal, _ = _propose(model, src, c, **geom)
                 high = np.minimum(high, local_bound(src, c, redshift, box_len))
                 value = _between(proposal, low, high, c, m)
                 if abs(np.average(value, weights=c) - m) > 1e-11:
@@ -567,9 +583,7 @@ def predict_scales(model, s, c, scales, *, redshift, box_len, periods=8):
         source = s * float(scale)
         emitted = source.sum(dtype=np.longdouble)
         e = float(emitted / atoms)
-        mass, reserve = inventory.predict_mass(
-            model["parent"]["inventory"], source, c, **geom
-        )
+        mass, reserve = budget(source)
         if mass in (0.0, 1.0):
             field = np.full_like(c, mass)
         else:
@@ -599,7 +613,7 @@ def predict_scales(model, s, c, scales, *, redshift, box_len, periods=8):
             {
                 **geom,
                 "model_sha256": model["sha256"],
-                "field_name": "continuous",
+                "field_name": "geometry" if "geometry" in model else "continuous",
                 "predicted_unabsorbed": float(unabsorbed),
                 "unabsorbed_per_H": reserve,
                 "predicted_absorbed": float(absorbed),
