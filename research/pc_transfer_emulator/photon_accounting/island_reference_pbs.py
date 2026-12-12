@@ -33,13 +33,15 @@ def _unique(*groups):
     return sorted({j for group in groups for j in group if j})
 
 
-def _check_v3_archives(work, late_only):
+def _check_v3_archives(work, late_only, *, training_ready=False):
     """Check retained companions of finished producers before submitting their consumers."""
     mode = "late" if late_only else "history"
     for phase in v3._plan(mode, v3.data.HISTORY_SEEDS):
         for task in phase:
             op = task[0]
             if op not in ("transport", "native"):
+                continue
+            if training_ready and task[1] in v3.data.SPLITS["train"]:
                 continue
             if (
                 op == "transport"
@@ -138,7 +140,17 @@ def _submit_v3(repo, study, work, cfg, task, deps):
     )
 
 
-def _plan_v3(repo, study, work, original_jobs, queue, late_only):
+def _plan_v3(
+    repo,
+    study,
+    work,
+    original_jobs,
+    queue,
+    late_only,
+    *,
+    labels_only=False,
+    training_ready=False,
+):
     cfg = v3._manifest(study, work)
     with successor._lock(work, "submit"):
         path = work / "campaign.json"
@@ -162,6 +174,10 @@ def _plan_v3(repo, study, work, original_jobs, queue, late_only):
     pairs = [(seed, arm) for seed in v3.data.DEVELOPMENT for arm in v3.data.ARMS]
     train = [(s, a) for s, a in pairs if s in v3.data.SPLITS["train"]]
     validation = [(s, a) for s, a in pairs if s in v3.data.SPLITS["validation"]]
+    if training_ready:
+        # The response weights and their six authenticated training trajectories
+        # suffice for the residual. Do not request separate parent transports.
+        train, pairs = [], validation
     inputs, late_labels = {}, {}
     for seed, arm in pairs:
         folder = (
@@ -181,7 +197,9 @@ def _plan_v3(repo, study, work, original_jobs, queue, late_only):
         late_labels[seed, arm] = _unique(inputs[seed, arm], prior(seed, arm, 384))
     training = {pair: inputs[pair] for pair in train}
     fitting = _unique(*(late_labels[pair] for pair in train))
-    if not (work / "selection.json").is_file():
+    if labels_only:
+        lock = []
+    elif not (work / "selection.json").is_file():
         # The incumbent uses archived 96/384 labels. The other candidates fit
         # on 384/1536 training pairs. The lock audits all registered split IDs.
         incumbent = run(
@@ -367,6 +385,8 @@ def schedule_references(
     lanes: int | None = None,
     *,
     late_only: bool = False,
+    labels_only: bool = False,
+    training_ready: bool = False,
 ) -> ReferenceJobs:
     """Submit missing physical references and front fit, returning the outstanding PBS tails."""
     if lanes is None and os.getenv("PC_SPATIAL_REFERENCE_LANES"):
@@ -374,10 +394,11 @@ def schedule_references(
     if (
         work.name != distilled.PARENT
         or previous.name != distilled.REFERENCE
+        or (training_ready and not labels_only)
         or (lanes is not None and lanes < 1)
     ):
         raise ValueError("Invalid pinned reference revision or number of PBS lanes")
-    _check_v3_archives(work, late_only)
+    _check_v3_archives(work, late_only, training_ready=training_ready)
     queue = _ReferenceQueue(lanes)
     spec = {
         k: str(p)
@@ -400,9 +421,16 @@ def schedule_references(
         successor._pin(output / "reference_plan.json", distilled.data.signed(spec))
     original_jobs = original.schedule_original_cases(repo, study, angular, runtime)
     training, fit_deps, fields = _plan_v3(
-        repo, study, work, original_jobs, queue, late_only
+        repo,
+        study,
+        work,
+        original_jobs,
+        queue,
+        late_only,
+        labels_only=labels_only,
+        training_ready=training_ready,
     )
-    if not manifest.exists():
+    if not labels_only and not manifest.exists():
         prep = successor._launch(
             repo,
             revision,
@@ -420,7 +448,7 @@ def schedule_references(
             resources="ncpus=1,mem=4GB,jobfs=1GB,walltime=00:30:00",
         )
         fit_deps = [prep]
-    if not (previous / "front.json").is_file():
+    if not labels_only and not (previous / "front.json").is_file():
         fit = successor._launch(
             repo,
             previous.name,

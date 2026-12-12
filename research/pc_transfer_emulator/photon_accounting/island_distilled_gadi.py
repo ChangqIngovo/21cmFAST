@@ -15,6 +15,7 @@ import numpy as np
 
 from research.pc_transfer_emulator.gadi_campaign.submit import _save
 
+from . import island_competition_gadi as competition
 from . import island_front_compare as paired
 from . import island_front_path_model as front
 from . import island_geometry_gadi as geometry
@@ -344,6 +345,10 @@ def score_case(case: Case, predictors: dict[str, Callable], inputs: tuple) -> di
             "median_wall_seconds": median(walls[name]),
             "prediction_sha256": data.teacher._digest(x),
         }
+    if competition.NAME in nominals and response.NAME in nominals:
+        metrics[competition.NAME]["max_abs_change_vs_response"] = float(
+            np.max(np.abs(nominals[competition.NAME][0] - nominals[response.NAME][0]))
+        )
     return {
         "case": list(case),
         "sources": {
@@ -380,6 +385,9 @@ def _receipt(output: Path, case: Case, identity: dict | None) -> dict | None:
 def _models(previous: Path, work: Path, output: Path) -> tuple[dict, dict, dict]:
     from . import island_distilled_emulator as emulator
 
+    cfg = data.read_result(output / "campaign.json")
+    if cfg.get("competition"):
+        return competition.models(output, cfg)
     base = legacy.load_bundle(work / "selection.json", candidate="monotone_surrogate")
     prior = front.attach(base, previous / "front.json")
     student = emulator.load(output / "emulator.json")
@@ -387,7 +395,6 @@ def _models(previous: Path, work: Path, output: Path) -> tuple[dict, dict, dict]
         "front": prior["model_sha256"],
         "distilled": data.teacher._checksum(student),
     }
-    cfg = data.read_result(output / "campaign.json")
     if cfg.get("spatial"):
         for name in spatial.methods(output):
             m = spatial.module(name).load(output / (name + ".json"))
@@ -421,6 +428,12 @@ def _adoption_receipt(output: Path, cfg: dict) -> dict | None:
         raise ValueError("Geometry model missing from adoption receipt")
     if cfg.get("response") and response.NAME not in receipt["model_identity"]:
         raise ValueError("Response model missing from adoption receipt")
+    if cfg.get("competition") and (
+        set(receipt["model_identity"]) != set(competition.METHODS)
+        or "competition_report" not in receipt
+        or "response_heads" not in receipt
+    ):
+        raise ValueError("Competition comparison missing from adoption receipt")
     return receipt
 
 
@@ -432,7 +445,13 @@ def _adopted_identity(output: Path, cfg: dict) -> dict | None:
 def _adopt_validation_models(output: Path, cfg: dict) -> None:
     """Authenticate completed inputs and publish the model identities for all workers."""
     previous, work = Path(cfg["previous"]), Path(cfg["work"])
-    upstream = json.loads((previous / "campaign.json").read_text())
+    if cfg.get("competition"):
+        upstream = data.read_result(output / "reference_plan.json")
+        upstream["revision"] = Path(upstream["previous"]).name
+        if Path(upstream["previous"]).resolve() != previous.resolve():
+            raise ValueError("Competition references differ from the pinned plan")
+    else:
+        upstream = json.loads((previous / "campaign.json").read_text())
     if (
         previous.name != REFERENCE
         or upstream["revision"] != REFERENCE
@@ -451,17 +470,21 @@ def _adopt_validation_models(output: Path, cfg: dict) -> None:
     spatial.adopt(
         output, trained, revision=cfg.get("control_revision", cfg["revision"])
     )
-    if cfg.get("response"):
+    if cfg.get("competition"):
+        competition.fit(output, cfg)
+    elif cfg.get("response"):
         response.fit(output, cfg)
     elif cfg.get("geometry"):
         geometry.fit(output, trained)
-    _, _, identity = _models(previous, work, output)
+    _, prior, identity = _models(previous, work, output)
     receipt = {
         "campaign_checksum": data.teacher._checksum(cfg),
         "model_identity": identity,
     }
     if cfg.get("response"):
         receipt["response_heads"] = response.selection(output, identity[response.NAME])
+    if cfg.get("competition"):
+        receipt["competition_report"] = prior
     campaign._pin(output / "adopted.json", data.signed(receipt))
 
 
@@ -536,16 +559,26 @@ def _worker(output: Path, task: str, threads: int):
                 continue
             _, _, _, z, periods = case
             geo = {"redshift": z, "box_len": 256.0, "periods": periods}
-            predictions = {
-                "front": partial(legacy.forecast, prior, threads=threads, **geo),
-                "distilled": partial(emulator.predict, student, **geo),
-            }
+            predictions = (
+                {}
+                if cfg.get("competition")
+                else {
+                    "front": partial(legacy.forecast, prior, threads=threads, **geo),
+                    "distilled": partial(emulator.predict, student, **geo),
+                }
+            )
             inputs = inputs_for(case, study, work, fine, coarse)
+            reuse = cfg.get("competition") and prior["reuse_response"]
             if cfg.get("spatial"):
+                required = identity.copy()
+                if reuse:
+                    del required[competition.NAME]
                 predictions.update(
-                    _spatial_predictors(output, identity, geo, case, inputs[-1])
+                    _spatial_predictors(output, required, geo, case, inputs[-1])
                 )
             row = score_case(case, predictions, inputs)
+            if reuse:
+                competition.reuse_score(row)
             _save(
                 dest / (case_id(case) + ".json"),
                 data.signed({**row, "identity": identity}),
@@ -555,7 +588,7 @@ def _worker(output: Path, task: str, threads: int):
 def _spatial_predictors(output, identity, geo, case, sources):
     """Load precisely the spatial weights recorded by this score worker."""
     predictors = {}
-    ordered = (spatial.CANDIDATE, geometry.NAME, response.NAME)
+    ordered = (spatial.CANDIDATE, *competition.METHODS)
     for name in (*spatial.MODELS, *ordered):
         if name not in identity:
             continue
@@ -567,9 +600,11 @@ def _spatial_predictors(output, identity, geo, case, sources):
         if name in ordered:
             if case[0] != "historical":
                 _check_held_out(model, sources.get("initial_density_sha256"))
-            predict = _ScaledPredictor(
-                predict, partial(api.predict_scales, model, **geo)
-            )
+            sweep = partial(api.predict_scales, model, **geo)
+            if name == competition.NAME:
+                predict = partial(competition.predict, predict)
+                sweep = partial(competition.predict_scales, sweep)
+            predict = _ScaledPredictor(predict, sweep)
         predictors[name] = predict
     return predictors
 
@@ -702,6 +737,10 @@ def _coverage(rows, contrasts, histories, selected):
 
 def _report_methods(output, cfg, identity):
     """Select each campaign's preregistered model before opening scores."""
+    if cfg.get("competition"):
+        if identity and set(identity) != set(competition.METHODS):
+            raise ValueError("Incomplete competition comparison")
+        return competition.METHODS, competition.NAME
     if not cfg.get("spatial"):
         return METHODS, "distilled"
     if cfg.get("geometry"):
@@ -849,9 +888,10 @@ def report(output: Path, identity: dict | None, *, write: bool) -> dict:
             }
         )
     summary = {n: _method_summary(ds, n, contrasts) for n, ds in metrics.items() if ds}
+    reference, baseline = competition.METHODS[:2] if cfg.get("competition") else METHODS
     ratios = [
-        r["methods"]["distilled"]["median_wall_seconds"]
-        / r["methods"]["front"]["median_wall_seconds"]
+        r["methods"][baseline]["median_wall_seconds"]
+        / r["methods"][reference]["median_wall_seconds"]
         for _, r in rows
     ]
     elapsed = median(ratios) if ratios else None
@@ -860,11 +900,12 @@ def report(output: Path, identity: dict | None, *, write: bool) -> dict:
             n: median(
                 [
                     r["methods"][n]["median_wall_seconds"]
-                    / r["methods"]["distilled"]["median_wall_seconds"]
+                    / r["methods"][baseline]["median_wall_seconds"]
                     for _, r in rows
                 ]
             )
             for n in methods
+            if all("median_wall_seconds" in r["methods"][n] for _, r in rows)
         }
         if rows
         else {}
@@ -903,7 +944,9 @@ def report(output: Path, identity: dict | None, *, write: bool) -> dict:
         "primary_spectra": bool(rows) and summary[selected]["primary_spectra"]["pass"],
     }
     result = {
-        "schema": "paired-distilled-L256-v1",
+        "schema": "paired-competition-L256-v1"
+        if cfg.get("competition")
+        else "paired-distilled-L256-v1",
         "scope": "full" if full else "late-only",
         "output": str(output),
         "model_identity": identity,
@@ -925,24 +968,24 @@ def report(output: Path, identity: dict | None, *, write: bool) -> dict:
             for case, row in rows
         },
         "adjacent_redshift_steps": histories,
-        "median_distilled_over_front_wall": elapsed,
-        "median_over_distilled_wall": relative,
+        f"median_{baseline}_over_{reference}_wall": elapsed,
+        f"median_over_{baseline}_wall": relative,
         "all_scientific_gates_pass": scoped_pass,
         "validation_coverage": coverage,
         "full_release_checks": release,
         "full_release_passed": all(release.values()),
-        "at_least_as_fast_as_front": (
+        f"at_least_as_fast_as_{reference}": (
             median(
                 r["methods"][selected]["median_wall_seconds"]
-                / r["methods"]["front"]["median_wall_seconds"]
+                / r["methods"][reference]["median_wall_seconds"]
                 for _, r in rows
             )
             <= 1
-            if rows
+            if selected in relative
             else None
         ),
     }
-    if cfg.get("geometry"):
+    if cfg.get("geometry") and not cfg.get("competition"):
         result["geometry_vs_continuous"] = geometry.paired(rows)
     if cfg.get("response"):
         result["response_vs_geometry"] = geometry.paired(
@@ -955,6 +998,12 @@ def report(output: Path, identity: dict | None, *, write: bool) -> dict:
             if adopted["model_identity"] != identity:
                 raise ValueError("Response selection belongs to a different campaign")
             result["response_heads"] = adopted["response_heads"]
+        if cfg.get("competition"):
+            if not adopted:
+                raise ValueError("Missing competition adoption receipt")
+            competition.comparison(
+                result, rows, contrasts, _method_summary, adopted["competition_report"]
+            )
     if write:
         _save(output / "summary.json", data.signed(result))
     sys.stdout.write(
@@ -1056,6 +1105,8 @@ def schedule_after_training(
     field_jobs: dict[Case, list[str]] | None = None,
 ) -> str | None:
     """Queue spatial validation behind pending PBS jobs without opening fields or weights."""
+    if cfg.get("competition") and not cfg.get("response"):
+        raise ValueError("Competition requires its paired response control")
     if cfg.get("response") and not cfg.get("geometry"):
         raise ValueError("Response requires its paired geometry control")
     if cfg.get("geometry") and (
@@ -1114,6 +1165,7 @@ def schedule_after_training(
             spatial.ready(output, True)
             and (not cfg.get("geometry") or (output / "geometry.json").is_file())
             and (not cfg.get("response") or (output / "response.json").is_file())
+            and (not cfg.get("competition") or (output / "competition.json").is_file())
         )
         summary = output / "summary.json"
         if not upstream and adopted is not None and ready and summary.is_file():

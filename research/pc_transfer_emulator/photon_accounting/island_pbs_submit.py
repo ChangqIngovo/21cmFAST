@@ -15,6 +15,7 @@ def read(path):
     return json.loads(path.read_text())
 
 
+RESPONSE_REVISION = "ddfb6fb5fae247dfb95abb37c15e81debf610d01"
 GEOMETRY_REVISION = "b7481fc2870f553dcfb157d545a2198d278fc5fb"
 CONTROL_REVISION = "8e868bbf369a9c5f4706e38b5519d53a40df0543"
 PRIOR_SPATIAL = "a93304020c23d7d4e87f297abcde48cb4a3dfe2b"
@@ -80,8 +81,9 @@ def campaign_revision(args):
 
 def _normalize_action(args):
     """Give each trial its own output owner on the paired controller."""
-    if args.action.startswith(("geometry-", "response-")):
-        args.response = args.action.startswith("response-")
+    if args.action.startswith(("geometry-", "response-", "competition-")):
+        args.competition = args.action.startswith("competition-")
+        args.response = args.competition or args.action.startswith("response-")
         args.geometry = True
         args.retry_geometry = args.action.endswith("-retry")
         args.action = (
@@ -94,6 +96,8 @@ def _normalize_action(args):
 def _output(args) -> Path:
     root = args.root / campaign_revision(args)
     if args.action.startswith("spatial-candidate"):
+        if getattr(args, "competition", False):
+            return root / "competition-candidate"
         if getattr(args, "response", False):
             return root / "response-candidate"
         return root / (
@@ -120,6 +124,18 @@ def _resolve_runtime(args) -> Path:
         if plan.is_file():
             manifests.append(Path(read(plan)["study"]) / "campaign.json")
     if args.action == "spatial-candidate":
+        if getattr(args, "competition", False):
+            manifests.extend(
+                args.root / revision / "response-candidate" / "campaign.json"
+                for revision in (args.revision, RESPONSE_REVISION)
+            )
+            prior = args.root / RESPONSE_REVISION
+            manifests.extend(
+                (
+                    prior / "geometry-candidate" / "campaign.json",
+                    prior / "spatial-candidate" / "train" / "campaign.json",
+                )
+            )
         if getattr(args, "response", False):
             manifests.extend(
                 args.root / rev / "geometry-candidate" / "campaign.json"
@@ -158,32 +174,41 @@ def _resolve_runtime(args) -> Path:
     )
 
 
+def _status_heads(output):
+    adopted = output / "adopted.json"
+    receipt_info = read(adopted) if adopted.is_file() else {}
+    heads = receipt_info.get("response_heads")
+    if heads:
+        groups = heads["inventory_groups"]
+        active = sum(row["accepted"] for row in groups.values())
+        mode = (
+            "accepted"
+            if heads["aperture_accepted"]
+            else "fallback to "
+            + heads["aperture_fallback"]
+            + " ("
+            + heads["aperture_reason"]
+            + ")"
+        )
+        sys.stdout.write(
+            f"Training selection: inventory accepted for {active}/{len(groups)} geometries, "
+            f"fallback to {heads['inventory_fallback']}. "
+            f"Front rule={heads['front_rule']}. Aperture {mode}.\n"
+        )
+    if choice := receipt_info.get("competition_report"):
+        sys.stdout.write(
+            f"Competition {choice['method']} selected={choice['selected']}. {choice['reason']}\n"
+        )
+
+
 def status(output, training):
     """Use small manifests and directory entries; only the PBS report job aggregates fields."""
     receipt = output / ("trained.json" if training else "summary.json")
     count = None
     controller = output / "recovery_state.json"
     state = read(controller) if controller.is_file() else {}
-    if not training and output.name == "response-candidate":
-        adopted = output / "adopted.json"
-        heads = read(adopted).get("response_heads") if adopted.is_file() else None
-        if heads:
-            groups = heads["inventory_groups"]
-            active = sum(row["accepted"] for row in groups.values())
-            mode = (
-                "accepted"
-                if heads["aperture_accepted"]
-                else "fallback to "
-                + heads["aperture_fallback"]
-                + " ("
-                + heads["aperture_reason"]
-                + ")"
-            )
-            sys.stdout.write(
-                f"Training selection: inventory accepted for {active}/{len(groups)} geometries, "
-                f"fallback to {heads['inventory_fallback']}. "
-                f"Front rule={heads['front_rule']}. Aperture {mode}.\n"
-            )
+    if not training and output.name in ("response-candidate", "competition-candidate"):
+        _status_heads(output)
     if receipt.is_file() and state.get("phase") != "stopped":
         result = read(receipt)
         if training:
@@ -217,7 +242,17 @@ def status(output, training):
                     sys.stdout.write(
                         f"full_release_passed={result['full_release_passed']}\n"
                     )
-                for variant in ("trajectory", "continuous", "geometry", "response"):
+                if "changed_vs_response" in result:
+                    sys.stdout.write(
+                        f"Competition changed {result['changed_vs_response']}/{present} response fields.\n"
+                    )
+                for variant in (
+                    "trajectory",
+                    "continuous",
+                    "geometry",
+                    "response",
+                    "competition",
+                ):
                     row = result.get("summary", {}).get(variant)
                     if not row or "primary_spectra" not in row:
                         continue
@@ -230,12 +265,15 @@ def status(output, training):
                         f"primary={power['measurable_passed']}/{power['measurable_fields']}  "
                         f"reserve={row['reserve_passed']}/{row['fields']}\n"
                     )
-                for cohort, row in result.get(
-                    "response_minus_geometry_by_cohort", {}
-                ).items():
+                pair = (
+                    "competition_minus_response"
+                    if "competition_report" in result
+                    else "response_minus_geometry"
+                )
+                for cohort, row in result.get(pair + "_by_cohort", {}).items():
                     d = row["delta"]
                     sys.stdout.write(
-                        f"{cohort} ({row['fields']} fields), response minus geometry  "
+                        f"{cohort} ({row['fields']} fields), {pair.replace('_', ' ')}  "
                         f"MAE={d['mean_mae']:+.4g}  "
                         f"islands={d['stable_islands_found']:+d}  false={d['false_islands']:+d}  "
                         f"primary={d['measurable_primary_passed']:+d}  reserve={d['reserve_passed']:+d}  "
@@ -284,7 +322,7 @@ def _require_controller():
 
 def _candidate(args):
     candidate = args.action == "spatial-candidate"
-    if args.action.startswith(("geometry", "response")) or (
+    if args.action.startswith(("geometry", "response", "competition")) or (
         getattr(args, "geometry", False) and not candidate
     ):
         raise ValueError("Geometry must use the paired PBS controller")
@@ -301,6 +339,8 @@ def _reuse_control(args, output, cfg):
         from .island_response_gadi import control_training
 
         cfg["response"] = True
+        if getattr(args, "competition", False):
+            cfg["competition"] = True
     else:
         from .island_geometry_gadi import control_training
     return control_training(args.root, output, cfg)
@@ -445,6 +485,11 @@ def submit(args):
         output,
         args.revision,
         late_only=quick,
+        **(
+            {"labels_only": True, "training_ready": "response_sha256" in cfg}
+            if cfg.get("competition")
+            else {}
+        ),
     )
     if set(ref_jobs.fields) != set(g.cases(not quick)):
         raise ValueError(
@@ -514,6 +559,9 @@ def main():
             "response-candidate",
             "response-retry",
             "response-status",
+            "competition-candidate",
+            "competition-retry",
+            "competition-status",
             "geometry-candidate",
             "geometry-retry",
             "geometry-status",

@@ -89,7 +89,11 @@ TRANSITION = pilot._cases(
     ],
     (),
 )
+ENSEMBLE = pilot._cases(
+    _cycle(96812001, 48, (0.84, 0.89, 0.94, 0.97, 0.99, 1.005, 1.012, 1.019), 1536), ()
+)
 SPLITS = {
+    "ensemble6": ENSEMBLE,
     "transition": TRANSITION,
     **RESPONSE,
     "newtrain": NEWTRAIN,

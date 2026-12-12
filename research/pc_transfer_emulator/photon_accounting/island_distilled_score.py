@@ -142,6 +142,41 @@ POWER_V5_CASES = {
     )
     for arm in epochs.ARMS
 }
+_SPECTRUM_V6_STAGES = [
+    (6.5, e)
+    for e in (
+        0.83,
+        0.85,
+        0.87,
+        0.89,
+        0.91,
+        0.93,
+        0.95,
+        0.96,
+        0.98,
+        0.99,
+        1.001,
+        1.005,
+        1.01,
+        1.015,
+        1.02,
+    )
+] + [(7.0, 0.72), (7.0, 0.73), (8.0, 0.55), (8.0, 0.58), (9.0, 0.45)]
+SPECTRUM_V6_CASES = {
+    f"{123907011 + 16 * i}_{arm}_z{z:g}_E{e:.3f}": (123907011 + 16 * i, arm, z, e)
+    for i, (z, e) in enumerate(_SPECTRUM_V6_STAGES)
+    for arm in epochs.ARMS
+} | {
+    f"{seed}_N16_z6.5_E0.870": (seed, "N16", 6.5, 0.87)
+    for seed in (123907331, 123907347)
+}
+TRANSFER_V6_CASES = {
+    f"{124907011 + 16 * i}_{arm}_z{z:g}_E{e:.3f}": (124907011 + 16 * i, arm, z, e)
+    for i, (z, e) in enumerate(
+        [(6.4, 0.99), (6.4, 1.005), (6.6, 0.91), (6.6, 0.97), (7.5, 0.67), (10.0, 0.32)]
+    )
+    for arm in epochs.ARMS
+}
 _PANELS = (
     "legacy",
     "structure",
@@ -154,6 +189,8 @@ _PANELS = (
     "response_v3",
     "confirmation_v4",
     "power_v5",
+    "spectrum_v6",
+    "transfer_v6",
 )
 _PREDICTORS = {
     "native": "island_distilled_emulator",
@@ -177,6 +214,8 @@ def _cases(panel: str) -> dict:
         "response_v3": RESPONSE_CASES,
         "confirmation_v4": CONFIRMATION_V4_CASES,
         "power_v5": POWER_V5_CASES,
+        "spectrum_v6": SPECTRUM_V6_CASES,
+        "transfer_v6": TRANSFER_V6_CASES,
     }[panel]
 
 
@@ -220,6 +259,8 @@ def _checkpoint(root: Path, case: tuple, order: int) -> Path:
             | RESPONSE_CASES
             | CONFIRMATION_V4_CASES
             | POWER_V5_CASES
+            | SPECTRUM_V6_CASES
+            | TRANSFER_V6_CASES
         ).items():
             if item == case:
                 return root / name / f"d{order}"
@@ -298,6 +339,20 @@ def _implementation(model: dict, predictor: ModuleType = emulator) -> dict:
             inventory = model["geometry"]["response_inventory"]
             if "crossfit" in inventory:
                 names += (f"{__package__}.island_l256_reserve",)
+            if "inverse" in inventory:
+                names += (f"{__package__}.island_inverse_inventory",)
+            if "competition" in inventory or "inverse" in inventory:
+                names += (
+                    f"{__package__}.island_competition_inventory",
+                    f"{__package__}.island_survival_inventory",
+                )
+            for key, module in (
+                ("graph", "island_cubic_graph"),
+                ("competition_front", "island_competition_front"),
+                ("competition_spectra", "island_competition_spectra"),
+            ):
+                if key in model["geometry"]:
+                    names += (f"{__package__}.{module}",)
             if "survival" in inventory:
                 names += (f"{__package__}.island_survival_inventory",)
             if "front_risk" in model["geometry"]:

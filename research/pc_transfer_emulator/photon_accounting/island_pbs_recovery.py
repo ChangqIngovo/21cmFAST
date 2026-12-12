@@ -159,6 +159,8 @@ def retry_geometry(args, output, *, planner=None, sleep=time.sleep):
 
     path = output / "recovery_state.json"
     action = "response-retry" if getattr(args, "response", False) else "geometry-retry"
+    if getattr(args, "competition", False):
+        action = "competition-retry"
     if not (
         getattr(args, "retry_geometry", False)
         and getattr(args, "geometry", False)

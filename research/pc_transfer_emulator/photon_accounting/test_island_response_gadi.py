@@ -189,7 +189,8 @@ def test_response_worker_threads(tmp_path):
     script = Path(g.__file__).with_suffix(".pbs")
     worker = tmp_path / "check"
     worker.write_text(
-        '#!/bin/bash\nprintf "%s %s %s %s" "$OPENBLAS_NUM_THREADS" "$MKL_NUM_THREADS" "$BLIS_NUM_THREADS" "$OMP_THREAD_LIMIT"\n'
+        '#!/bin/bash\nif [[ $1 == -c ]]; then exit "${CHECK_IMPORT:-0}"; fi\n'
+        'printf "%s %s %s %s" "$OPENBLAS_NUM_THREADS" "$MKL_NUM_THREADS" "$BLIS_NUM_THREADS" "$OMP_THREAD_LIMIT"\n'
     )
     worker.chmod(0o700)
     (tmp_path / "python_path.txt").write_text(str(worker))
@@ -207,6 +208,9 @@ def test_response_worker_threads(tmp_path):
     case = g.case_id(next(g.cases()))
     for name, task, n, blas in (
         ("response-candidate", case, 8, 8),
+        ("competition-candidate", case, 8, 8),
+        ("competition-candidate", "adopt", 8, 8),
+        ("competition-candidate", "report", 1, 1),
         ("response-candidate", "adopt", 8, 8),
         ("response-candidate", "report", 1, 1),
         ("geometry-candidate", case, 32, 1),
@@ -227,6 +231,12 @@ def test_response_worker_threads(tmp_path):
             ["bash", "-c", command, "worker", script], env=env, text=True
         )
         assert actual == f"{blas} {blas} {blas} {n}"
+        if name == "competition-candidate" and n == 8:
+            env["CHECK_IMPORT"] = "1"
+            minimal = subprocess.check_output(
+                ["bash", "-c", command, "worker", script], env=env, text=True
+            )
+            assert minimal == "1 1 1 8"
 
 
 def test_response_control_rejects_live_or_failed_geometry(tmp_path, monkeypatch):

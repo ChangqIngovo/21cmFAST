@@ -201,6 +201,18 @@ def curve(model, source, capacity, *, redshift, box_len, periods=8):
         return island_l256_reserve.curve(
             model, source, capacity, redshift=redshift, box_len=box_len, periods=periods
         )
+    if "inverse" in model:
+        from . import island_inverse_inventory
+
+        return island_inverse_inventory.curve(
+            model, source, capacity, redshift=redshift, box_len=box_len, periods=periods
+        )
+    if "competition" in model:
+        from . import island_competition_inventory
+
+        return island_competition_inventory.curve(
+            model, source, capacity, redshift=redshift, box_len=box_len, periods=periods
+        )
     if "survival" in model:
         from . import island_survival_inventory as survival
 

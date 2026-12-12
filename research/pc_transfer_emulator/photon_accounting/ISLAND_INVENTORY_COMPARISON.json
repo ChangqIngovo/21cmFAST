@@ -1,0 +1,514 @@
+{
+  "cohort": {
+    "control": "ff5ae62f6d21ae04bc98257b5f0b8d262d3c895d4b8afa3e26a27ea486f8369e",
+    "held_seeds": [
+      96808001,
+      96808005,
+      96808009,
+      96808013,
+      96808017,
+      96808021,
+      96811001,
+      96811005,
+      96811009,
+      96811013,
+      96811017,
+      96811021,
+      96812001,
+      96812005,
+      96812009,
+      96812013,
+      96812017,
+      96812021,
+      96812025,
+      96812029,
+      96812033,
+      96812037,
+      96812041,
+      96812045,
+      96812049,
+      96812053,
+      96812057,
+      96812061,
+      96812065,
+      96812069,
+      96812073,
+      96812077,
+      96812081,
+      96812085,
+      96812089,
+      96812093,
+      96812097,
+      96812101,
+      96812105,
+      96812109,
+      96812113,
+      96812117,
+      96812121,
+      96812125,
+      96812129,
+      96812133,
+      96812137,
+      96812141,
+      96812145,
+      96812149,
+      96812153,
+      96812157,
+      96812161,
+      96812165,
+      96812169,
+      96812173,
+      96812177,
+      96812181,
+      96812185,
+      96812189
+    ],
+    "splits": {
+      "ensemble6": 96,
+      "fineearly": 24,
+      "finelearn": 32,
+      "finewide": 3,
+      "knee": 36,
+      "reservoir": 72,
+      "transition": 60
+    }
+  },
+  "development": {
+    "competition": {
+      "above_one_active": {
+        "active": 25,
+        "mae": 0.0003955568923313111,
+        "max_ledger_error": 1.3010426069826053e-16,
+        "max_mass_error": 0.0012297076835991391,
+        "median": 0.00032179933369658534,
+        "n": 25,
+        "power_feasible": 3,
+        "reserve_passed": 22,
+        "seeds": 13
+      },
+      "all": {
+        "active": 117,
+        "mae": 0.00018013097212264486,
+        "max_ledger_error": 1.3010426069826053e-16,
+        "max_mass_error": 0.001997189905531639,
+        "median": 2.6120524616317768e-05,
+        "n": 126,
+        "power_feasible": 89,
+        "reserve_passed": 70,
+        "seeds": 51
+      },
+      "below_one": {
+        "active": 44,
+        "mae": 0.0002264370392657921,
+        "max_ledger_error": 1.087454779002961e-16,
+        "max_mass_error": 0.001997189905531639,
+        "median": 8.04618248010508e-05,
+        "n": 44,
+        "power_feasible": 42,
+        "reserve_passed": 3,
+        "seeds": 22
+      }
+    },
+    "inverse": {
+      "above_one_active": {
+        "active": 25,
+        "mae": 0.00036945627513510073,
+        "max_ledger_error": 1.2663481374630692e-16,
+        "max_mass_error": 0.0011788545060299992,
+        "median": 0.00026355922250002276,
+        "n": 25,
+        "power_feasible": 6,
+        "reserve_passed": 20,
+        "seeds": 13
+      },
+      "all": {
+        "active": 117,
+        "mae": 0.0001671345076872141,
+        "max_ledger_error": 1.2663481374630692e-16,
+        "max_mass_error": 0.0017772288239634657,
+        "median": 2.6295364631910567e-05,
+        "n": 126,
+        "power_feasible": 93,
+        "reserve_passed": 70,
+        "seeds": 51
+      },
+      "below_one": {
+        "active": 44,
+        "mae": 0.0002040497872439962,
+        "max_ledger_error": 1.0831179703130189e-16,
+        "max_mass_error": 0.0017772288239634657,
+        "median": 7.69041246368729e-05,
+        "n": 44,
+        "power_feasible": 43,
+        "reserve_passed": 5,
+        "seeds": 22
+      }
+    },
+    "product": {
+      "above_one_active": {
+        "active": 25,
+        "mae": 0.00048481961491660114,
+        "max_ledger_error": 1.3010426069826053e-16,
+        "max_mass_error": 0.0015997331485968899,
+        "median": 0.00034323853589750004,
+        "n": 25,
+        "power_feasible": 3,
+        "reserve_passed": 20,
+        "seeds": 13
+      },
+      "all": {
+        "active": 117,
+        "mae": 0.00020535319690858888,
+        "max_ledger_error": 1.3010426069826053e-16,
+        "max_mass_error": 0.001867465883746408,
+        "median": 2.0363144782359626e-05,
+        "n": 126,
+        "power_feasible": 89,
+        "reserve_passed": 70,
+        "seeds": 51
+      },
+      "below_one": {
+        "active": 44,
+        "mae": 0.0002479468633202617,
+        "max_ledger_error": 1.1102230246251565e-16,
+        "max_mass_error": 0.001867465883746408,
+        "median": 5.7052893747522315e-05,
+        "n": 44,
+        "power_feasible": 42,
+        "reserve_passed": 5,
+        "seeds": 22
+      }
+    },
+    "survival": {
+      "above_one_active": {
+        "active": 25,
+        "mae": 0.0004797079100372755,
+        "max_ledger_error": 1.2663481374630692e-16,
+        "max_mass_error": 0.00175826016316842,
+        "median": 0.00040987513066529594,
+        "n": 25,
+        "power_feasible": 2,
+        "reserve_passed": 19,
+        "seeds": 13
+      },
+      "all": {
+        "active": 117,
+        "mae": 0.0001941251501634301,
+        "max_ledger_error": 1.2663481374630692e-16,
+        "max_mass_error": 0.00175826016316842,
+        "median": 1.7645017874906577e-05,
+        "n": 126,
+        "power_feasible": 89,
+        "reserve_passed": 70,
+        "seeds": 51
+      },
+      "below_one": {
+        "active": 44,
+        "mae": 0.00021869819814056098,
+        "max_ledger_error": 1.1102230246251565e-16,
+        "max_mass_error": 0.0013820706557903864,
+        "median": 6.722548021741159e-05,
+        "n": 44,
+        "power_feasible": 43,
+        "reserve_passed": 6,
+        "seeds": 22
+      }
+    }
+  },
+  "folds": {
+    "competition": {
+      "above_one_active": {
+        "active": 118,
+        "mae": 0.00031268956756534433,
+        "max_ledger_error": 1.3183898417423734e-16,
+        "max_mass_error": 0.0017495392881710717,
+        "median": 0.00020302204272732685,
+        "n": 118,
+        "power_feasible": 35,
+        "reserve_passed": 105,
+        "seeds": 30
+      },
+      "all": {
+        "active": 262,
+        "mae": 0.00033943655914184506,
+        "max_ledger_error": 1.3183898417423734e-16,
+        "max_mass_error": 0.002562341631523586,
+        "median": 0.0001785476923428543,
+        "n": 264,
+        "power_feasible": 167,
+        "reserve_passed": 126,
+        "seeds": 60
+      },
+      "below_one": {
+        "active": 144,
+        "mae": 0.0003660686294495581,
+        "max_ledger_error": 1.1132045805994917e-16,
+        "max_mass_error": 0.002562341631523586,
+        "median": 0.00016035661307381953,
+        "n": 144,
+        "power_feasible": 132,
+        "reserve_passed": 19,
+        "seeds": 42
+      }
+    },
+    "inverse": {
+      "above_one_active": {
+        "active": 118,
+        "mae": 0.0003153372756593905,
+        "max_ledger_error": 1.214306433183765e-16,
+        "max_mass_error": 0.0016096191794959316,
+        "median": 0.00019367642926037415,
+        "n": 118,
+        "power_feasible": 28,
+        "reserve_passed": 105,
+        "seeds": 30
+      },
+      "all": {
+        "active": 262,
+        "mae": 0.000320080851293477,
+        "max_ledger_error": 1.214306433183765e-16,
+        "max_mass_error": 0.002437295644431202,
+        "median": 0.00016612033747019942,
+        "n": 264,
+        "power_feasible": 166,
+        "reserve_passed": 132,
+        "seeds": 60
+      },
+      "below_one": {
+        "active": 144,
+        "mae": 0.00032841351537270664,
+        "max_ledger_error": 1.1161861365738268e-16,
+        "max_mass_error": 0.002437295644431202,
+        "median": 0.00014138432644150017,
+        "n": 144,
+        "power_feasible": 138,
+        "reserve_passed": 25,
+        "seeds": 42
+      }
+    },
+    "product": {
+      "above_one_active": {
+        "active": 118,
+        "mae": 0.0004045974587308329,
+        "max_ledger_error": 1.457167719820518e-16,
+        "max_mass_error": 0.0024181239473243417,
+        "median": 0.00028876492785286437,
+        "n": 118,
+        "power_feasible": 22,
+        "reserve_passed": 101,
+        "seeds": 30
+      },
+      "all": {
+        "active": 262,
+        "mae": 0.000403187044160214,
+        "max_ledger_error": 1.457167719820518e-16,
+        "max_mass_error": 0.0029847524765899656,
+        "median": 0.0002560201674355134,
+        "n": 264,
+        "power_feasible": 155,
+        "reserve_passed": 121,
+        "seeds": 60
+      },
+      "below_one": {
+        "active": 144,
+        "mae": 0.0004076311078337371,
+        "max_ledger_error": 1.1102230246251565e-16,
+        "max_mass_error": 0.0029847524765899656,
+        "median": 0.00019338364271151605,
+        "n": 144,
+        "power_feasible": 133,
+        "reserve_passed": 18,
+        "seeds": 42
+      }
+    },
+    "survival": {
+      "above_one_active": {
+        "active": 118,
+        "mae": 0.000413823232693407,
+        "max_ledger_error": 1.3877787807814457e-16,
+        "max_mass_error": 0.0020185917273636087,
+        "median": 0.0002755997402296613,
+        "n": 118,
+        "power_feasible": 27,
+        "reserve_passed": 101,
+        "seeds": 30
+      },
+      "all": {
+        "active": 262,
+        "mae": 0.0003943255313717889,
+        "max_ledger_error": 1.3877787807814457e-16,
+        "max_mass_error": 0.0027993605688282006,
+        "median": 0.00022769469862023682,
+        "n": 264,
+        "power_feasible": 159,
+        "reserve_passed": 122,
+        "seeds": 60
+      },
+      "below_one": {
+        "active": 144,
+        "mae": 0.00038382499183562606,
+        "max_ledger_error": 1.1118493278838848e-16,
+        "max_mass_error": 0.0027993605688282006,
+        "median": 0.00018299667023957342,
+        "n": 144,
+        "power_feasible": 132,
+        "reserve_passed": 19,
+        "seeds": 42
+      }
+    }
+  },
+  "independent96": {
+    "competition": {
+      "above_one_active": {
+        "active": 36,
+        "mae": 0.000543059326411567,
+        "max_ledger_error": 1.3010426069826053e-16,
+        "max_mass_error": 0.00205768654113375,
+        "median": 0.0003609445311231962,
+        "n": 36,
+        "power_feasible": 6,
+        "reserve_passed": 24,
+        "seeds": 18
+      },
+      "all": {
+        "active": 96,
+        "mae": 0.0004586502796903336,
+        "max_ledger_error": 1.3010426069826053e-16,
+        "max_mass_error": 0.002349704486770854,
+        "median": 0.00032679722837232505,
+        "n": 96,
+        "power_feasible": 61,
+        "reserve_passed": 33,
+        "seeds": 48
+      },
+      "below_one": {
+        "active": 60,
+        "mae": 0.00040800485165759363,
+        "max_ledger_error": 1.1102230246251565e-16,
+        "max_mass_error": 0.002349704486770854,
+        "median": 0.0002095367727807081,
+        "n": 60,
+        "power_feasible": 55,
+        "reserve_passed": 9,
+        "seeds": 30
+      }
+    },
+    "inverse": {
+      "above_one_active": {
+        "active": 36,
+        "mae": 0.0005475143462732882,
+        "max_ledger_error": 1.1796119636642288e-16,
+        "max_mass_error": 0.0020595113423804226,
+        "median": 0.00035968900547670563,
+        "n": 36,
+        "power_feasible": 5,
+        "reserve_passed": 23,
+        "seeds": 18
+      },
+      "all": {
+        "active": 96,
+        "mae": 0.00043142500880332996,
+        "max_ledger_error": 1.1796119636642288e-16,
+        "max_mass_error": 0.0023762140161337694,
+        "median": 0.0002573093817417986,
+        "n": 96,
+        "power_feasible": 62,
+        "reserve_passed": 32,
+        "seeds": 48
+      },
+      "below_one": {
+        "active": 60,
+        "mae": 0.0003617714063213551,
+        "max_ledger_error": 1.1077158071012838e-16,
+        "max_mass_error": 0.0023762140161337694,
+        "median": 0.0002057427785210654,
+        "n": 60,
+        "power_feasible": 57,
+        "reserve_passed": 9,
+        "seeds": 30
+      }
+    },
+    "product": {
+      "above_one_active": {
+        "active": 36,
+        "mae": 0.0006449480277689228,
+        "max_ledger_error": 1.3530843112619095e-16,
+        "max_mass_error": 0.0025205174263032756,
+        "median": 0.00043751799126867793,
+        "n": 36,
+        "power_feasible": 3,
+        "reserve_passed": 24,
+        "seeds": 18
+      },
+      "all": {
+        "active": 96,
+        "mae": 0.000540079961497955,
+        "max_ledger_error": 1.3530843112619095e-16,
+        "max_mass_error": 0.002618511110880635,
+        "median": 0.0003489685505384077,
+        "n": 96,
+        "power_feasible": 56,
+        "reserve_passed": 27,
+        "seeds": 48
+      },
+      "below_one": {
+        "active": 60,
+        "mae": 0.0004771591217353743,
+        "max_ledger_error": 1.1024980841461973e-16,
+        "max_mass_error": 0.002618511110880635,
+        "median": 0.00031044357503891284,
+        "n": 60,
+        "power_feasible": 53,
+        "reserve_passed": 3,
+        "seeds": 30
+      }
+    },
+    "survival": {
+      "above_one_active": {
+        "active": 36,
+        "mae": 0.0006758042293266838,
+        "max_ledger_error": 1.3530843112619095e-16,
+        "max_mass_error": 0.0027200698732325543,
+        "median": 0.0005083238732956255,
+        "n": 36,
+        "power_feasible": 3,
+        "reserve_passed": 23,
+        "seeds": 18
+      },
+      "all": {
+        "active": 96,
+        "mae": 0.0005319024007537124,
+        "max_ledger_error": 1.3530843112619095e-16,
+        "max_mass_error": 0.0027200698732325543,
+        "median": 0.0003273572369839571,
+        "n": 96,
+        "power_feasible": 58,
+        "reserve_passed": 27,
+        "seeds": 48
+      },
+      "below_one": {
+        "active": 60,
+        "mae": 0.0004455613036099297,
+        "max_ledger_error": 1.1038533368618042e-16,
+        "max_mass_error": 0.002595949128017659,
+        "median": 0.00025219978642092994,
+        "n": 60,
+        "power_feasible": 55,
+        "reserve_passed": 4,
+        "seeds": 30
+      }
+    }
+  },
+  "training": {
+    "field_sha256": "f1a2df2e4201bad4ecf79406c54d2544c3fc0ea7dfd914188478bef0a879d23c",
+    "increasing_cells_across_doses": 0,
+    "max_arm_inventory_error": 1.3781781705440865e-14,
+    "max_relative_photon_residual": 3.2990069656823166e-14,
+    "max_unabsorbed_error": 3.308510691975297e-18,
+    "max_xhi_increase_across_doses": 0.0,
+    "nonzero_prefixes": 960,
+    "paired_seeds": 48,
+    "records": 96,
+    "seeds": 48
+  }
+}

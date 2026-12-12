@@ -90,6 +90,25 @@ def propose(model, s, c, mass, *, redshift, box_len, periods=8):
         raw = island_aperture.apply(
             head["aperture"], s, c, raw, upper, mass, *pieces, redshift=redshift
         )
+    if "graph" in head:
+        from . import island_cubic_graph
+
+        raw = island_cubic_graph.apply(
+            head["graph"], s, c, raw, upper, mass, *pieces, redshift=redshift
+        )
+    if "competition_front" in head:
+        from . import island_competition_front
+
+        raw = island_competition_front.apply(
+            head["competition_front"],
+            s,
+            c,
+            raw,
+            upper,
+            mass,
+            *pieces,
+            redshift=redshift,
+        )
     if "concentration" in head:
         from .island_learned_inventory import _geometry_key
 
@@ -97,6 +116,20 @@ def propose(model, s, c, mass, *, redshift, box_len, periods=8):
             raw = _concentrate(raw, upper, c, mass)
     if "shadow" in head:
         raw = shadow.apply(head["shadow"], s, c, raw, upper, mass)
+    if "competition_spectra" in head:
+        from . import island_competition_spectra
+
+        raw = island_competition_spectra.apply(
+            head["competition_spectra"],
+            s,
+            c,
+            raw,
+            upper,
+            mass,
+            redshift=redshift,
+            box_len=box_len,
+            periods=periods,
+        )
     return raw
 
 
@@ -129,7 +162,15 @@ def package(control, head, *, parent=None):
         raise ValueError("Missing a trained CNN for the geometry proposal")
     if any(
         k in head
-        for k in ("front_risk", "aperture", "response_inventory", "concentration")
+        for k in (
+            "front_risk",
+            "aperture",
+            "response_inventory",
+            "concentration",
+            "graph",
+            "competition_front",
+            "competition_spectra",
+        )
     ):
         raise ValueError("Use island_response_model.package for response corrections")
     for field in fields:

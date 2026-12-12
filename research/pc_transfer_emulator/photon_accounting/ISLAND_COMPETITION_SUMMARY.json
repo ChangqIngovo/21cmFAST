@@ -1,0 +1,406 @@
+{
+  "all": {
+    "guard_extended_inverse_tail": {
+      "active_mean_MAE": 0.005932136911007581,
+      "all_pass": false,
+      "all_shells_measurable_passed": 28,
+      "fields": 54,
+      "fine_vs_coarse_primary_passed": 36,
+      "islands": {
+        "false_islands": 8,
+        "stable_teacher_islands": 180,
+        "stable_teacher_islands_recovered": 170
+      },
+      "joint": 8,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 132,
+        "fp": 69,
+        "tp": 2770
+      },
+      "max_abs_mass_error": 0.0014915071302056548,
+      "max_placement_error_pp": 0.24248381624369597,
+      "max_relative_ledger": 3.8283552430663923e-16,
+      "mean_MAE": 0.005932136911007581,
+      "mean_abs_mass_error": 0.0002687424152764001,
+      "mean_abs_reserve_error_per_H": 0.0002687424152803382,
+      "monotone_and_continuous": 54,
+      "passed": {
+        "endpoint": 53,
+        "global_mean": 44,
+        "grid": 36,
+        "ledger": 54,
+        "objects": 42,
+        "power": 28,
+        "reserve": 24
+      },
+      "placement_pairs": 26,
+      "placement_passed": 26,
+      "primary_measurable": 54,
+      "primary_passed": 33,
+      "spectra": {
+        "active": {
+          "active": 54,
+          "mass_precludes_joint_power": 11,
+          "median_primary_normalized_max": 0.015370962134143573,
+          "median_primary_raw_max": 0.02024353573793164,
+          "normalized_defined": 53,
+          "normalized_passed": 44,
+          "primary_passed": 33,
+          "raw_defined": 54,
+          "raw_passed": 34
+        },
+        "late_8cube_above_one_photon": {
+          "active": 10,
+          "mass_precludes_joint_power": 10,
+          "median_primary_normalized_max": 0.029445119601682723,
+          "median_primary_raw_max": 0.37719855013636905,
+          "normalized_defined": 9,
+          "normalized_passed": 6,
+          "primary_passed": 0,
+          "raw_defined": 10,
+          "raw_passed": 0
+        }
+      }
+    },
+    "response": {
+      "active_mean_MAE": 0.006988445139196259,
+      "all_pass": false,
+      "all_shells_measurable_passed": 22,
+      "fields": 54,
+      "fine_vs_coarse_primary_passed": 36,
+      "islands": {
+        "false_islands": 9,
+        "stable_teacher_islands": 180,
+        "stable_teacher_islands_recovered": 172
+      },
+      "joint": 9,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 144,
+        "fp": 99,
+        "tp": 2758
+      },
+      "max_abs_mass_error": 0.0019275159963458664,
+      "max_placement_error_pp": 0.32930805944578834,
+      "max_relative_ledger": 2.0185873776588749e-16,
+      "mean_MAE": 0.006988445139196259,
+      "mean_abs_mass_error": 0.00030876798703356083,
+      "mean_abs_reserve_error_per_H": 0.0003087679870374874,
+      "monotone_and_continuous": 54,
+      "passed": {
+        "endpoint": 54,
+        "global_mean": 40,
+        "grid": 33,
+        "ledger": 54,
+        "objects": 44,
+        "power": 22,
+        "reserve": 24
+      },
+      "placement_pairs": 26,
+      "placement_passed": 26,
+      "primary_measurable": 54,
+      "primary_passed": 30,
+      "spectra": {
+        "active": {
+          "active": 54,
+          "mass_precludes_joint_power": 10,
+          "median_primary_normalized_max": 0.023157099086952293,
+          "median_primary_raw_max": 0.03259183051011055,
+          "normalized_defined": 54,
+          "normalized_passed": 37,
+          "primary_passed": 30,
+          "raw_defined": 54,
+          "raw_passed": 33
+        },
+        "late_8cube_above_one_photon": {
+          "active": 10,
+          "mass_precludes_joint_power": 9,
+          "median_primary_normalized_max": 0.09913765147758574,
+          "median_primary_raw_max": 0.49740861801482256,
+          "normalized_defined": 10,
+          "normalized_passed": 3,
+          "primary_passed": 0,
+          "raw_defined": 10,
+          "raw_passed": 1
+        }
+      }
+    }
+  },
+  "chosen_on_development": "guard_extended_inverse_tail",
+  "selected_minus_response_by_seed": {
+    "active_primary_pass_fraction_change_95": [
+      -0.018518518518518517,
+      0.1320754716981132
+    ],
+    "draws": 10000,
+    "higher_mae_ics": 2,
+    "initial_conditions": 28,
+    "joint_pass_fraction_change_95": [
+      -0.07692307692307693,
+      0.038461538461538464
+    ],
+    "lower_mae_ics": 26,
+    "relative_mae_reduction_95": [
+      0.1289357244482761,
+      0.17443999643003613
+    ]
+  },
+  "selection_sha256": "c64d12244f0e4519e80d97f6685727c9aa1b7940a79f7715d380c8973a08ff86",
+  "spectrum_v6": {
+    "guard_extended_inverse_tail": {
+      "active_mean_MAE": 0.00633352858611743,
+      "all_pass": false,
+      "all_shells_measurable_passed": 22,
+      "fields": 42,
+      "fine_vs_coarse_primary_passed": 28,
+      "islands": {
+        "false_islands": 7,
+        "stable_teacher_islands": 136,
+        "stable_teacher_islands_recovered": 128
+      },
+      "joint": 5,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 121,
+        "fp": 61,
+        "tp": 2067
+      },
+      "max_abs_mass_error": 0.001316905704958557,
+      "max_placement_error_pp": 0.24248381624369597,
+      "max_relative_ledger": 3.8283552430663923e-16,
+      "mean_MAE": 0.00633352858611743,
+      "mean_abs_mass_error": 0.00026331269654892886,
+      "mean_abs_reserve_error_per_H": 0.00026331269655470424,
+      "monotone_and_continuous": 42,
+      "passed": {
+        "endpoint": 41,
+        "global_mean": 33,
+        "grid": 28,
+        "ledger": 42,
+        "objects": 32,
+        "power": 22,
+        "reserve": 17
+      },
+      "placement_pairs": 20,
+      "placement_passed": 20,
+      "primary_measurable": 42,
+      "primary_passed": 25,
+      "spectra": {
+        "active": {
+          "active": 42,
+          "mass_precludes_joint_power": 11,
+          "median_primary_normalized_max": 0.01637002754828254,
+          "median_primary_raw_max": 0.02395215370114223,
+          "normalized_defined": 41,
+          "normalized_passed": 34,
+          "primary_passed": 25,
+          "raw_defined": 42,
+          "raw_passed": 25
+        },
+        "late_8cube_above_one_photon": {
+          "active": 10,
+          "mass_precludes_joint_power": 10,
+          "median_primary_normalized_max": 0.029445119601682723,
+          "median_primary_raw_max": 0.37719855013636905,
+          "normalized_defined": 9,
+          "normalized_passed": 6,
+          "primary_passed": 0,
+          "raw_defined": 10,
+          "raw_passed": 0
+        }
+      }
+    },
+    "response": {
+      "active_mean_MAE": 0.0074198088642754186,
+      "all_pass": false,
+      "all_shells_measurable_passed": 17,
+      "fields": 42,
+      "fine_vs_coarse_primary_passed": 28,
+      "islands": {
+        "false_islands": 8,
+        "stable_teacher_islands": 136,
+        "stable_teacher_islands_recovered": 130
+      },
+      "joint": 6,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 132,
+        "fp": 90,
+        "tp": 2056
+      },
+      "max_abs_mass_error": 0.0019275159963458664,
+      "max_placement_error_pp": 0.32930805944578834,
+      "max_relative_ledger": 2.0185873776588749e-16,
+      "mean_MAE": 0.0074198088642754186,
+      "mean_abs_mass_error": 0.0003147741459509935,
+      "mean_abs_reserve_error_per_H": 0.0003147741459567531,
+      "monotone_and_continuous": 42,
+      "passed": {
+        "endpoint": 42,
+        "global_mean": 30,
+        "grid": 25,
+        "ledger": 42,
+        "objects": 34,
+        "power": 17,
+        "reserve": 17
+      },
+      "placement_pairs": 20,
+      "placement_passed": 20,
+      "primary_measurable": 42,
+      "primary_passed": 23,
+      "spectra": {
+        "active": {
+          "active": 42,
+          "mass_precludes_joint_power": 10,
+          "median_primary_normalized_max": 0.024692756486238476,
+          "median_primary_raw_max": 0.03272830012390898,
+          "normalized_defined": 42,
+          "normalized_passed": 28,
+          "primary_passed": 23,
+          "raw_defined": 42,
+          "raw_passed": 26
+        },
+        "late_8cube_above_one_photon": {
+          "active": 10,
+          "mass_precludes_joint_power": 9,
+          "median_primary_normalized_max": 0.09913765147758574,
+          "median_primary_raw_max": 0.49740861801482256,
+          "normalized_defined": 10,
+          "normalized_passed": 3,
+          "primary_passed": 0,
+          "raw_defined": 10,
+          "raw_passed": 1
+        }
+      }
+    }
+  },
+  "transfer_v6": {
+    "guard_extended_inverse_tail": {
+      "active_mean_MAE": 0.004527266048123109,
+      "all_pass": false,
+      "all_shells_measurable_passed": 6,
+      "fields": 12,
+      "fine_vs_coarse_primary_passed": 8,
+      "islands": {
+        "false_islands": 1,
+        "stable_teacher_islands": 44,
+        "stable_teacher_islands_recovered": 42
+      },
+      "joint": 3,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 11,
+        "fp": 8,
+        "tp": 703
+      },
+      "max_abs_mass_error": 0.0014915071302056548,
+      "max_placement_error_pp": 0.1843145312854848,
+      "max_relative_ledger": 1.734723475976807e-16,
+      "mean_MAE": 0.004527266048123109,
+      "mean_abs_mass_error": 0.0002877464308225494,
+      "mean_abs_reserve_error_per_H": 0.00028774643082005717,
+      "monotone_and_continuous": 12,
+      "passed": {
+        "endpoint": 12,
+        "global_mean": 11,
+        "grid": 8,
+        "ledger": 12,
+        "objects": 10,
+        "power": 6,
+        "reserve": 7
+      },
+      "placement_pairs": 6,
+      "placement_passed": 6,
+      "primary_measurable": 12,
+      "primary_passed": 8,
+      "spectra": {
+        "active": {
+          "active": 12,
+          "mass_precludes_joint_power": 0,
+          "median_primary_normalized_max": 0.0074559208437370295,
+          "median_primary_raw_max": 0.008681445305704139,
+          "normalized_defined": 12,
+          "normalized_passed": 10,
+          "primary_passed": 8,
+          "raw_defined": 12,
+          "raw_passed": 9
+        },
+        "late_8cube_above_one_photon": {
+          "active": 0,
+          "mass_precludes_joint_power": 0,
+          "median_primary_normalized_max": null,
+          "median_primary_raw_max": null,
+          "normalized_defined": 0,
+          "normalized_passed": 0,
+          "primary_passed": 0,
+          "raw_defined": 0,
+          "raw_passed": 0
+        }
+      }
+    },
+    "response": {
+      "active_mean_MAE": 0.0054786721014192,
+      "all_pass": false,
+      "all_shells_measurable_passed": 5,
+      "fields": 12,
+      "fine_vs_coarse_primary_passed": 8,
+      "islands": {
+        "false_islands": 1,
+        "stable_teacher_islands": 44,
+        "stable_teacher_islands_recovered": 42
+      },
+      "joint": 3,
+      "local_reversals": 0,
+      "mask": {
+        "fn": 12,
+        "fp": 9,
+        "tp": 702
+      },
+      "max_abs_mass_error": 0.0014915071302056687,
+      "max_placement_error_pp": 0.17646000256899952,
+      "max_relative_ledger": 1.734723476784601e-16,
+      "mean_MAE": 0.0054786721014192,
+      "mean_abs_mass_error": 0.00028774643082254644,
+      "mean_abs_reserve_error_per_H": 0.00028774643082005717,
+      "monotone_and_continuous": 12,
+      "passed": {
+        "endpoint": 12,
+        "global_mean": 10,
+        "grid": 8,
+        "ledger": 12,
+        "objects": 10,
+        "power": 5,
+        "reserve": 7
+      },
+      "placement_pairs": 6,
+      "placement_passed": 6,
+      "primary_measurable": 12,
+      "primary_passed": 7,
+      "spectra": {
+        "active": {
+          "active": 12,
+          "mass_precludes_joint_power": 0,
+          "median_primary_normalized_max": 0.014177351905735158,
+          "median_primary_raw_max": 0.02072061609988063,
+          "normalized_defined": 12,
+          "normalized_passed": 9,
+          "primary_passed": 7,
+          "raw_defined": 12,
+          "raw_passed": 7
+        },
+        "late_8cube_above_one_photon": {
+          "active": 0,
+          "mass_precludes_joint_power": 0,
+          "median_primary_normalized_max": null,
+          "median_primary_raw_max": null,
+          "normalized_defined": 0,
+          "normalized_passed": 0,
+          "primary_passed": 0,
+          "raw_defined": 0,
+          "raw_passed": 0
+        }
+      }
+    }
+  }
+}

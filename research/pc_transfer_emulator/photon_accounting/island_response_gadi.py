@@ -8,7 +8,7 @@ import numpy as np
 from . import island_geometry_gadi as geometry
 from . import island_spatial_gadi as spatial
 from . import island_v3_gadi_data as data
-from .island_pbs_submit import CONTROL_REVISION, GEOMETRY_REVISION
+from .island_pbs_submit import CONTROL_REVISION, GEOMETRY_REVISION, RESPONSE_REVISION
 
 NAME = "response"
 
@@ -49,15 +49,15 @@ def selection(output, expected_sha):
     }
 
 
-def by_cohort(rows, contrasts, summarize):
-    """Subtract the frozen geometry scores within each cohort on the same fields."""
+def by_cohort(rows, contrasts, summarize, *, baseline=geometry.NAME, trial=NAME):
+    """Subtract the frozen baseline scores within each cohort on the same fields."""
     result = {}
     for group in dict.fromkeys(case[0] for case, _ in rows):
         fields = [row["methods"] for case, row in rows if case[0] == group]
         pairs = [p for p in contrasts if p["cohort"] == group]
         before, after = (
             summarize([f[name] for f in fields], name, pairs)
-            for name in (geometry.NAME, NAME)
+            for name in (baseline, trial)
         )
         a, b = before["primary_spectra"], after["primary_spectra"]
         if (before["stable_islands"], a["measurable_fields"]) != (
@@ -134,8 +134,11 @@ def _reuse_geometry(root, folder, cfg):
         return False
     source = data.read_result(folder / "campaign.json")
     revision = folder.parent.name
+    paired_response = folder.name == "response-candidate"
     if (
-        source.get("response")
+        bool(source.get("response")) != paired_response
+        or source.get("competition")
+        or (paired_response and not cfg.get("competition"))
         or not all(
             source.get(k) for k in ("continuous", "geometry", "multi_epoch", "spatial")
         )
@@ -148,10 +151,12 @@ def _reuse_geometry(root, folder, cfg):
         return False
     trained = Path(source["trained"])
     origin = source.get("control_revision", revision)
-    if origin not in (revision, CONTROL_REVISION) or trained not in (
-        folder / "train",
-        root / origin / "spatial-candidate" / "train",
-    ):
+    allowed = {revision, CONTROL_REVISION}
+    owners = {folder / "train", root / origin / "spatial-candidate" / "train"}
+    if paired_response:
+        allowed.add(GEOMETRY_REVISION)
+        owners.add(root / origin / "geometry-candidate" / "train")
+    if origin not in allowed or trained not in owners:
         raise ValueError("Unexpected geometry training owner")
     if not (trained / "trained.json").is_file():
         if geometry._training_live(trained):
@@ -178,16 +183,31 @@ def _reuse_geometry(root, folder, cfg):
         if not (folder / "geometry.json").is_file():
             raise FileNotFoundError(folder / "geometry.json")
         cfg["geometry_sha256"] = adopted["model_identity"][geometry.NAME]
+        if paired_response:
+            required = [folder / "response.json"]
+            for seed in spatial.FIT_SEEDS:
+                for arm in data.ARMS:
+                    required.extend(spatial.paths(trained, seed, arm))
+            for path in required:
+                if not path.is_file():
+                    raise FileNotFoundError(path)
+            cfg["response_sha256"] = adopted["model_identity"][NAME]
     return True
 
 
 def control_training(root, output, cfg):
     """Choose a frozen baseline once. Never change the control while resuming."""
     existing = output / "campaign.json"
-    sources = [
+    previous = (RESPONSE_REVISION,) if cfg.get("competition") else ()
+    sources = (
+        [root / rev / "response-candidate" for rev in (cfg["revision"], *previous)]
+        if previous
+        else []
+    )
+    sources.extend(
         root / rev / "geometry-candidate"
-        for rev in (cfg["revision"], GEOMETRY_REVISION)
-    ]
+        for rev in (cfg["revision"], *previous, GEOMETRY_REVISION)
+    )
     if existing.is_file():
         pinned = data.read_result(existing)
         if not pinned.get("response"):
@@ -196,18 +216,20 @@ def control_training(root, output, cfg):
             folder = Path(pinned["geometry_source"])
             if folder not in sources or not _reuse_geometry(root, folder, cfg):
                 raise ValueError("Pinned geometry control is unavailable")
-            if "geometry_sha256" not in pinned:
-                # The initial plan had a training archive but no adopted baseline.
-                cfg.pop("geometry_sha256", None)
-            elif cfg.get("geometry_sha256") != pinned["geometry_sha256"]:
-                raise ValueError("Pinned geometry identity changed")
+            for name in (geometry.NAME, NAME):
+                key = name + "_sha256"
+                if key not in pinned:
+                    # The original plan may predate this control's adoption.
+                    cfg.pop(key, None)
+                elif cfg.get(key) != pinned[key]:
+                    raise ValueError(f"Pinned {name} identity changed")
             return True
     elif not (output / "train" / "campaign.json").is_file():
         for source in sorted(sources, key=lambda p: not (p / "adopted.json").is_file()):
             if _reuse_geometry(root, source, cfg):
                 return True
     return geometry.control_training(
-        root, output, cfg, additional_revisions=(GEOMETRY_REVISION,)
+        root, output, cfg, additional_revisions=(*previous, GEOMETRY_REVISION)
     )
 
 
@@ -344,7 +366,15 @@ def fit(output, cfg):
     if base["sha256"] != cfg.get("geometry_sha256", base["sha256"]):
         raise ValueError("Unexpected response baseline identity")
     dest = output / "response.json"
-    if not dest.exists():
+    if "response_sha256" in cfg:
+        prior = Path(cfg["geometry_source"]) / "response.json"
+        model = api.load(dest if dest.is_file() else prior)
+        _check(model, base["sha256"], control)
+        if model["sha256"] != cfg["response_sha256"]:
+            raise ValueError("Prior response checkpoint changed")
+        if not dest.is_file():
+            api.save(dest, model)
+    elif not dest.exists():
         model = build_l256(
             base,
             lambda: geometry._trajectories(trained, base),
