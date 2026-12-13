@@ -1360,3 +1360,48 @@ residual is 3.32e-16. The unmodified base has one fewer total miss but
 four false islands and the 128+ stable failure, so only 34/38 fields
 pass. This comparison supports v4 for the stated sparse object gate,
 not as evidence of general physical superiority.
+
+## 2026-12-14 · 29 · Independent-readout singleton consensus
+
+Follow-up on 012370306010a019ab47e4670c0bcbafa50faf7d. A fresh
+IC 500–505 panel first confirmed the external trade-off: the unchanged
+carryAllExpanded base passed all 12 fields with zero missed and false
+islands, whereas the balanced v4 readout introduced three non-stable
+misses. These ICs were then used diagnostically and are not treated as
+blind evidence. Two of the four development false singletons crossed
+below xHI=0.9 in the independent carry030 graph, while the real
+development singleton and all three objects removed on IC 500–505
+remained neutral. A strongly anisotropic remaining development false
+object provided a second source-only rejection signal.
+
+I added a `consensus_*` ablation. It cuts a marginal isolated cell only
+when carry030 independently predicts it below xHI=0.9 or the two
+strongest face supports differ by more than 0.05. The rule uses only
+the source, capacity and frozen graph readouts at inference. Photon
+projection, the 5% power gate, reserve, xHI>0.9 object definition,
+per-field stable recovery, zero-false requirement and response checks
+are unchanged.
+
+On the fixed IC 120–131 development block,
+`consensus_carryAllExpanded` reduced false islands from four to one,
+retained 230/230 stable islands and introduced no misses. It therefore
+improved the base but still failed the strict zero-false gate in one of
+24 fields. The already frozen balanced v4 remained the only topology
+variant passing all 24 development fields.
+
+The consensus controls were frozen before generating paired ICs
+506–511. On these 12 fresh fields, all three compared readouts passed
+every field and all six response pairs with 95/95 stable islands and
+zero false islands. The base had one non-stable miss, consensus had two
+and balanced v4 had three; their mean MAEs were 3.95326e-5,
+3.95346e-5 and 3.95362e-5. Consensus therefore interpolates the
+base–v4 trade-off but does not improve the blind panel and is not
+promoted. Exact rows are in
+[PRIORITY_BRIDGE_CONSENSUS_ABLATION.csv](PRIORITY_BRIDGE_CONSENSUS_ABLATION.csv).
+
+The tests cover independent-readout and directional rejection,
+periodicity and photon closure; 28 focused tests pass. This is sparse
+synthetic evidence only, and the concentration arms are not a physical
+escape-fraction slope. Native small-box and real L256 validation remain
+required. ICs 500–505 are diagnostic data and ICs 506–511 are now
+evaluation data.

@@ -103,6 +103,32 @@ def test_balanced_singleton_uses_two_directional_supports() -> None:
     assert model._balanced_singleton(head, x, state)[4, 4, 4] < 0.9
 
 
+def test_consensus_singleton_requires_independent_or_directional_rejection() -> None:
+    """Do not delete a marginal object that a second graph and its faces support."""
+    x = np.zeros((8,) * 3)
+    x[4, 4, 4] = 0.9003
+    x[3, 4, 4], x[5, 4, 4] = 0.88, 0.84
+    alternate = np.zeros_like(x)
+    alternate[4, 4, 4] = 0.91
+    state = {"inputs": (np.ones_like(x), np.ones_like(x))}
+    head = {
+        "topology": {
+            "detach_small": 1,
+            "detach_large": 16,
+            "detach_band": 0.001,
+            "singleton_band": 0.0005,
+            "consensus_gap": 0.05,
+            "crossing": 0.0005,
+        }
+    }
+    assert model._consensus_singleton(head, x, alternate, state)[4, 4, 4] > 0.9
+    alternate[4, 4, 4] = 0.89
+    assert model._consensus_singleton(head, x, alternate, state)[4, 4, 4] < 0.9
+    alternate[4, 4, 4] = 0.91
+    x[5, 4, 4] = 0.82
+    assert model._consensus_singleton(head, x, alternate, state)[4, 4, 4] < 0.9
+
+
 def test_archived_bridge_is_source_only_and_periodic() -> None:
     """Replay all readouts on a translated field with closed photon ledgers."""
     head = json.loads(Path(__file__).with_name("bridge_32_z65_v3.json").read_text())
