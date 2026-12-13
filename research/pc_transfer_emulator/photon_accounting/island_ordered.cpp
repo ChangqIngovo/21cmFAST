@@ -8,7 +8,10 @@
 #include <memory>
 #include <new>
 #include <stdexcept>
+#include <type_traits>
 #include <vector>
+
+#include "island_priority.hpp"
 
 namespace {
 struct alignas(64) Cell {
@@ -77,40 +80,41 @@ class Order {
 struct Prefix {
     int donor, offset;
 };
-struct alignas(64) Page {
-    Prefix entries[7];
+template <class Link> struct alignas(64) Page {
+    Link entries[7];
     int next, used;
 };
-static_assert(sizeof(Page) == 64);
+static_assert(sizeof(Page<Prefix>) == 64);
 
 // At most one partial page per cell, plus one full page per seven prefixes.
 // Recycle before advancing a page, so memory does not grow with path length.
-class Pages {
-    std::unique_ptr<Page[]> pages;
+template <class Link> class Pages {
+    using Block = Page<Link>;
+    std::unique_ptr<Block[]> pages;
     int fresh = 0, spare = -1;
     const int limit;
 
   public:
-    explicit Pages(int bound) : pages(new Page[bound]), limit(bound) {}
+    explicit Pages(int bound) : pages(new Block[bound]), limit(bound) {}
 
-    void add(int& head, Prefix prefix) {
+    void add(int& head, Link prefix) {
         if (head < 0 || pages[head].used == 7) {
             const int id = spare >= 0 ? spare : fresh++;
             if (id >= limit)
                 throw std::length_error("prefix pool");
             if (spare >= 0)
                 spare = pages[id].next;
-            pages[id] = Page{};
+            pages[id] = Block{};
             pages[id].next = head;
             head = id;
         }
-        Page& p = pages[head];
+        Block& p = pages[head];
         p.entries[p.used++] = prefix;
     }
 
-    Page take(int& head) {
+    Block take(int& head) {
         const int id = head;
-        const Page p = pages[id];
+        const auto p = pages[id];
         head = p.next;
         pages[id].next = spare;
         spare = id;
@@ -123,10 +127,10 @@ class Pages {
 int pack(int x, int y, int z) { return (x << 16) + (y << 8) + z; }
 }  // namespace
 
-extern "C" int ordered_features_v2(int n, int nd, int extended, double min_fraction,
+template <bool timing> static int compute(int n, int nd, int extended, double min_fraction,
                                    const int32_t* starts, const int32_t* offset,
                                    const double* weight, const double* source, const double* density,
-                                   double* onset, double* moments) {
+                                   double* onset, double* moments, const int32_t* ranks, double* estimate) {
     if (n < 8 || n > 128 || (n & (n - 1)) || (nd != 96 && nd != 384) ||
         !(min_fraction >= 0 && min_fraction < 1))
         return 1;
@@ -149,7 +153,10 @@ extern "C" int ordered_features_v2(int n, int nd, int extended, double min_fract
             if (a.onset < 1.0)
                 order.decrease(i);
         }
-        Pages pages(count + donors * nd / 7);
+        using Link = std::conditional_t<timing, priority::Link, Prefix>;
+        std::vector<priority::Channel> incoming;
+        std::vector<int> permutation;
+        Pages<Link> pages(count + donors * nd / 7);
         std::vector<int> shifts(starts[nd]), direction(starts[nd]);
         for (int k = 0; k < nd; ++k)
             for (int j = starts[k]; j < starts[k + 1]; ++j) {
@@ -163,7 +170,7 @@ extern "C" int ordered_features_v2(int n, int nd, int extended, double min_fract
             // For every retained prefix j, a_j is the maximum onset upstream.
             // Add u_j * max(t_i - a_j, 0) to the static threshold equation.
             // Only the first cell above this prefix maximum needs an update.
-            auto advance = [&](int donor, int start, int k, bool direct) {
+            auto advance = [&](int donor, int start, int k, bool direct, double ready) {
                 const int xyz = coords[donor];
                 const double rate = source[donor] * weight[k], gain = rate * (1.0 - t);
                 for (int j = start; j < starts[k + 1]; ++j) {
@@ -173,7 +180,12 @@ extern "C" int ordered_features_v2(int n, int nd, int extended, double min_fract
                     Cell& a = cells[target];
                     if (a.position == -2 || a.onset <= t)
                         continue;
-                    pages.add(a.page, {donor, j});
+                    if constexpr (timing) {
+                        pages.add(a.page, {donor, j, ready});
+                        estimate[target] += rate * (1.0 - ready);
+                    } else {
+                        pages.add(a.page, {donor, j});
+                    }
                     a.rate += rate;
                     a.intercept += rate * t;
                     // Clamp only rounding excursions of the weighted average.
@@ -200,16 +212,36 @@ extern "C" int ordered_features_v2(int n, int nd, int extended, double min_fract
                 if (extended)
                     moments[12 * count + donor] += rate;
             };
+            if constexpr (timing) incoming.clear();
             while (cells[id].page >= 0) {
-                const Page p = pages.take(cells[id].page);
+                const auto p = pages.take(cells[id].page);
                 for (int j = 0; j < p.used; ++j) {
                     const auto link = p.entries[j];
-                    advance(link.donor, link.offset + 1, direction[link.offset], false);
+                    const int k = direction[link.offset];
+                    if constexpr (timing) {
+                        incoming.push_back({link.donor, link.offset + 1, k,
+                                            ranks[nd + link.offset], link.ready,
+                                            source[link.donor] * weight[k]});
+                    } else {
+                        advance(link.donor, link.offset + 1, k, false, t);
+                    }
                 }
             }
-            if (source[id] > min_fraction * density[id])
+            const bool strong = source[id] > min_fraction * density[id];
+            if constexpr (timing) {
+                const auto external = incoming.size();
+                if (strong)
+                    for (int k = 0; k < nd; ++k)
+                        incoming.push_back({id, starts[k], k, ranks[k], 0, source[id] * weight[k]});
+                priority::split(incoming, permutation, density[id] - (strong ? 0 : source[id]));
+                for (std::size_t j = 0; j < incoming.size(); ++j) {
+                    const auto& a = incoming[j];
+                    advance(a.donor, a.next, a.ray, j >= external, a.start);
+                }
+            } else if (strong) {
                 for (int k = 0; k < nd; ++k)
-                    advance(id, starts[k], k, true);
+                    advance(id, starts[k], k, true, t);
+            }
         }
 
         for (int i = 0; i < count; ++i) {
@@ -240,4 +272,21 @@ extern "C" int ordered_features_v2(int n, int nd, int extended, double min_fract
         return 3;
     }
     return 0;
+}
+
+
+extern "C" int ordered_features_v2(int n, int nd, int extended, double min_fraction,
+                                   const int32_t* starts, const int32_t* offset,
+                                   const double* weight, const double* source, const double* density,
+                                   double* onset, double* moments) {
+    return compute<false>(n, nd, extended, min_fraction, starts, offset, weight, source, density,
+                          onset, moments, nullptr, nullptr);
+}
+
+extern "C" int ordered_priority(int n, int nd, int extended, double min_fraction,
+                                   const int32_t* starts, const int32_t* offset,
+                                   const double* weight, const double* source, const double* density,
+                                   double* onset, double* moments, const int32_t* ranks, double* estimate) {
+    return compute<true>(n, nd, extended, min_fraction, starts, offset, weight, source, density,
+                         onset, moments, ranks, estimate);
 }

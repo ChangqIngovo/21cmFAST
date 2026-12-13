@@ -1,5 +1,31 @@
 # Neutral-field calibration and validation on Gadi
 
+## Paired 8L arrival-order experiment
+
+See [the development log](PRIORITY_DEVELOPMENT.md) for the model, small-box
+results and controls. The native test reuses the immutable ordered and refined
+campaigns at `74d301a` and `69ada70`. It trains on two paired seeds and holds
+both slopes of the third seed out in each fold. The launcher submits a
+single PBS job with no dependencies and email disabled. Source-only proposal
+caches are kept under the new commit and checked on restart.
+
+```bash
+export PC_STATIC_PROJECT=PROJECT
+export PC_STATIC_RUNS=RUNS
+script=research/pc_transfer_emulator/photon_accounting/run_static_gadi.sh
+bash "$script" plan-priority
+bash "$script" submit-priority
+bash "$script" status-priority
+D="$PC_STATIC_RUNS/pc_static_priority_L256_8L_v1/$(git rev-parse HEAD)"
+cat "$D/overview.txt" "$D/by_slope.txt" "$D/topology.txt" "$D/crossings.txt"
+```
+
+Here PROJECT is the allocation and RUNS is the common parent of the
+original campaigns. The crossing report separates the two margins to
+0.9 from the absolute xHI error. The 96-direction teacher is used for
+scoring stable islands only. A model passing this test still needs
+independent redshifts and ICs before use beyond this configuration.
+
 ## Paired 8L topology test at redshift 6.5
 
 Run `submit-topology` after the ordered study at `74d301a` and the refinement

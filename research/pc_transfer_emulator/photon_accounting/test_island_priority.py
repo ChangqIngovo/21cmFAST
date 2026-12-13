@@ -1,0 +1,49 @@
+"""Static priority features preserve the archived continuous encoder."""
+
+import numpy as np
+import pytest
+
+from . import island_ordered as ordered
+from . import island_priority as priority
+from .test_island_ordered_model import _inputs
+
+
+@pytest.mark.parametrize("directions", [96, 384])
+def test_continuous_replay(directions: int) -> None:
+    """Freeze the original geometry and order exactly when collecting extra channels."""
+    s, c = _inputs(8821)
+    maps = ordered.encode(s, c, directions=directions, extended=True)
+    new, p = priority.encode(s, c, directions=directions)
+    for left, right in zip(maps, new, strict=True):
+        np.testing.assert_array_equal(left, right)
+    assert np.isfinite(p).all()
+    assert np.all(p >= 0)
+    assert np.all(p <= 1)
+    assert np.max(np.abs(ordered.from_maps(s, c, new).base - p)) > 1e-5
+    shifted = [np.roll(a, 1, axis=0) for a in (s, c)]
+    q = priority.encode(*shifted, directions=directions)[1]
+    np.testing.assert_allclose(q, np.roll(p, 1, axis=0), rtol=0, atol=1e-10)
+
+
+def test_no_activated_source() -> None:
+    """A dormant source field has no path competition."""
+    c = np.ones((8,) * 3)
+    s = np.zeros_like(c)
+    s[0] = 0.5
+    _, p = priority.encode(s, c)
+    np.testing.assert_allclose(p, 1 - s, atol=1e-14, rtol=0)
+    with pytest.raises(ValueError, match="directions"):
+        priority.encode(s, c, directions=50)
+
+
+def test_donor_ablation() -> None:
+    """The extra static map can retain emitters down to 3 percent of capacity."""
+    s, c = _inputs(987)
+    s += 0.08 * c
+    maps, y = priority.encode(s, c, min_fraction=0.03)
+    old = ordered.encode(s, c, min_fraction=0.03, extended=True)
+    for a, b in zip(maps, old, strict=True):
+        np.testing.assert_array_equal(a, b)
+    assert np.any(abs(y - priority.encode(s, c)[1]) > 1e-4)
+    with pytest.raises(ValueError, match="cutoff"):
+        priority.encode(s, c, min_fraction=-1)

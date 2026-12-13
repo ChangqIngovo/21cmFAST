@@ -32,7 +32,7 @@ EXTENDED_SCHEMA = "ordered-prefix-extended-v2"
 
 
 @lru_cache(maxsize=1)
-def _compile():
+def _library() -> ctypes.CDLL:
     with tempfile.TemporaryDirectory(prefix="pc_ordered_") as directory:
         library = Path(directory) / "ordered.so"
         subprocess.run(
@@ -51,10 +51,20 @@ def _compile():
             check=True,
             timeout=120,
         )
-        kernel = ctypes.CDLL(str(library)).ordered_features_v2
+        return ctypes.CDLL(str(library))
+
+
+@lru_cache(maxsize=2)
+def _compile(*, priority: bool = False):
+    if priority:
+        kernel = _library().ordered_priority
+        kernel.restype = ctypes.c_int
+        kernel.argtypes = [ctypes.c_int] * 3 + [ctypes.c_double] + [ctypes.c_void_p] * 9
+    else:
+        kernel = _library().ordered_features_v2
         kernel.restype = ctypes.c_int
         kernel.argtypes = [ctypes.c_int] * 3 + [ctypes.c_double] + [ctypes.c_void_p] * 7
-        return kernel
+    return kernel
 
 
 def _scalar(x) -> bool:

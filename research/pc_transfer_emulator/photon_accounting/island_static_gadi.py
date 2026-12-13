@@ -1,4 +1,4 @@
-"""Run static neutral-field and topology studies in a single PBS allocation."""
+"""Run static neutral-field studies in a single PBS allocation."""
 
 import argparse
 import fcntl
@@ -340,6 +340,8 @@ def _worker(work: Path) -> None:
         expected = _ordered_cache(expected, Path(plan["ordered_cache"]), work)
         if "refine_cache" in plan:
             expected = _topology_cache(expected, Path(plan["refine_cache"]), work)
+            if plan.get("priority") is True:
+                expected["priority"] = True
     elif "cache" in plan:
         expected = _cached_plan(expected, Path(plan["cache"]))
     elif long_path and plan.get("encoder") == "ordered":
@@ -350,9 +352,12 @@ def _worker(work: Path) -> None:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if not (work / "summary.json").exists():
             if "refine_cache" in plan:
-                from . import island_topology_study
+                if plan.get("priority"):
+                    from . import island_priority_study as study
+                else:
+                    from . import island_topology_study as study
 
-                island_topology_study.run(
+                study.run(
                     work,
                     _inputs_8l(plan),
                     cache=Path(plan["ordered_cache"]),
@@ -416,7 +421,7 @@ def _submit(work: Path, plan: dict) -> None:
         jobs.append(job)
         _save(path, jobs)
         env = {"PC_STATIC_WORK": str(work), "PC_STATIC_PARENT": plan["parent"]}
-        walltime = "02:00:00"
+        walltime = "04:00:00" if plan.get("priority") else "02:00:00"
         if (
             plan.get("periods") == 8
             and "cache" not in plan
@@ -489,6 +494,9 @@ def main():
             "plan-topology",
             "submit-topology",
             "status-topology",
+            "plan-priority",
+            "submit-priority",
+            "status-priority",
             "worker",
         ),
     )
@@ -500,11 +508,11 @@ def main():
         os.getenv("PC_STATIC_RUNS", Path.cwd().parent / "21cmfast_runs")
     ).resolve()
     action, _, mode = args.action.partition("-")
-    long_path = mode in ("8l", "cached", "ordered", "refine", "topology")
+    long_path = mode in ("8l", "cached", "ordered", "refine", "topology", "priority")
     if long_path:
         original = Path(os.getenv("PC_STATIC_8L_ROOT", runs / "pc_static_L256_8L_v1"))
         root = original
-        if mode in ("cached", "ordered", "refine", "topology"):
+        if mode in ("cached", "ordered", "refine", "topology", "priority"):
             root = Path(
                 os.getenv(
                     f"PC_STATIC_{mode.upper()}_ROOT",
@@ -527,11 +535,13 @@ def main():
     plan = _design(base.resolve(), commit, long_path=long_path)
     if mode == "cached":
         plan = _select_cache(plan, original, work)
-    elif mode in ("refine", "topology"):
+    elif mode in ("refine", "topology", "priority"):
         plan = _refine_plan(plan, runs, work)
-        if mode == "topology":
+        if mode in ("topology", "priority"):
             refined = _pinned_cache("refine", COMPLETED_REFINE_COMMIT, runs, work)
             plan = _topology_cache(plan, refined, work)
+            if mode == "priority":
+                plan["priority"] = True
     elif mode == "ordered":
         plan["encoder"] = "ordered"
     if action == "plan":
