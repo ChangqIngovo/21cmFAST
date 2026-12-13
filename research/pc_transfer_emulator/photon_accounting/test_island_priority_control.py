@@ -90,3 +90,15 @@ def test_frozen_priority_controls(
         )
     with pytest.raises(ValueError, match="empty"):
         control.run(tmp_path)
+
+
+def test_balanced_external_panel() -> None:
+    """Keep complete IC pairs together and cycle over three yields."""
+    keys = control._external(140, 12)
+    assert {i for i, j, e in keys} == set(range(140, 152))
+    for arm in (-1, 1):
+        for energy in (0.92, 0.9551535, 0.98):
+            assert sum((j, e) == (arm, energy) for _, j, e in keys) == 4
+    for args in [(120, 12), (140, 0), (140, 5)]:
+        with pytest.raises(ValueError, match="fresh ICs"):
+            control._external(*args)

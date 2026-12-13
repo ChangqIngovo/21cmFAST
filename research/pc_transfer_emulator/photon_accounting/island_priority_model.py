@@ -1,7 +1,8 @@
 """Frozen-prefix arrival models for L256, z=6.5, 8L and 32 exposures.
 
 The 20% branch reuses the original donor list. The 3% branch retains
-weaker sources too. All outputs have the same fitted inventory. Paired
+weaker sources too. The control and first five ablations share a fixed inventory.
+The final three assess a source-dependent inventory and singleton consensus. Paired
 residual networks see only the training ICs and never a teacher at inference.
 """
 
@@ -16,7 +17,8 @@ from . import island_static_model as network
 from . import island_topology_model as prior
 from .island_refine_context import _faces, _scaled
 
-SCHEMA = "ordered-priority-v1"
+SCHEMA = "ordered-priority-v2"
+ADAPTIVE = ("adaptive20", "adaptiveNet", "consensus")
 CONTROLS = ("boundary38", "supportDual")
 MODES = (
     *CONTROLS,
@@ -25,6 +27,7 @@ MODES = (
     "priority03",
     "priorityNet",
     "priorityGuard",
+    *ADAPTIVE,
 )
 _LOCAL = (0, 2, 4, 6, 10, 11, 12, 20, 21, 28, 29, 30, 31, 32, 33)
 
@@ -36,7 +39,13 @@ def prepare(source: np.ndarray, capacity: np.ndarray, *, modes: tuple = MODES) -
     state = {}
     if any(
         m in modes
-        for m in ("priority20", "priority20Net", "priorityNet", "priorityGuard")
+        for m in (
+            "priority20",
+            "priority20Net",
+            "priorityNet",
+            "priorityGuard",
+            *ADAPTIVE,
+        )
     ):
         maps, state["priority"] = priority.encode(source, capacity)
         state[384] = original.ordered.from_maps(source, capacity, maps)
@@ -48,7 +57,16 @@ def prepare(source: np.ndarray, capacity: np.ndarray, *, modes: tuple = MODES) -
         state[96] = original.ordered.prepare(
             source, capacity, directions=96, min_fraction=original.FRACTION
         )
-    if any(m in modes for m in ("priority03", "priorityNet", "priorityGuard")):
+    if any(
+        m in modes
+        for m in (
+            "priority03",
+            "priorityNet",
+            "priorityGuard",
+            "adaptiveNet",
+            "consensus",
+        )
+    ):
         state["weak"] = priority.encode(source, capacity, min_fraction=0.03)[1]
     return state
 
@@ -121,6 +139,7 @@ def fit(previous: dict, samples: list, *, steps: int = 1800) -> dict:
         "schema": SCHEMA,
         "controls": controls,
         "steps": steps,
+        "rate_scale": float(np.median([state["rate"] for state, _ in samples])),
         "regular": _train(samples, False, steps),
         "weak": _train(samples, True, steps),
     }
@@ -134,6 +153,49 @@ def _correct(head: dict | None, state: dict, weak: bool) -> np.ndarray:
     return f.base + 0.75 * np.clip(out - f.base, -0.02, 0.02)
 
 
+def _inventory(head: dict, state: dict) -> tuple:
+    """Combine two source-only estimates using the training fold's median rate."""
+    f = state[384]
+    scale = float(head["rate_scale"])
+    rate = float(state["rate"])
+    if not np.isfinite([scale, rate]).all() or min(scale, rate) < 0:
+        raise ValueError("Invalid escape rate or calibration")
+    baseline, used = original._rate_budget(
+        head["controls"]["previous"]["previous"], f, rate
+    )
+    # The implied reserve includes excess stranded on a frozen graph.
+    # It is a feature. Only the final projected inventory closes the ledger.
+    _bounded(state, "priority")
+    proxy = float(f.energy - 1 + np.mean(f.density * state["priority"]))
+    weight = 0.1 + 0.9 * rate / (rate + scale) if rate > 0 else 0.0
+    amount = baseline + weight * (proxy - baseline)
+    budget = float(
+        np.clip(
+            amount,
+            max(0.0, f.energy - 1),
+            max(0.0, f.energy - 1 + np.mean(f.density * f.upper)),
+        )
+    )
+    return budget, {
+        "rate_reserve": baseline,
+        "used_rate_fit": used,
+        "priority_proxy": proxy,
+        "proxy_weight": weight,
+    }
+
+
+def _consensus(f: network.Field, x: np.ndarray, other: np.ndarray) -> np.ndarray:
+    """Shrink isolated positive disagreements smoothly before mass projection."""
+    from scipy.special import expit
+
+    center = x.ravel()[f.ids]
+    high = x.ravel()[_faces(f.ids, len(x))].max(0)
+    window = np.exp(-0.5 * ((center - 0.9) / 0.025) ** 2) * expit((0.9 - high) / 0.01)
+    out = x.copy(order="C")
+    out.ravel()[f.ids] += window * np.clip(other.ravel()[f.ids] - center, -0.02, 0)
+    return out
+
+
 def _decode(head: dict, state: dict, modes: tuple) -> dict:
     if head.get("schema") != SCHEMA:
         raise ValueError("Wrong priority schema")
@@ -142,23 +204,42 @@ def _decode(head: dict, state: dict, modes: tuple) -> dict:
     budget = outputs["boundary38"][1]["reserve"]
     f = state[384]
 
-    def project(x: np.ndarray) -> tuple:
-        pred, audit = network.project(f, x, budget)
-        defect = float(np.mean(f.density * x) + f.energy - 1 - budget)
+    def project(x: np.ndarray, inventory: float = budget) -> tuple:
+        pred, audit = network.project(f, x, inventory)
+        defect = float(np.mean(f.density * x) + f.energy - 1 - inventory)
         return pred, {**audit, "priority_mass_defect_before_projection": defect}
 
     if "priority20" in modes:
         outputs["priority20"] = project(_bounded(state, "priority"))
-    if "priority20Net" in modes:
-        outputs["priority20Net"] = project(_correct(head["regular"], state, False))
+    if "priority20Net" in modes or "adaptive20" in modes:
+        regular = _correct(head["regular"], state, False)
+        if "priority20Net" in modes:
+            outputs["priority20Net"] = project(regular)
     if "priority03" in modes:
         outputs["priority03"] = project(_bounded(state, "weak"))
+    if any(
+        k in modes for k in ("priorityNet", "priorityGuard", "adaptiveNet", "consensus")
+    ):
+        weak = _correct(head["weak"], state, True)
     if "priorityNet" in modes or "priorityGuard" in modes:
-        candidate = project(_correct(head["weak"], state, True))
+        candidate = project(weak)
         outputs["priorityNet"] = candidate
         if "priorityGuard" in modes:
             anchor = network.project(f, f.base, budget)
             outputs["priorityGuard"] = calibration.guarded(f, anchor, candidate)
+    if any(k in modes for k in ADAPTIVE):
+        available, info = _inventory(head, state)
+        for mode in ADAPTIVE:
+            if mode not in modes:
+                continue
+            if mode == "adaptive20":
+                x = regular
+            elif mode == "adaptiveNet":
+                x = weak
+            else:
+                x = _consensus(f, weak, _bounded(state, "priority"))
+            field, record = project(x, available)
+            outputs[mode] = field, {**record, **info}
     return {name: outputs[name] for name in modes}
 
 

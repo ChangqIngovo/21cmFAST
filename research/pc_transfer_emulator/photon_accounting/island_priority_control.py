@@ -89,7 +89,24 @@ def _panel(work: Path, head: dict, train: list, keys: list, tests: list) -> None
     )
 
 
-def run(work: Path, *, workers: int = 4) -> None:
+def _external(start: int, count: int) -> list:
+    """Pair each unseen IC and balance the source yields."""
+    if start < 140 or count < 3 or count % 3:
+        raise ValueError("Use fresh ICs from 140 and positive multiples of three")
+    return [
+        (i, j, (0.92, _ENERGY, 0.98)[(i - start) % 3])
+        for i in range(start, start + count)
+        for j in (-1, 1)
+    ]
+
+
+def run(
+    work: Path,
+    *,
+    workers: int = 4,
+    external_start: int | None = None,
+    external_count: int = 12,
+) -> None:
     """Fit one shared parent and priority model and score two disjoint panels.
 
     Parameters
@@ -98,9 +115,14 @@ def run(work: Path, *, workers: int = 4) -> None:
         Empty output directory for control_model.json and both panels.
     workers : int
         Number of simultaneous single-threaded source and teacher calculations.
+    external_start, external_count : int
+        Optional extra confirmation panel, first IC and number of paired ICs.
     """
     if not 1 <= workers <= 8:
         raise ValueError("Use one to eight workers")
+    external = (
+        _external(external_start, external_count) if external_start is not None else []
+    )
     work.mkdir(parents=True, exist_ok=True)
     if any(work.iterdir()):
         raise ValueError("Select an empty control directory")
@@ -120,11 +142,26 @@ def run(work: Path, *, workers: int = 4) -> None:
                 for j in (-1, 1)
             ]
             _panel(work / label, head, train, keys, list(pool.map(_case, keys)))
+        if external:
+            _panel(
+                work / f"external_{external_start}",
+                head,
+                train,
+                external,
+                list(pool.map(_case, external)),
+            )
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("work", type=Path)
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--external-start", type=int)
+    parser.add_argument("--external-count", type=int, default=12)
     args = parser.parse_args()
-    run(args.work, workers=args.workers)
+    run(
+        args.work,
+        workers=args.workers,
+        external_start=args.external_start,
+        external_count=args.external_count,
+    )

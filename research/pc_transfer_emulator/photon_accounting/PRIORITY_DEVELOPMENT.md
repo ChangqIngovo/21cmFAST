@@ -88,3 +88,35 @@ To reproduce this panel on a local compute host, run from the repository root.
 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 \
 python -m research.pc_transfer_emulator.photon_accounting.island_priority_control priority_controls --workers 4
 ```
+
+## 2026-12-14 · 03 · Adaptive inventory and isolated-grid agreement
+
+Train the same supervised readouts on ICs 16–19. Let J be the terminal
+escape rate and J0 its median in the training fold. Blend the calibrated
+rate reserve with the mass implied by the unprojected priority20 field,
+using weight 0.1 + 0.9 J/(J+J0) on the latter for J > 0. Use zero weight
+for J = 0. Bound the result by the feasible global inventory. Test this
+with one view (adaptive20) and two (adaptiveNet). This is an empirical
+calibration of an imperfect proxy. A small projected residual alone
+does not establish that the predicted reserve is correct.
+
+The first 24 fields now constitute development data. The median-rate
+blend, a minimax training fit and a square-root rate blend all passed
+24/24 reserve checks. The median-rate blend had the smallest worst power
+error on the second group. To reduce false singletons, use the lower of
+the adaptiveNet proposal and raw priority20 in a smooth window around
+0.9, attenuated by the strongest neighbouring face. The maximum decrement
+before projection is 0.02. We tested a mean, asymmetric weights and two
+lower envelopes. The raw priority20 envelope gave the fewest false islands
+on these fields. This mode is called consensus. No binary mask is edited.
+
+| Development ICs 120–131 | MAE | Grid errors | Missed | False | Reserve | All field checks |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| priorityNet | 0.00026975 | 199 | 7 | 10 | 19/24 | 11/24 |
+| adaptive20 | 0.00039978 | 251 | 8 | 9 | 24/24 | 12/24 |
+| adaptiveNet | 0.00026393 | 198 | 6 | 12 | 24/24 | 11/24 |
+| consensus | 0.00026402 | 193 | 8 | 4 | 24/24 | 17/24 |
+
+The next panel is fixed at ICs 140–151 using the same three yields and
+both arms. Append `--external-start 140 --external-count 12` to the
+reproduction command. Compare all ten readouts using the original criteria.
