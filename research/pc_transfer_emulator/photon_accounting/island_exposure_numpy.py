@@ -9,10 +9,10 @@ use a local NumPy generator, so seeds are specific to this implementation.
 import numpy as np
 
 
-def _data(rows, alpha, factor):
+def _data(rows, alpha, factor, columns: int = 66):
     """Accumulate statistics without concatenating entire feature cubes."""
-    total = np.zeros(66)
-    squared = np.zeros(66)
+    total = np.zeros(columns)
+    squared = np.zeros(columns)
     count = 0
     groups = []
     for f, x, g, u, d, y in rows:
@@ -20,11 +20,13 @@ def _data(rows, alpha, factor):
         values = [np.asarray(a, dtype=np.float32).ravel() for a in (x, g, u, d, y)]
         if (
             f.ndim != 2
-            or f.shape[1] != 66
+            or f.shape[1] != columns
             or not np.isfinite(f).all()
             or any(a.size != len(f) or not np.isfinite(a).all() for a in values)
         ):
-            raise ValueError("Expected 66 finite features and matching cell arrays")
+            raise ValueError(
+                f"Expected {columns} finite features and matching cell arrays"
+            )
         x, g, u, d, y = values
         if np.any(d <= 0) or any(np.any((a < 0) | (a > 1)) for a in (x, g, u, y)):
             raise ValueError("Invalid density or neutral fraction")
@@ -40,7 +42,7 @@ def _data(rows, alpha, factor):
     center = total / count
     std = np.sqrt(np.maximum(squared / count - center**2, 0.02**2))
     n = sum(len(ids) for _, ids, _, _ in groups)
-    features = np.empty((n, 66), np.float32)
+    features = np.empty((n, columns), np.float32)
     loss = np.empty((n, 4), np.float32)
     start = 0
     for f, ids, ref, y in groups:
@@ -55,10 +57,10 @@ def _data(rows, alpha, factor):
     return center, std, features, loss
 
 
-def _initial(rng, width):
+def _initial(rng, width, columns: int = 66):
     """Match the fan-in uniform initialization of the original linear layers."""
     weights = []
-    for source, dest in ((66, width), (width, width), (width, 1)):
+    for source, dest in ((columns, width), (width, width), (width, 1)):
         bound = float(source) ** -0.5
         weights.extend(
             rng.uniform(-bound, bound, shape).astype(np.float32)
@@ -103,6 +105,7 @@ def fit(
     factor=1.0,
     rate=0.0025,
     smooth=0.0025,
+    columns: int = 66,
 ):
     """Fit a SiLU residual with AdamW and cosine learning-rate decay.
 
@@ -111,10 +114,13 @@ def fit(
     samples cells before calling this function. The cosine schedule starts at
     rate and ends at 0.0002. The smooth parameter controls the transition from
     quadratic to absolute error in xHI units. The returned JSON-compatible
-    parameters go directly to island_exposure.correct.
+    parameters go directly to island_exposure.correct. The columns
+    argument sets the expected feature count and first layer fan-in.
     """
     if (
-        not isinstance(steps, (int, np.integer))
+        type(columns) is not int
+        or columns < 1
+        or not isinstance(steps, (int, np.integer))
         or steps < 1
         or not isinstance(width, (int, np.integer))
         or width < 1
@@ -127,9 +133,9 @@ def fit(
         or smooth <= 0
     ):
         raise ValueError("Invalid exposure training parameters")
-    center, std, f, loss = _data(rows, float(alpha), float(factor))
+    center, std, f, loss = _data(rows, float(alpha), float(factor), columns)
     rng = np.random.default_rng(seed)
-    params = _initial(rng, width)
+    params = _initial(rng, width, columns)
     first = [np.zeros_like(p) for p in params]
     second = [np.zeros_like(p) for p in params]
     for k in range(1, steps + 1):
