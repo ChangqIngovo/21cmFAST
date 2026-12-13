@@ -536,3 +536,62 @@ The native command is an expensive compute-host check. It verifies
 With the final weights the 121− run reproduced the field result above.
 Computing all twelve predictions together took 41.1 s including setup
 on this host under concurrent load. This is a single timing sample.
+
+## 2026-12-14 · 15 · Additional paired 32³ check
+
+After 703397c6, apply the same frozen weight screen to ICs 310–315,
+both concentrations. No new training or retuning. This run scores the
+all-emitter network and its ablations. The half blend was outside this
+screen. The reference network has the exact same parameters as
+eventAllNet. It recovers 127/127 stable objects, with two missed
+singletons and zero false islands, and passes 12/12 fields. Primary
+power errors reach 0.0386% raw and 0.0319% normalized.
+
+The two new 32³ panels (230–241 and 310–315) yield the following totals.
+Both share training ICs, and the two concentrations of each IC share
+a density field. Earlier diagnostic panels are excluded.
+
+| Variant | Mean absolute error | Wrong grids | Missed | False | Stable | Passing fields |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Uncorrected eventAll | 0.00004462 | 44 | 3 | 0 | 301/301 | 36/36 |
+| eventAllNet | 0.00004447 | 44 | 3 | 0 | 301/301 | 36/36 |
+| Wide (48) | 0.00004462 | 43 | 3 | 0 | 301/301 | 36/36 |
+| Repeat seed | 0.00004421 | 46 | 3 | 0 | 301/301 | 36/36 |
+| q10 | 0.00004452 | 48 | 7 | 0 | 301/301 | 36/36 |
+| q40 | 0.00004447 | 44 | 3 | 0 | 301/301 | 36/36 |
+
+No tested neural variant improves the island counts over the
+uncorrected all-emitter graph on these two panels. The extra runs
+argue against a strong asymmetric correction. Preserve all three
+misses in the comparison. The stable subset alone cannot establish
+perfect recovery. On the development panel, four false islands
+still prevent acceptance of the unmodified network in all fields.
+
+~~~bash
+python -m research.pc_transfer_emulator.photon_accounting.island_event_sweep \
+  weight310 --start 310 --count 6 --dimension 32 --workers 4
+~~~
+
+The command refits deterministically before testing. For the reported
+run the existing weights were loaded directly. All refitted heads were
+checked for equality with the originals on the earlier training ICs.
+
+## 2026-12-14 · 16 · Single-mode inference timing
+
+Run each standalone predictor twice on IC 121−, first in the order
+eventAllBlend, event03Net, chordNet and then in reverse. Use one thread,
+a warm compiler cache, cached geometric stencils and preloaded 32³
+source and capacity. Include encoding, the network and projection.
+No saved input features or teacher arrays are passed to predict.
+
+| Mode | First (s) | Second (s) | Native MAE | Wrong grids |
+| --- | ---: | ---: | ---: | ---: |
+| chordNet | 11.64 | 11.97 | 0.00014400 | 4 |
+| event03Net | 9.61 | 11.72 | 0.00009806 | 3 |
+| eventAllBlend | 14.82 | 16.41 | 0.00005584 | 3 |
+
+Both passes returned identical error counts and MAE. The 3% cut is a
+speed candidate. Keep all emitters for the lower continuous error.
+Measurements include contention from concurrent native validations.
+The earlier 3041 s reference also wrote checkpoints. Use a dedicated
+benchmark to measure throughput on larger volumes.
