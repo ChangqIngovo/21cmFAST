@@ -1211,3 +1211,12 @@ teacher quantity enters inference. This remains sparse synthetic
 evidence only: native small-box and L256 checks are still required
 before promotion. ICs 420–425 are now evaluation data and must not be
 used as future blind tests.
+
+### Local inference cost
+
+On performance-only IC 430− at 32³, one thread, constructing the two
+frozen carry graphs took 20.51 s. Replaying the three carry bases from
+that state averaged 0.0188 s. Returning all base, ridge and topology
+readouts averaged 0.0608 s, so the six diagnostic readouts added
+0.0420 s. These are local wall times, not Gadi benchmarks; no reference
+field was generated or inspected for IC 430.
