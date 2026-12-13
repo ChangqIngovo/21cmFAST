@@ -899,3 +899,161 @@ uv run --no-project --offline --with pytest --with ruff python -m "$p.island_car
 w=research/pc_transfer_emulator/photon_accounting/carry_32_z65_v1.json
 uv run --no-project --offline --with pytest --with ruff python -m "$p.island_carry_stress" "$w" carry320 --transfer-ic 320
 ~~~
+
+## 2026-12-14 · 22 · Independent yield and box checks
+
+Use commit 757c9618761f234f34a5ebe343c5dd65acf94b7f with the
+archived heads. Keep the 32³ development ICs and the earlier 340–345
+comparison separate. ICs 346–351 cycle through 0.92, 0.9551535 and
+0.98 photons/H. ICs 352–357 cycle through 0.84, 0.90 and 0.995
+outside the training interval. Both panels use the same pair of
+synthetic source concentrations, sparse 96 stability labels, sparse
+384 targets, z=6.5, 8L and 32 exposures. Inference uses only source,
+hydrogen capacity and the prefit weights.
+
+| ICs 346–357 | MAE | Wrong grids | Missed | False | Stable | Fields passed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| eventAllBlend | 0.00005891 | 46 | 2 | 1 | 232/232 | 23/24 |
+| carryAll | 0.00005447 | 40 | 1 | 1 | 232/232 | 23/24 |
+| carryAllSmall | 0.00005432 | 40 | 1 | 1 | 232/232 | 23/24 |
+| carryAllExpanded | 0.00005420 | 41 | 1 | 1 | 232/232 | 23/24 |
+| mix030 | 0.00007222 | 60 | 4 | 1 | 232/232 | 23/24 |
+| mix030Transfer | 0.00007219 | 61 | 4 | 1 | 232/232 | 23/24 |
+| carry030 | 0.00006827 | 55 | 2 | 1 | 232/232 | 23/24 |
+| carry030Transfer | 0.00006834 | 55 | 2 | 1 | 232/232 | 23/24 |
+| carry030Expanded | 0.00006831 | 54 | 1 | 2 | 232/232 | 22/24 |
+| directSmall | 0.078204 | 42001 | 674 | 17 | 0/232 | 0/24 |
+| directExpanded | 0.080799 | 42047 | 726 | 0 | 0/232 | 0/24 |
+
+**Accuracy candidate.** carryAllExpanded lowered paired mean MAE on
+all 12 ICs relative to eventAllBlend, by 7.99% overall. Against the
+same graph without an NN it improved nine paired means and reduced
+overall MAE by 0.50%, with one more wrong grid and unchanged island
+counts. The full graph recovered a missed singleton on 355− at
+(20,17,29). Sparse 384 gives 0.901254, eventAllBlend gives 0.899351
+and carryAllExpanded gives 0.900676. The latter still missed (3,7,29)
+in that field. Its reference value was 0.900087. Three reference
+singletons joined larger predictions across the panels, compared
+with one for eventAllBlend. The improvement in MAE therefore coexists
+with a loss in exact object separation.
+
+**Lower-cost candidate.** carry030 uses no residual NN. Against mix030,
+it lowered paired MAE on every IC, reduced overall MAE by 5.47% and
+halved zero-overlap misses. It averaged 282 million visits per field
+against 550 million for carryAllExpanded. Expanded training removed
+one more miss in this branch but added a false island at 355− (28,7,20).
+Sparse 384 gives 0.899735 and carry030Expanded gives 0.900034. Keep
+the raw carry030 comparison for speed and object precision.
+
+**Remaining failure.** Every tested hybrid in the 346–351 panel
+produced a false island on 349−. At (20,26,15) sparse 384 gives
+0.899678, eventAllBlend gives 0.900031 and carryAllExpanded gives
+0.900103. The 95% stable gate alone cannot identify this failure.
+On 352–357 carryAllExpanded and carry030 passed all twelve fields.
+The two direct networks failed power on every new field. Their small
+projected ledger residuals alone provide no evidence of spatial accuracy.
+
+Both candidates passed 24/24 reserve and primary power checks and
+12/12 synthetic response pairs. For carryAllExpanded the worst primary
+errors were 0.0277% raw and 0.0340% normalized. The maximum absolute
+volume and mass response errors were 0.000323 and 0.000198 percentage
+points. For carry030 these four values were 0.402%, 0.280%, 0.002025
+and 0.001867. Across the two candidates the peak raw ledger defect
+was below 4.16e−15/H and the projected relative residual below
+4.15e−16. The next-exposure payment reached 0.000127 photons/H
+per field. No field used more than 99% of an eligible link's next
+exposure.
+
+**Repeat 64³ transfer.** Reuse the same IC 320 and reference arrays
+from entry 19. The cheaper carry030 reduced MAE from 0.00005278 for
+mix030Transfer to 0.00005073, with 21 wrong grids for both. Its
+prediction at the missed 320− singleton increased from 0.899771
+to 0.899814. The miss persisted, and one reference singleton became
+attached. Both fields passed all formal tests. This repeat adds no
+independent IC. No native trajectory or real L256 field was evaluated
+in this round. Physical slope and other redshifts remain unverified.
+
+[Summary by panel](PRIORITY_CARRY.csv) and
+[per-field diagnostic rows](PRIORITY_CARRY_FIELDS.csv) use fractional
+power errors. The latter file covers selected graph variants, repeats
+the pair response on both rows and lists failed gates. The previous
+development results and the repeated 64³ check are excluded from the
+24-field table above.
+
+### Inference cost for the two candidates
+
+[Single-mode timings](PRIORITY_CARRY_TIMING.csv) come from IC 346
+at 0.92 photons/H. Load the input arrays and warm the compiler and
+geometry caches. Run the seven modes separately, forward and in reverse,
+for each arm. All 28 hashes matched the independently scored forecasts.
+Each time includes the source encoder, applicable readout and projection.
+Other local computations ran concurrently.
+
+| Predictor | Mean wall seconds | Mean CPU seconds |
+| --- | ---: | ---: |
+| eventAllBlend | 11.77 | 11.74 |
+| mix030Transfer | 6.92 | 6.87 |
+| start030 | 7.41 | 7.38 |
+| carry030 | 8.33 | 8.29 |
+| carry030Expanded | 8.60 | 8.58 |
+| carryAllExpanded | 12.97 | 12.93 |
+| directExpanded | 0.055 | 0.055 |
+
+carry030 took 36% less wall time than carryAllExpanded. It took 20%
+longer than mix030Transfer. The direct neural control was far faster
+but recovered none of the stable islands. The measured speed applies
+to this pair. The earlier IC 340 timings had different machine load.
+
+~~~bash
+uv run --no-project --offline --with pytest --with ruff python -m "$p.island_mixed_benchmark" carry346/carry.json times346.csv --ic 346
+~~~
+
+### Two further pairs at the original yield
+
+After comparing the two candidates, run ICs 358 and 359 at 0.9551535
+photons/H without changing any weights. This small check uses the same
+sparse settings, with independent new 32³ density realizations. The
+[summary](PRIORITY_CARRY_NOMINAL.csv) and
+[field diagnostics](PRIORITY_CARRY_NOMINAL_FIELDS.csv) are separate
+from the earlier selection panel.
+
+| Model | MAE | Wrong grids | Stable | Missed | False | Fields passed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| eventAllBlend | 0.00003702 | 4 | 28/28 | 0 | 0 | 4/4 |
+| carryAll | 0.00003451 | 2 | 28/28 | 0 | 0 | 4/4 |
+| carryAllExpanded | 0.00003437 | 2 | 28/28 | 0 | 0 | 4/4 |
+| mix030Transfer | 0.00005127 | 5 | 28/28 | 0 | 0 | 4/4 |
+| carry030 | 0.00004896 | 3 | 28/28 | 0 | 0 | 4/4 |
+| directExpanded | 0.059975 | 4660 | 0/28 | 71 | 0 | 0/4 |
+
+Both candidates passed the two response checks and all four field
+checks. Worst primary errors were 0.0182% raw and 0.0171% normalized
+for carryAllExpanded, 0.0760% and 0.0693% for carry030. The two pairs
+do not resolve the failures at 128+, 130− and 349− or the 64³ miss.
+
+~~~bash
+uv run --no-project --offline --with pytest --with ruff python - <<'PY'
+import json
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+from research.pc_transfer_emulator.photon_accounting import island_carry_stress as test
+
+head = json.loads(Path("carry346/carry.json").read_text())
+core, extra, _, _ = test.main.panels(346, 6)
+keys = [(i, j, 0.9551535) for i in (358, 359) for j in (-1, 1)]
+with ProcessPoolExecutor(2) as pool:
+    cases = list(pool.map(test._case, keys))
+test.main.control._panel(
+    Path("nominal358"), head, core + extra, keys, cases,
+    readout=test.Readout, schema="synthetic-carry-nominal-v1",
+)
+PY
+~~~
+
+Use carryAllExpanded as a precision candidate and carry030 as a
+lower-cost baseline. Do not promote either to a general validated
+emulator. Preserve the existing frozen weights and all object checks.
+The next comparison should examine connectivity at 128+ and the
+illumination received by isolated grids in low-concentration fields.
+ICs 340–359 have now been evaluated. Future blind panels must use
+new paired realizations.
