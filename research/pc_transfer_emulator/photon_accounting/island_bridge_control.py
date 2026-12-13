@@ -1,11 +1,13 @@
 """Fit and evaluate the topology-aware marginal-connection readout.
 
-Training uses only 384-direction labels for ICs 16--27. Development
-uses ICs 120--131, while the requested external block remains disjoint.
+Training uses only 384-direction labels for ICs 16--39, with the added
+block spanning three yields. Development uses ICs 120--131, while the
+requested external block remains disjoint.
 At inference the readout receives only source and capacity arrays.
 """
 
 import argparse
+import json
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -16,13 +18,19 @@ from . import island_bridge_verify as verify
 from . import island_priority_control as control
 
 ENERGY = 0.9551535
-TRAINING = [(i, arm, ENERGY) for i in range(16, 28) for arm in (-1, 1)]
+TRAINING = [(i, arm, ENERGY) for i in range(16, 28) for arm in (-1, 1)] + [
+    (i, arm, (0.92, ENERGY, 0.98)[(i - 28) % 3])
+    for i in range(28, 40)
+    for arm in (-1, 1)
+]
+CARRY = json.loads(Path(__file__).with_name("carry_32_z65_v1.json").read_text())
 
 
 def _train_case(key: tuple) -> tuple:
     """Generate one source-only state and its separate 384 label."""
     source, capacity = control.synthetic._source(*key)
     state = model.prepare(source, capacity)
+    state["model"] = CARRY
     target = control.synthetic.trajectory.sparse_trajectory(
         source,
         capacity,
@@ -48,6 +56,9 @@ def fit(samples: list) -> dict:
         detach_large=128,
         detach_band=0.001,
         singleton_band=0.0005,
+        singleton_penalty=10.0,
+        singleton_margin=0.0,
+        learned_singleton_band=0.0005,
     )
     head["training_ics"] = [list(key) for key in TRAINING]
     head["development_ics"] = [

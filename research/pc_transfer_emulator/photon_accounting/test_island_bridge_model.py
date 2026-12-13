@@ -5,8 +5,23 @@ from pathlib import Path
 
 import numpy as np
 
+from . import island_bridge_control as control
 from . import island_bridge_model as model
 from .test_island_ordered_model import _inputs
+
+
+def test_expanded_training_split() -> None:
+    """Keep all paired training ICs outside development and span three yields."""
+    assert len(control.TRAINING) == 48
+    assert {i for i, _, _ in control.TRAINING} == set(range(16, 40))
+    assert {e for i, _, e in control.TRAINING if i >= 28} == {
+        0.92,
+        control.ENERGY,
+        0.98,
+    }
+    for a, b in zip(control.TRAINING[::2], control.TRAINING[1::2], strict=True):
+        assert a[1] == -1
+        assert b == (a[0], 1, a[2])
 
 
 def test_detach_tiny_component_bridge() -> None:
@@ -37,6 +52,10 @@ def test_archived_bridge_is_source_only_and_periodic() -> None:
     s, c = _inputs(803)
     result = model.predict_all(head, model.prepare(s, c))
     assert set(result) == set(model.MODES)
+    for base in model.BASES:
+        np.testing.assert_array_equal(
+            result["learned_" + base][0], result["topo_" + base][0]
+        )
     for x, audit in result.values():
         assert np.isfinite(x).all()
         assert audit["relative_photon_residual"] < 1.0e-11
@@ -50,3 +69,20 @@ def test_archived_bridge_is_source_only_and_periodic() -> None:
         np.testing.assert_allclose(
             shifted[name][0], np.roll(x, shift, (0, 1, 2)), atol=2.0e-10, rtol=0
         )
+
+
+def test_singleton_classifier_ablation_replays_without_labels() -> None:
+    """The failed expanded-training head is active and still conserves photons."""
+    head = json.loads(
+        Path(__file__)
+        .with_name("bridge_singleton_classifier_ablation.json")
+        .read_text()
+    )
+    assert head["singleton_heads"]["carryAll"]["active"]
+    assert not head["singleton_heads"]["carryAllExpanded"]["active"]
+    s, c = _inputs(804)
+    result = model.predict_all(head, model.prepare(s, c))
+    for name in ("learned_carryAll", "learned_carryAllExpanded"):
+        x, audit = result[name]
+        assert np.isfinite(x).all()
+        assert audit["relative_photon_residual"] < 1.0e-11

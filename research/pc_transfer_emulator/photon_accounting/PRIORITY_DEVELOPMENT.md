@@ -1220,3 +1220,53 @@ that state averaged 0.0188 s. Returning all base, ridge and topology
 readouts averaged 0.0608 s, so the six diagnostic readouts added
 0.0420 s. These are local wall times, not Gadi benchmarks; no reference
 field was generated or inspected for IC 430.
+
+## 2026-12-14 · 26 · Expanded singleton classifier ablation
+
+Follow-up on 2f31a00f7a7fb16c7ef3ba3d3633a257693c3b68. The hard
+singleton rule passes the stated gates but removes some real,
+non-stable singletons. I therefore tested whether source-only local and
+component features could distinguish those objects without a fixed
+xHI band decision.
+
+The training set was expanded from 24 to 48 fields. New paired ICs
+28–39 used 0.92, 0.9551535 and 0.98 photons/H in a repeating sequence;
+only their 384-direction fields entered fitting. ICs 120–131 remained
+the separate development set. The fitted classifier used the existing
+18 marginal-cell features and balanced ridge loss. I screened penalties
+1, 10 and 100, confidence margins 0, 0.2 and 0.5, and candidate bands
+0.0005, 0.001 and 0.002.
+
+The added data were still too sparse for this target. Within 0.0005 of
+the threshold, the raw carryAll graph supplied five isolated training
+candidates: four true and one false. carryAllExpanded supplied four,
+all true, so its own classifier was inactive. Transferring the raw
+carryAll classifier to carryAllExpanded reduced development false
+islands from four to three, retained 230/230 stable objects and avoided
+new misses, but only 22/24 fields passed. The other 26 settings did not
+reach zero false islands either. This ablation therefore fails the
+unchanged object gate and is not promoted. Its frozen receipt is
+`bridge_singleton_classifier_ablation.json`, and exact development
+rows are in
+[PRIORITY_BRIDGE_CLASSIFIER_DEVELOPMENT.csv](PRIORITY_BRIDGE_CLASSIFIER_DEVELOPMENT.csv).
+The raw carryAll path is the no-NN graph control; the expanded learned
+readout and earlier direct-network controls remain distinct.
+
+For an independent recheck of the current v3 candidate, I then locked
+all settings and generated fresh paired ICs 440–445 at the same three
+yields. `topo_carryAllExpanded` passed all 12 fields and all six
+response pairs, recovered 100/100 stable objects and created no false
+islands. It had 12 wrong grids and two non-stable misses, versus eight
+wrong grids and no misses for the unmodified carryAllExpanded base.
+Mean MAE changed from 4.085739e-5 to 4.086574e-5; worst primary raw
+power error remained 0.0168%, and the maximum photon residual was
+1.56e-16. The full table is
+[PRIORITY_BRIDGE_REPEAT_EXTERNAL.csv](PRIORITY_BRIDGE_REPEAT_EXTERNAL.csv).
+
+Thus v3 passes a second independent sparse panel but remains
+over-conservative for marginal true singletons and again provides no
+field-level gain when the base already passes. ICs 440–445 are now
+evaluation data. The next model should add an independent uncertainty
+signal—such as directional illumination variance—rather than further
+tuning the xHI band. Native small-box and L256 evidence remain outside
+the scope of these sparse synthetic tests.

@@ -18,6 +18,7 @@ MODES = (
     *BASES,
     *("bridge_" + k for k in BASES),
     *("topo_" + k for k in BASES),
+    *("learned_" + k for k in BASES),
 )
 WINDOW = 0.03
 
@@ -142,6 +143,65 @@ def _ridge(
     }
 
 
+def _singleton_ridge(
+    samples: list, base: str, penalty: float, band: float, margin: float
+) -> dict:
+    """Classify isolated marginal singletons from source-only features."""
+    rows = []
+    labels = []
+    for state, target in samples:
+        x = carry._decode(state["model"], state, (base,))[base][0]
+        ids, features = _features(x, *state["inputs"])
+        selected = (
+            (features[:, 0] > 0.9)
+            & (features[:, 0] <= 0.9 + band)
+            & (features[:, 10] == 0)
+        )
+        rows.append(features[selected])
+        labels.append(
+            np.where(np.asarray(target).ravel()[ids[selected]] > 0.9, 1.0, -1.0)
+        )
+    features = np.vstack(rows)
+    y = np.concatenate(labels)
+    positive = int(np.count_nonzero(y > 0))
+    negative = int(np.count_nonzero(y < 0))
+    if not positive or not negative:
+        return {
+            "active": False,
+            "penalty": float(penalty),
+            "band": float(band),
+            "margin": float(margin),
+            "training_candidates": len(y),
+            "training_positive": positive,
+            "training_negative": negative,
+        }
+    weights = np.where(y > 0, 0.5 * len(y) / positive, 0.5 * len(y) / negative)
+    mu = np.average(features, axis=0, weights=weights)
+    scale = np.sqrt(np.average((features - mu) ** 2, axis=0, weights=weights)).clip(
+        0.02
+    )
+    design = np.column_stack((np.ones(len(features)), (features - mu) / scale))
+    root = np.sqrt(weights)
+    weighted = design * root[:, None]
+    regularizer = np.eye(design.shape[1]) * penalty
+    regularizer[0, 0] = 0
+    coef = np.linalg.solve(
+        weighted.T @ weighted + regularizer, (design * weights[:, None]).T @ y
+    )
+    return {
+        "active": True,
+        "mu": mu.tolist(),
+        "scale": scale.tolist(),
+        "coef": coef.tolist(),
+        "penalty": float(penalty),
+        "band": float(band),
+        "margin": float(margin),
+        "training_candidates": len(y),
+        "training_positive": positive,
+        "training_negative": negative,
+    }
+
+
 def fit(
     samples: list,
     *,
@@ -154,6 +214,9 @@ def fit(
     detach_large: int = 32,
     detach_band: float = 0.005,
     singleton_band: float = 0.0005,
+    singleton_penalty: float = 10.0,
+    singleton_margin: float = 0.2,
+    learned_singleton_band: float = 0.002,
 ) -> dict:
     """Fit one weighted ridge correction for each fixed base model."""
     if (
@@ -168,6 +231,9 @@ def fit(
         or detach_large <= detach_small
         or not 0 < detach_band <= WINDOW
         or not 0 <= singleton_band <= WINDOW
+        or singleton_penalty <= 0
+        or not 0 <= singleton_margin < 1
+        or not 0 < learned_singleton_band <= WINDOW
     ):
         raise ValueError("Expected training samples and positive bridge controls")
     model = samples[0][0].get("model")
@@ -188,6 +254,16 @@ def fit(
         },
         "heads": {
             base: _ridge(samples, base, penalty, clip, objective, margin, crossing)
+            for base in BASES
+        },
+        "singleton_heads": {
+            base: _singleton_ridge(
+                samples,
+                base,
+                singleton_penalty,
+                learned_singleton_band,
+                singleton_margin,
+            )
             for base in BASES
         },
     }
@@ -217,7 +293,9 @@ def _correct(head: dict, base: str, x: np.ndarray, state: dict) -> np.ndarray:
     return np.clip(out, 0, state[384].upper)
 
 
-def _detach(head: dict, x: np.ndarray, state: dict) -> np.ndarray:
+def _detach(
+    head: dict, x: np.ndarray, state: dict, *, singleton: bool = True
+) -> np.ndarray:
     """Break a marginal one-cell bridge between tiny and large components."""
     ids, features = _features(x, *state["inputs"])
     rule = head["topology"]
@@ -238,7 +316,33 @@ def _detach(head: dict, x: np.ndarray, state: dict) -> np.ndarray:
         & (features[:, 10] == 0)
     )
     out = x.copy()
-    out.ravel()[ids[cut_bridge | cut_singleton]] = 0.9 - rule["crossing"]
+    cut = cut_bridge | cut_singleton if singleton else cut_bridge
+    out.ravel()[ids[cut]] = 0.9 - rule["crossing"]
+    return out
+
+
+def _learned_singleton(head: dict, base: str, x: np.ndarray, state: dict) -> np.ndarray:
+    """Apply the bridge rule and a fitted isolated-singleton decision."""
+    if "singleton_heads" not in head:
+        return _detach(head, x, state)
+    out = _detach(head, x, state, singleton=False)
+    row = head["singleton_heads"][base]
+    if not row["active"] and base == "carryAllExpanded":
+        row = head["singleton_heads"]["carryAll"]
+    if not row["active"]:
+        return out
+    ids, features = _features(out, *state["inputs"])
+    selected = (
+        (features[:, 0] > 0.9)
+        & (features[:, 0] <= 0.9 + row["band"])
+        & (features[:, 10] == 0)
+    )
+    score = (
+        np.column_stack((np.ones(len(features)), (features - row["mu"]) / row["scale"]))
+        @ row["coef"]
+    )
+    cut = selected & (score < row["margin"])
+    out.ravel()[ids[cut]] = 0.9 - head["topology"]["crossing"]
     return out
 
 
@@ -254,8 +358,23 @@ def predict_all(head: dict, state: dict) -> dict:
         for prefix, proposal in (
             ("bridge_", _correct(head, name, x, state)),
             ("topo_", _detach(head, x, state)),
+            ("learned_", _learned_singleton(head, name, x, state)),
         ):
             y, projected = parent._project(state[384], proposal, budget)
+            extra = {}
+            if prefix == "learned_" and "singleton_heads" in head:
+                source = name
+                if (
+                    not head["singleton_heads"][name]["active"]
+                    and name == "carryAllExpanded"
+                ):
+                    source = "carryAll"
+                row = head["singleton_heads"][source]
+                extra = {
+                    "singleton_source": source,
+                    "singleton_training_positive": row["training_positive"],
+                    "singleton_training_negative": row["training_negative"],
+                }
             out[prefix + name] = (
                 y,
                 {
@@ -264,6 +383,7 @@ def predict_all(head: dict, state: dict) -> dict:
                     "inventory_source": name,
                     "bridge_penalty": head["heads"][name]["penalty"],
                     "bridge_clip": head["heads"][name]["clip"],
+                    **extra,
                 },
             )
     return out
