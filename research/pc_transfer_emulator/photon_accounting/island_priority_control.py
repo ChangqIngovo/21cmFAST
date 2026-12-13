@@ -9,6 +9,7 @@ source generator and sparse references. Neither arm has a halo-mass law.
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 
 from research.pc_transfer_emulator.gadi_campaign.submit import _save
@@ -23,15 +24,22 @@ from . import island_topology_report as topology
 _ENERGY = 0.9551535
 
 
-def _case(key: tuple) -> tuple:
+def _case(key: tuple, *, dimension: int = 32) -> tuple:
     """Build both static views once and generate separate sparse labels."""
+    if dimension not in (8, 16, 32):
+        raise ValueError("Expected 8, 16 or 32 grids per side")
     s, c = synthetic._source(*key)
+    if dimension < 32:
+        crop = slice(16 - dimension // 2, 16 + dimension // 2)
+        s, c = (a[crop, crop, crop].copy() for a in (s, c))
+        c /= c.mean()
+        s *= key[2] * c.sum() / s.sum()
     refs = [
         synthetic.trajectory.sparse_trajectory(
             s,
             c,
             redshift=6.5,
-            box_len=64.0,
+            box_len=2.0 * dimension,
             directions=d,
             periods=8,
             stages=(0, 32),
@@ -43,6 +51,21 @@ def _case(key: tuple) -> tuple:
 
 
 def _panel(work: Path, head: dict, train: list, keys: list, tests: list) -> None:
+    if {k[0] for k in train}.intersection(k[0] for k in keys):
+        raise ValueError("Training and testing ICs overlap")
+    if (
+        len(tests) != len(keys)
+        or len(keys) % 2
+        or not keys
+        or len({k[0] for k in keys}) != len(keys) // 2
+    ):
+        raise ValueError("Expected distinct complete paired ICs")
+    for a, b in zip(keys[::2], keys[1::2], strict=True):
+        if a[1] != -1 or b != (a[0], 1, a[2]):
+            raise ValueError("Unpaired concentration or yield")
+    dimension = len(tests[0][1][0])
+    if any(any(x.shape != (dimension,) * 3 for x in case) for _, case in tests):
+        raise ValueError("Inconsistent reference geometry")
     work.mkdir()
     folds = {}
     for offset in range(0, len(keys), 2):
@@ -75,8 +98,8 @@ def _panel(work: Path, head: dict, train: list, keys: list, tests: list) -> None
             "arm_meaning": "falling and rising label lower and higher source concentration only",
             "reference": "sparse_trajectory",
             "redshift": 6.5,
-            "box_len_cMpc": 64.0,
-            "dimension": 32,
+            "box_len_cMpc": 2.0 * dimension,
+            "dimension": dimension,
             "periods": 8,
             "teacher_doses": 32,
             "training": train,
@@ -152,13 +175,74 @@ def run(
             )
 
 
+def pilot(
+    work: Path,
+    *,
+    start: int,
+    count: int,
+    workers: int,
+    dimension: int = 16,
+    steps: int = 300,
+) -> None:
+    """Run a separate low-cost paired screening study on smaller crops.
+
+    Parameters
+    ----------
+    work : Path
+        New result directory for the model and scores.
+    start, count : int
+        First held-out IC and total number of paired held-out ICs.
+    workers : int
+        Simultaneous single-threaded workers, between one and eight.
+    dimension : int
+        Number of grids per side, either eight or sixteen.
+    steps : int
+        Fixed update count per neural fit in this pilot only.
+    """
+    if not 1 <= workers <= 8 or dimension not in (8, 16) or steps < 1:
+        raise ValueError("Invalid pilot configuration")
+    keys = _external(start, count)
+    train = [(i, j, _ENERGY) for i in range(16, 20) for j in (-1, 1)]
+    work.mkdir(parents=True, exist_ok=True)
+    if any(work.iterdir()):
+        raise ValueError("Select an empty control directory")
+    build = partial(_case, dimension=dimension)
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        samples = [(state, case[3]) for state, case in pool.map(build, train)]
+        parent = refine.fit(
+            synthetic.model.fit(samples, steps=steps), samples, steps=steps
+        )
+        head = model.fit(parent, samples, steps=steps)
+        head["synthetic_pilot"] = {
+            "dimension": dimension,
+            "steps": steps,
+            "training": train,
+        }
+        _save(work / "pilot_model.json", head)
+        _panel(work / f"pilot_{start}", head, train, keys, list(pool.map(build, keys)))
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("work", type=Path)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--external-start", type=int)
     parser.add_argument("--external-count", type=int, default=12)
+    parser.add_argument("--pilot", type=int, choices=(8, 16))
+    parser.add_argument("--pilot-steps", type=int, default=300)
     args = parser.parse_args()
+    if args.pilot is not None:
+        if args.external_start is None:
+            parser.error("Give a fresh --external-start for the pilot")
+        pilot(
+            args.work,
+            start=args.external_start,
+            count=args.external_count,
+            workers=args.workers,
+            dimension=args.pilot,
+            steps=args.pilot_steps,
+        )
+        raise SystemExit(0)
     run(
         args.work,
         workers=args.workers,

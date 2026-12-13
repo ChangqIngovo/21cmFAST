@@ -275,3 +275,23 @@ Under `pc_distilled_emulator_L256/<commit>/spatial/train/`, `emulator.json` hold
 ```bash
 bash research/pc_transfer_emulator/photon_accounting/run_distilled_gadi.sh spatial-predict native.npz forecast.npz 6.5 256 8
 ```
+
+## Local small-box screening and native reference checks
+
+For a quick training run, use a new output directory and choose unused
+test ICs. This example crops to 16³, keeps both concentrations of each IC
+together, trains on ICs 16–19 and tests ICs 190–192.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1
+python -m research.pc_transfer_emulator.photon_accounting.island_priority_control \
+    check190 --workers 2 --pilot 16 --pilot-steps 300 --external-start 190 --external-count 3
+cat check190/pilot_190/overview.txt
+```
+
+Pilot weights are saved as `pilot_model.json`. The standard control
+experiment trains on 32³ and uses different update counts. See the
+[development log](PRIORITY_DEVELOPMENT.md) for its exact command and the
+independent native checks. The pilot, control and native experiments all
+use artificial concentrations. Only the Gadi L256 experiment here uses
+the two physical source prescriptions.

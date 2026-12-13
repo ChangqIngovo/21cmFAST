@@ -215,3 +215,56 @@ The 140–151 exitNet failures are in the object criterion. Its smallest
 per-field stable recovery is only 2/3. MAE, grid precision and power
 therefore do not suffice for release. Test the two new readouts on
 the still unseen ICs 170–181 without selecting the better mode per field.
+
+## 2026-12-14 · 07 · Small native reference panel
+
+Take the central 16³ crop for IC 160 and central 8³ crops for ICs 161
+and 162, both arms in each case. Renormalize the crops to yields
+0.9551535, 0.92 and 0.98, respectively. The same weights trained on
+ICs 16–19 are used for all six predictions. All six native references
+have 384 directions, eight box lengths and 32 doses. MAE is the
+arithmetic mean of the six field MAEs. The sample contains 10,240 grids,
+302 strong neutral grids and 16 reference islands.
+
+| Mode | MAE | Grid errors | Islands matched (IoU > 0.5) | Worst raw / normalized PS (%) | Reserve checks |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| boundary38 | 0.00125984 | 11 | 12/16 | 1.319 / 1.251 | 5/6 |
+| consensus | 0.00039155 | 3 | 16/16 | 0.537 / 0.832 | 6/6 |
+| finiteNet | 0.00029941 | 4 | 15/16 | 0.623 / 0.698 | 6/6 |
+| exitNet | 0.00030228 | 4 | 15/16 | 0.726 / 0.836 | 6/6 |
+
+All four have zero missed and zero false islands by the zero-overlap
+definition. Partial matches still matter. A 96-direction reference is
+absent from this check, so it cannot establish stable-island recovery.
+The sparse solver differs from native by MAE 0.00001944 with zero
+threshold disagreements. The selected crops are a small validation of
+reference fidelity. They do not sample the L256 population.
+
+Use the full synthetic control fit for this check. The following command
+assumes the earlier control run created `priority_controls/control_model.json`.
+
+```bash
+OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+python -m research.pc_transfer_emulator.photon_accounting.island_priority_native \
+priority_controls/control_model.json priority_native --workers 2
+```
+
+### Separate 16³ retraining screen
+
+Run the local pilot command in [the validation guide](NEUTRAL_FIELD_VALIDATION.md).
+A new fit on the 16³ crops of ICs 16–19 uses 300 updates per neural
+readout. Its six sparse test fields are ICs 190–192, two arms per IC.
+This changes both the training geometry and the number of updates.
+It does not isolate the effect of shortening training.
+
+| Model | Grid errors | Stable | Missed | False | Worst PS, raw / normalized (%) | Fields passed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| boundary38 | 27 | 22/24 | 1 | 3 | 1.52 / 2.41 | 2/6 |
+| supportDual | 26 | 22/24 | 1 | 2 | 1.47 / 2.36 | 2/6 |
+| finiteNet | 1 | 24/24 | 0 | 0 | 0.62 / 0.46 | 6/6 |
+| exitNet | 1 | 24/24 | 0 | 0 | 0.52 / 0.51 | 6/6 |
+
+exitNet had MAE 0.00026308 and maximum relative photon residual
+1.13e-16. All three synthetic response pairs passed for these four
+models. Keep this as a small regression case. The 32³ tests have many
+more objects and still exhibit failures.

@@ -102,3 +102,27 @@ def test_balanced_external_panel() -> None:
     for args in [(120, 12), (140, 0), (140, 5)]:
         with pytest.raises(ValueError, match="fresh ICs"):
             control._external(*args)
+
+
+def test_cropped_energy_and_split(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Crop the same density field in each arm, then restore the requested yield."""
+
+    def reference(s, c, **options):
+        assert options["box_len"] == 32.0
+        return {"xhi_stages": [np.zeros_like(s)]}
+
+    monkeypatch.setattr(control.synthetic.trajectory, "sparse_trajectory", reference)
+    monkeypatch.setattr(control.model, "prepare", lambda s, c: {})
+    rows = [control._case((218, j, 0.92), dimension=16) for j in (-1, 1)]
+    np.testing.assert_array_equal(rows[0][1][1], rows[1][1][1])
+    for _, (s, c, *_) in rows:
+        assert c.shape == (16,) * 3
+        assert c.mean() == pytest.approx(1.0)
+        assert s.sum() / c.sum() == pytest.approx(0.92)
+    keys = [(218, -1, 0.92), (218, 1, 0.92)]
+    with pytest.raises(ValueError, match="overlap"):
+        control._panel(tmp_path, {}, keys[:1], keys, rows)
+    with pytest.raises(ValueError, match="Unpaired"):
+        control._panel(tmp_path, {}, [], keys[::-1], rows)
