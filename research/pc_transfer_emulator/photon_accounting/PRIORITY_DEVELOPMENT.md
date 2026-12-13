@@ -1345,3 +1345,18 @@ This larger field strengthens the evidence that the frozen carry base
 is already robust in sparse transfer tests. The topology readouts solve
 specific development failures but should remain diagnostic rather than
 replace carryAllExpanded generally. IC 480 is now evaluation data.
+
+### Common v4 evidence set
+
+Combining only the panels on which v4 was directly evaluated—the
+24-field development block, 12-field IC 460–465 block and paired 64³
+IC 480 field—gives 38 fields and 19 response pairs. The
+[aggregate](PRIORITY_BRIDGE_V4_AGGREGATE.csv) shows that
+`balanced_carryAllExpanded` passes all 38 fields, recovers 443/443
+stable islands, has zero false islands, three non-stable misses and 72
+wrong grids. Its weighted MAE is 4.086997e-5; worst primary raw and
+normalized power errors are 0.0392% and 0.0380%, and maximum photon
+residual is 3.32e-16. The unmodified base has one fewer total miss but
+four false islands and the 128+ stable failure, so only 34/38 fields
+pass. This comparison supports v4 for the stated sparse object gate,
+not as evidence of general physical superiority.
