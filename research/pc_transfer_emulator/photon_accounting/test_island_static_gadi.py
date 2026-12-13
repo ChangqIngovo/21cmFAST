@@ -399,3 +399,132 @@ def test_ordered_dispatch(
     driver._worker(work)
     assert json.loads(capsys.readouterr().out)["complete"]
     assert invoke("status")["summary"]["complete"]
+
+
+def _ordered_cache(cache: Path, plan: dict) -> Path:
+    """Create only the descriptors and heads needed to refine the 384 view."""
+    cache.mkdir(parents=True)
+    driver._save(
+        cache / "campaign.json",
+        {**plan, "commit": driver.COMPLETED_ORDERED_COMMIT, "encoder": "ordered"},
+    )
+    folds = {}
+    for case in plan["cases"]:
+        seed, arm = case["seed"], case["arm"]
+        (cache / f"ordered_{seed}_{arm}_384.npz").write_bytes(b"placeholder")
+        (cache / f"model_except_{seed}.json").write_text("{}")
+        fold = folds.setdefault(str(seed), {"guarded43": {"fields": {}}})
+        fold["guarded43"]["fields"][arm] = {"mae": 0.0}
+    driver._save(
+        cache / "summary.json",
+        {
+            "complete": True,
+            "schema": "ordered-8L-readouts-v1",
+            "encoder": "ordered-prefix-extended-v2",
+            "periods": 8,
+            "redshift": 6.5,
+            "min_fraction": 0.2,
+            "encoder_directions": 384,
+            "control_directions": 96,
+            "reference_directions": 384,
+            "teacher_doses": 32,
+            "folds": folds,
+        },
+    )
+    return cache
+
+
+def test_refine_dispatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    """Pin the audited run, guard the earlier files and avoid duplicate submissions."""
+    plan = driver._design(_fixture(tmp_path, long_path=True), "new", long_path=True)
+    monkeypatch.setenv("PC_STATIC_RUNS", str(tmp_path))
+    monkeypatch.setenv("PC_ANGULAR_ROOT", str(tmp_path))
+    monkeypatch.setenv("PC_STATIC_PROJECT", "demo77")
+    for name in ("ORDERED_ROOT", "ORDERED_CACHE", "REFINE_ROOT"):
+        monkeypatch.delenv(f"PC_STATIC_{name}", raising=False)
+    monkeypatch.setattr(driver.subprocess, "check_output", lambda *a, **k: "new")
+
+    def invoke(action: str) -> dict:
+        monkeypatch.setattr(driver.sys, "argv", ["driver", f"{action}-refine"])
+        driver.main()
+        return json.loads(capsys.readouterr().out)
+
+    assert invoke("status")["directory"] == str(
+        tmp_path / "pc_static_refine_L256_8L_v1/new"
+    )
+    root = tmp_path / "pc_static_ordered_L256_8L_v1"
+    cache = _ordered_cache(root / driver.COMPLETED_ORDERED_COMMIT, plan)
+    assert invoke("plan") == {**plan, "ordered_cache": str(cache)}
+    custom = _ordered_cache(tmp_path / "older" / driver.COMPLETED_ORDERED_COMMIT, plan)
+    monkeypatch.setenv("PC_STATIC_ORDERED_ROOT", str(custom.parent))
+    assert invoke("plan")["ordered_cache"] == str(custom)
+    monkeypatch.setenv("PC_STATIC_ORDERED_CACHE", str(cache))
+    work = tmp_path / "refinement" / "new"
+    monkeypatch.setenv("PC_STATIC_REFINE_ROOT", str(work.parent))
+    assert not work.exists()
+    jobs = []
+
+    def submit(argv: list, **kwargs: object) -> SimpleNamespace:
+        assert argv[:3] == ["qsub", "-m", "n"]
+        assert "walltime=02:00:00" in argv
+        assert not any("depend" in arg for arg in argv)
+        jobs.append(argv)
+        return SimpleNamespace(returncode=0, stdout="12345.gadi-pbs")
+
+    monkeypatch.setattr(driver, "_pbs", submit)
+    monkeypatch.setattr(driver, "current_job", lambda job: job["job_id"])
+    assert invoke("submit")["directory"] == str(work)
+    monkeypatch.delenv("PC_STATIC_ORDERED_CACHE")
+    assert invoke("plan")["ordered_cache"] == str(cache)
+    invoke("submit")
+    assert len(jobs) == 1
+    monkeypatch.setenv("PBS_JOBID", "test")
+    monkeypatch.setenv("PBS_NCPUS", "32")
+    monkeypatch.setattr(driver, "_inputs_8l", lambda cfg: cfg["cases"])
+
+    def run(output: Path, cases: list, *, cache: Path, threads: int) -> None:
+        assert output == work
+        assert cases == plan["cases"]
+        assert cache == root / driver.COMPLETED_ORDERED_COMMIT
+        assert threads == 32
+        driver._save(output / "summary.json", {"complete": True})
+
+    monkeypatch.setattr(
+        driver.sys.modules[driver.__package__],
+        "island_refine_study",
+        SimpleNamespace(run=run),
+        raising=False,
+    )
+    driver._worker(work)
+    assert json.loads(capsys.readouterr().out)["complete"]
+    assert invoke("status")["summary"]["complete"]
+    field = next(cache.glob("ordered_*_384.npz"))
+    field.write_bytes(b"")
+    with pytest.raises(FileNotFoundError, match="ordered_"):
+        driver._worker(work)
+    assert not field.stat().st_size
+
+
+def test_refine_invalid_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fail closed on an incompatible archive, incomplete summary or absent head."""
+    plan = driver._design(_fixture(tmp_path, long_path=True), "new", long_path=True)
+    cache = _ordered_cache(tmp_path / "cache", plan)
+    work = tmp_path / "new"
+    monkeypatch.setenv("PC_STATIC_ORDERED_CACHE", str(cache))
+    with pytest.raises(ValueError, match="campaign"):
+        driver._refine_plan({**plan, "matched": "other"}, tmp_path, work)
+    with pytest.raises(ValueError, match="separate"):
+        driver._refine_plan(plan, tmp_path, cache)
+    summary = cache / "summary.json"
+    row = json.loads(summary.read_text())
+    for invalid in ({"complete": False}, {"folds": {}}, {"encoder_directions": 96}):
+        driver._save(summary, {**row, **invalid})
+        with pytest.raises(ValueError, match="summary"):
+            driver._refine_plan(plan, tmp_path, work)
+    driver._save(summary, row)
+    next(cache.glob("model_except_*.json")).write_text("")
+    with pytest.raises(FileNotFoundError, match="model_except"):
+        driver._refine_plan(plan, tmp_path, work)
+    assert not work.exists()

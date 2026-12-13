@@ -60,8 +60,20 @@ def _case(key: tuple) -> tuple:
     return {96: control, 384: f, "rate": rate}, (s, c, *refs)
 
 
-def run(work: Path, *, training_energy: float, workers: int = 4) -> None:
-    """Train on four ICs at one yield and score five new ICs at different yields.
+def _refine_cases(energy: float) -> list[tuple]:
+    """Return two disjoint holdout panels with balanced yields."""
+    return [
+        (start + i, arm, (0.92, energy, 0.98)[i % 3])
+        for start in (50, 60)
+        for i in range(6)
+        for arm in (-1, 1)
+    ]
+
+
+def run(
+    work: Path, *, training_energy: float, workers: int = 4, refine: bool = False
+) -> None:
+    """Train on four ICs at one yield and score independent ICs at different yields.
 
     Parameters
     ----------
@@ -72,6 +84,9 @@ def run(work: Path, *, training_energy: float, workers: int = 4) -> None:
     workers : int
         Number of independent single-threaded reference and encoding processes.
         Set BLAS to one thread per process before running.
+    refine : bool
+        Use paired refinement controls on twelve additional ICs in place of
+        the original five. Both options use the same parent training set.
     """
     if not 0.94 < training_energy < 0.97 or not 1 <= workers <= 8:
         raise ValueError("Invalid energy or worker count")
@@ -81,18 +96,29 @@ def run(work: Path, *, training_energy: float, workers: int = 4) -> None:
     energies = (0.92, 0.94, training_energy, 0.97, 0.98)
     training = [(i, j, training_energy) for i in range(16, 20) for j in (-1, 1)]
     testing = [(i, j, e) for i, e in enumerate(energies, 40) for j in (-1, 1)]
+    readout = model
+    schema = "synthetic-ordered-control-v1"
+    if refine:
+        from . import island_refine_model
+
+        readout = island_refine_model
+        testing = _refine_cases(training_energy)
+        schema = "synthetic-refinement-control-v1"
     with ProcessPoolExecutor(max_workers=workers) as pool:
         train = list(pool.map(_case, training))
-        head = model.fit([(states, case[3]) for states, case in train])
+        samples = [(states, case[3]) for states, case in train]
+        head = model.fit(samples)
+        if refine:
+            head = readout.fit(head, samples)
         _save(work / "control_model.json", head)
         tests = list(pool.map(_case, testing))
     folds = {}
     for offset in range(0, len(testing), 2):
-        pairs = {name: {} for name in model.MODES}
+        pairs = {name: {} for name in readout.MODES}
         for arm, (state, case) in zip(
             experiment.ARMS, tests[offset : offset + 2], strict=True
         ):
-            for name, (x, audit) in model.predict_all(head, state).items():
+            for name, (x, audit) in readout.predict_all(head, state).items():
                 pairs[name][arm] = study._assess(x, audit, case)
         folds[str(testing[offset][0])] = {
             name: {
@@ -104,7 +130,7 @@ def run(work: Path, *, training_energy: float, workers: int = 4) -> None:
     study.save_summary(
         work,
         {
-            "schema": "synthetic-ordered-control-v1",
+            "schema": schema,
             "complete": True,
             "arm_meaning": "falling and rising label lower and higher concentration only",
             "training": training,

@@ -17,9 +17,14 @@ from . import island_static_transfer as transfer
 
 
 def _state(
-    path: Path, source: np.ndarray, capacity: np.ndarray, directions: int
+    path: Path,
+    source: np.ndarray,
+    capacity: np.ndarray,
+    directions: int,
+    *,
+    read_only: bool = False,
 ) -> tuple:
-    """Resume a committed, source-only state without reading evaluation labels."""
+    """Load a source-only state. In read-only mode a missing file is fatal."""
     version = (
         ordered.EXTENDED_SCHEMA,
         model.FRACTION,
@@ -42,6 +47,8 @@ def _state(
             rate = float(f["rate"])
             seconds = float(f["seconds"])
         hit = True
+    elif read_only:
+        raise FileNotFoundError(path)
     else:
         start = perf_counter()
         if directions == 384:

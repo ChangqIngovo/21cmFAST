@@ -1,4 +1,4 @@
-"""Run static, cached or ordered neutral-field studies in one PBS allocation."""
+"""Run static, cached, ordered or refined neutral-field studies in one PBS allocation."""
 
 import argparse
 import fcntl
@@ -24,6 +24,7 @@ SCRIPT = "research/pc_transfer_emulator/photon_accounting/run_static_gadi.sh"
 TRAIN = (107097, 107137)
 TEST = 107031
 IDENTITY = ("archive_sha256", "ic_sha256", "target_archive_sha256", "arrays")
+COMPLETED_ORDERED_COMMIT = "74d301a1d353891aa4f06cd0ddf8bef67222ec16"
 CACHE_SCHEMA = "static-8L-96-to-384-v1"
 
 
@@ -225,13 +226,72 @@ def _select_cache(plan: dict, root: Path, work: Path) -> dict:
     )
 
 
+def _ordered_cache(plan: dict, cache: Path, work: Path) -> dict:
+    """Verify the baseline revision and all 384-direction inputs without loading arrays."""
+    cache = cache.resolve()
+    if work.resolve().is_relative_to(cache):
+        raise ValueError("Refinement requires a separate output directory")
+    prior = json.loads((cache / "campaign.json").read_text())
+    if prior != {**plan, "commit": COMPLETED_ORDERED_COMMIT, "encoder": "ordered"}:
+        raise ValueError(f"Incompatible ordered campaign at {cache}")
+    summary = json.loads((cache / "summary.json").read_text())
+    expected = {
+        "schema": "ordered-8L-readouts-v1",
+        "encoder": "ordered-prefix-extended-v2",
+        "periods": 8,
+        "redshift": 6.5,
+        "encoder_directions": 384,
+        "control_directions": 96,
+        "reference_directions": 384,
+        "teacher_doses": 32,
+        "min_fraction": 0.2,
+    }
+    if (
+        not isinstance(summary, dict)
+        or summary.get("complete") is not True
+        or any(summary.get(k) != v for k, v in expected.items())
+    ):
+        raise ValueError(f"Incompatible ordered summary at {cache}")
+    required = set()
+    for case in plan["cases"]:
+        seed, arm = case["seed"], case["arm"]
+        try:
+            row = summary["folds"][str(seed)]["guarded43"]["fields"][arm]
+        except (KeyError, TypeError) as exc:
+            raise ValueError(f"Incomplete ordered summary at {cache}") from exc
+        if not isinstance(row, dict) or "mae" not in row:
+            raise ValueError(f"Invalid ordered summary at {cache}")
+        required.add(cache / f"ordered_{seed}_{arm}_384.npz")
+        required.add(cache / f"model_except_{seed}.json")
+    for path in sorted(required):
+        if not path.is_file() or not path.stat().st_size:
+            raise FileNotFoundError(f"Missing or empty ordered input {path}")
+    return {**plan, "ordered_cache": str(cache)}
+
+
+def _refine_plan(plan: dict, runs: Path, work: Path) -> dict:
+    """Pin the original ordered campaign, using explicit overrides before defaults."""
+    cache = os.getenv("PC_STATIC_ORDERED_CACHE")
+    manifest = work / "campaign.json"
+    if not cache and manifest.is_file():
+        cache = json.loads(manifest.read_text()).get("ordered_cache")
+    root = Path(
+        os.getenv("PC_STATIC_ORDERED_ROOT", runs / "pc_static_ordered_L256_8L_v1")
+    )
+    return _ordered_cache(
+        plan, Path(cache) if cache else root / COMPLETED_ORDERED_COMMIT, work
+    )
+
+
 def _worker(work: Path) -> None:
     if not os.getenv("PBS_JOBID") or os.getenv("PBS_NCPUS") != "32":
         raise RuntimeError("The experiment requires the 32-CPU PBS allocation")
     plan = json.loads((work / "campaign.json").read_text())
     long_path = plan.get("periods") == 8
     expected = _design(Path(plan["base"]), work.name, long_path=long_path)
-    if "cache" in plan:
+    if long_path and "ordered_cache" in plan:
+        expected = _ordered_cache(expected, Path(plan["ordered_cache"]), work)
+    elif "cache" in plan:
         expected = _cached_plan(expected, Path(plan["cache"]))
     elif long_path and plan.get("encoder") == "ordered":
         expected["encoder"] = "ordered"
@@ -240,7 +300,16 @@ def _worker(work: Path) -> None:
     with (work / "worker.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if not (work / "summary.json").exists():
-            if "cache" in plan:
+            if "ordered_cache" in plan:
+                from . import island_refine_study
+
+                island_refine_study.run(
+                    work,
+                    _inputs_8l(plan),
+                    cache=Path(plan["ordered_cache"]),
+                    threads=32,
+                )
+            elif "cache" in plan:
                 from . import island_cached_study
 
                 island_cached_study.run(
@@ -289,7 +358,11 @@ def _submit(work: Path, plan: dict) -> None:
         _save(path, jobs)
         env = {"PC_STATIC_WORK": str(work), "PC_STATIC_PARENT": plan["parent"]}
         walltime = "02:00:00"
-        if plan.get("periods") == 8 and "cache" not in plan:
+        if (
+            plan.get("periods") == 8
+            and "cache" not in plan
+            and "ordered_cache" not in plan
+        ):
             walltime = "04:00:00" if plan.get("encoder") == "ordered" else "08:00:00"
         proc = _pbs(
             [
@@ -351,6 +424,9 @@ def main():
             "plan-ordered",
             "submit-ordered",
             "status-ordered",
+            "plan-refine",
+            "submit-refine",
+            "status-refine",
             "worker",
         ),
     )
@@ -362,11 +438,11 @@ def main():
         os.getenv("PC_STATIC_RUNS", Path.cwd().parent / "21cmfast_runs")
     ).resolve()
     action, _, mode = args.action.partition("-")
-    long_path = mode in ("8l", "cached", "ordered")
+    long_path = mode in ("8l", "cached", "ordered", "refine")
     if long_path:
         original = Path(os.getenv("PC_STATIC_8L_ROOT", runs / "pc_static_L256_8L_v1"))
         root = original
-        if mode in ("cached", "ordered"):
+        if mode in ("cached", "ordered", "refine"):
             root = Path(
                 os.getenv(
                     f"PC_STATIC_{mode.upper()}_ROOT",
@@ -389,6 +465,8 @@ def main():
     plan = _design(base.resolve(), commit, long_path=long_path)
     if mode == "cached":
         plan = _select_cache(plan, original, work)
+    elif mode == "refine":
+        plan = _refine_plan(plan, runs, work)
     elif mode == "ordered":
         plan["encoder"] = "ordered"
     if action == "plan":

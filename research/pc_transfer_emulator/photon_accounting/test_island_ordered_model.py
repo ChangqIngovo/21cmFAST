@@ -87,3 +87,12 @@ def test_synthetic_control(tmp_path: Path) -> None:
     (tmp_path / "keep").write_text("prior")
     with pytest.raises(ValueError, match="empty control"):
         control.run(tmp_path, training_energy=0.95)
+
+
+def test_read_only_ordered_state(tmp_path: Path) -> None:
+    """A missing archived feature file cannot trigger a fresh encoding."""
+    s, c = _inputs(777)
+    path = tmp_path / "absent.npz"
+    with pytest.raises(FileNotFoundError):
+        study._state(path, s, c, 384, read_only=True)
+    assert not path.exists()

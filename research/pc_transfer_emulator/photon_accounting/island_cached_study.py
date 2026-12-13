@@ -222,16 +222,31 @@ def _summary(row: dict) -> dict:
 
 
 def cross_validate(
-    work: Path, cases: dict, states: dict, readout: ModuleType, *, threads: int
+    work: Path,
+    cases: dict,
+    states: dict,
+    readout: ModuleType,
+    *,
+    threads: int,
+    previous: dict[int, dict] | None = None,
 ) -> dict:
-    """Fit and evaluate both arms of three distinct holdouts using source-only states."""
+    """Fit and evaluate both arms of three distinct holdouts using source-only states.
+
+    For refinement, previous maps each held-out seed to its verified parent
+    model. Pass only the corresponding parent to each fold's training call.
+    """
     keys = [(seed, arm) for seed in transfer.SEEDS for arm in experiment.ARMS]
     if set(states) != set(keys) or set(cases) != set(keys) or not 1 <= threads <= 32:
         raise ValueError("Need exactly three paired initial conditions")
 
     def fold(seed: int) -> dict:
         train = [k for k in keys if k[0] != seed]
-        head = readout.fit([(states[k], cases[k][3]) for k in train])
+        samples = [(states[k], cases[k][3]) for k in train]
+        head = (
+            readout.fit(samples)
+            if previous is None
+            else readout.fit(previous[seed], samples)
+        )
         head["training_seeds"] = sorted({k[0] for k in train})
         _save(work / f"model_except_{seed}.json", head)
         pairs = {mode: {} for mode in readout.MODES}
