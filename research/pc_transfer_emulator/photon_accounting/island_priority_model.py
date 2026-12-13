@@ -129,7 +129,16 @@ def _view(state: dict, weak: bool) -> network.Field:
     return replace(f, base=raw, features=np.column_stack(cols))
 
 
-def _train(samples: list, weak: bool, steps: int) -> dict | None:
+def _train(
+    samples: list,
+    weak: bool,
+    steps: int,
+    *,
+    width: int = 24,
+    smooth: float = 0.002,
+    factor: float = 1.0,
+    seed: int = 71250,
+) -> dict | None:
     rows = [(_view(s, weak), target) for s, target in samples]
     features = np.vstack([f.features for f, _ in rows])
     if not len(features):
@@ -143,10 +152,11 @@ def _train(samples: list, weak: bool, steps: int) -> dict | None:
     weights = network.neural.fit(
         [_scaled(norm, f).training_row(y) for f, y in rows],
         steps=steps,
-        width=24,
+        width=width,
         columns=n,
-        smooth=0.002,
-        factor=1.0,
+        smooth=smooth,
+        factor=factor,
+        seed=seed,
     )
     return {**norm, "net": weights}
 

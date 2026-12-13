@@ -295,3 +295,24 @@ experiment trains on 32³ and uses different update counts. See the
 independent native checks. The pilot, control and native experiments all
 use artificial concentrations. Only the Gadi L256 experiment here uses
 the two physical source prescriptions.
+
+## Activation model controls
+
+The activation model updates downstream connections at most once per
+site. It compares the 3% cut and the all-emitter graph with and without
+an NN. For a local 8³ smoke test start in the repository root.
+
+~~~bash
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 PYTHONPATH="$PWD"
+python -m research.pc_transfer_emulator.photon_accounting.island_event_control \
+    check260 --start 260 --count 3 --dimension 8 --steps 300 --workers 2
+cat check260/activation_260/overview.txt
+~~~
+
+Use a new directory for each run. The output includes activation_model.json,
+config.json and a summary.json under the named panel. The weights are for
+the specified synthetic training set. For 2 cMpc grids at z=6.5, use
+`island_event_model.predict(head, source, capacity, mode="eventAllNet")`
+to return the neutral fraction and photon ledger. See the
+[development log](PRIORITY_DEVELOPMENT.md) for the 32³ settings,
+untrained controls and known limitations. This path does not submit jobs.

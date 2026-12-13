@@ -24,8 +24,8 @@ from . import island_topology_report as topology
 _ENERGY = 0.9551535
 
 
-def _case(key: tuple, *, dimension: int = 32) -> tuple:
-    """Build both static views once and generate separate sparse labels."""
+def _case(key: tuple, *, dimension: int = 32, encoder=model) -> tuple:
+    """Build requested source views and generate separate sparse labels."""
     if dimension not in (8, 16, 32):
         raise ValueError("Expected 8, 16 or 32 grids per side")
     s, c = synthetic._source(*key)
@@ -47,10 +47,19 @@ def _case(key: tuple, *, dimension: int = 32) -> tuple:
         )["xhi_stages"][-1]
         for d in (96, 384)
     ]
-    return model.prepare(s, c), (s, c, *refs)
+    return encoder.prepare(s, c), (s, c, *refs)
 
 
-def _panel(work: Path, head: dict, train: list, keys: list, tests: list) -> None:
+def _panel(
+    work: Path,
+    head: dict,
+    train: list,
+    keys: list,
+    tests: list,
+    *,
+    readout=model,
+    schema: str = "synthetic-priority-control-v1",
+) -> None:
     if {k[0] for k in train}.intersection(k[0] for k in keys):
         raise ValueError("Training and testing ICs overlap")
     if (
@@ -69,11 +78,11 @@ def _panel(work: Path, head: dict, train: list, keys: list, tests: list) -> None
     work.mkdir()
     folds = {}
     for offset in range(0, len(keys), 2):
-        pairs = {mode: {} for mode in model.MODES}
+        pairs = {mode: {} for mode in readout.MODES}
         for arm, (state, case) in zip(
             synthetic.experiment.ARMS, tests[offset : offset + 2], strict=True
         ):
-            for name, (x, audit) in model.predict_all(head, state).items():
+            for name, (x, audit) in readout.predict_all(head, state).items():
                 pairs[name][arm] = study._assess(x, audit, case)
         folds[str(keys[offset][0])] = {
             mode: {
@@ -92,7 +101,7 @@ def _panel(work: Path, head: dict, train: list, keys: list, tests: list) -> None
     study.save_summary(
         work,
         {
-            "schema": "synthetic-priority-control-v1",
+            "schema": schema,
             "complete": True,
             "full_release_passed": False,
             "arm_meaning": "falling and rising label lower and higher source concentration only",
@@ -116,11 +125,25 @@ def _external(start: int, count: int) -> list:
     """Pair each unseen IC and balance the source yields."""
     if start < 140 or count < 3 or count % 3:
         raise ValueError("Use fresh ICs from 140 and positive multiples of three")
+    return _pairs(start, count)
+
+
+def _pairs(start: int, count: int) -> list:
     return [
         (i, j, (0.92, _ENERGY, 0.98)[(i - start) % 3])
         for i in range(start, start + count)
         for j in (-1, 1)
     ]
+
+
+def _activation_pairs(start: int, count: int) -> tuple:
+    if start == 120 and count == 12:
+        # Reproduce the original development panel with the same yield order.
+        keys = _pairs(start, count)
+    else:
+        keys = _external(start, count)
+    train = [(i, arm, _ENERGY) for i in range(16, 20) for arm in (-1, 1)]
+    return train, keys
 
 
 def run(

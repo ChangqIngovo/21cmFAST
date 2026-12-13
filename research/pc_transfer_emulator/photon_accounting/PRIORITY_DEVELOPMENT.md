@@ -379,3 +379,81 @@ grid, primary errors 0.6411% / 0.6699%, and six reserve passes. exitNet
 had MAE 0.00030228 and four wrong grids. Those crops lack independent
 96-direction stability labels. The [v5 table](PRIORITY_CHORD.csv)
 records sparse comparisons, with power errors in fractional units.
+
+## 2026-12-14 · 11 · Update which downstream grids receive photons
+
+Parent commit 1f86859f. The largest v5 errors were too large for the
+bounded residual to remove. Use a compressed graph to update which grids
+receive illumination when an intervening grid opens. Each link stores
+one starting exposure. Each site resolves angular ranks in at most one
+activation interval, which can trigger other sites within that interval.
+Unactivated sites pool incident fluence. The last interval also resolves
+sites within 0.16 mean H of exhaustion. Early leakage is approximate.
+
+This hybrid emulator still traverses spatial paths. It avoids replaying
+a full radiation history and never calls a teacher at inference. The NN
+uses an additional static 20% view and a 2 × 24 SiLU residual. Net applies
+the bounded correction, Blend uses half of it, Vote adds the isolation
+adjustment, and Old uses the v4 exit estimate. All use the same projection.
+
+Numerical checks changed the implementation. A late activation must
+preserve the triggering link's full remaining yield. Truncation created
+a 6.4e-10/H defect on 16+. Compensated sums avoid a 1.76e-11/H defect in
+a uniform 32³ field at yield two. Close a depleted site relative to its
+own density. Check the raw balance before projection. A bounded pool of
+256-byte pages holds 15 links per page. Its dense 128³, 384-direction
+upper bound is about 13.3 GiB per field before input and readout arrays.
+
+| 32³, ICs 120–131 | MAE | Wrong grids | abs error > 0.1 | Missed | False | Stable | Fields passed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| chordNet | 0.00014349 | 97 | 2 | 1 | 10 | 228/230 | 15/24 |
+| event03 | 0.00010279 | 61 | 0 | 0 | 4 | 229/230 | 20/24 |
+| event03Net | 0.00010185 | 67 | 0 | 0 | 6 | 229/230 | 18/24 |
+| eventAll | 0.00004553 | 36 | 0 | 0 | 4 | 229/230 | 20/24 |
+| eventAllNet | 0.00004523 | 37 | 0 | 0 | 4 | 229/230 | 20/24 |
+
+event03 keeps the 3% donor cut. eventAll retains all positive donors.
+Removing the cut improves MAE more than adding the NN. On ICs 170–181
+event03Net reduced wrong grids from 94 to 55 and errors over 0.1 from
+seven to zero. Stable matches rose from 226 to 227 out of 227. One missed
+and one false island remained. Both panels are development cases.
+
+The end-to-end 8³ pilot on ICs 260–262 trained on ICs 16–19 for 300
+updates. All six fields passed even for chordNet. MAE fell from 0.00018335
+for chordNet to 0.00006702 for eventAllNet. Uncorrected eventAll reached
+0.00006516. The pilot has too few near-threshold grids to rank the models.
+
+## 2026-12-14 · 12 · Native 32³ check and weight screen
+
+IC 121, lower concentration, yield 0.9551535, 64 cMpc. The native
+384-direction calculation took 3041 s on one thread with other tests
+running. The sparse 384 map differed from native by MAE 0.00001237,
+maximum 0.00199 and one threshold crossing. Score against native 384,
+with an independent native 96 map to determine stability.
+
+| Model | MAE | Wrong grids | Missed | False | Stable | Max all-shell PS (%) raw / normalized |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| boundary38 | 0.00100268 | 17 | 0 | 1 | 17/17 | 0.529 / 0.535 |
+| chordNet | 0.00014400 | 4 | 0 | 1 | 17/17 | 0.190 / 0.201 |
+| event03Net | 0.00009806 | 3 | 0 | 0 | 17/17 | 0.056 / 0.058 |
+| eventAll | 0.00005645 | 3 | 0 | 0 | 17/17 | 0.036 / 0.036 |
+| eventAllNet | 0.00005558 | 3 | 0 | 0 | 17/17 | 0.033 / 0.033 |
+
+Only one arm has completed this native check so far. A single sparse versus
+native threshold change matters when any false island fails a field.
+
+On the same eight training fields vary width (12 or 48), threshold
+weight (0 or 6), smoothing scale (0.00025), steps (5400) or initialization
+and sampling seed (71251) one at a time. Test the median of the eight
+heads and a two-seed average. ICs 120–131 give a narrow MAE range of
+0.00004495–0.00004549. Uniform and long training each remove one false
+island, giving 21/24. Increasing the threshold weight leaves four false
+islands. Freeze all settings for ICs 230–241.
+
+~~~bash
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 PYTHONPATH="$PWD"
+python -m research.pc_transfer_emulator.photon_accounting.island_event_control \
+  activation_dev --start 120 --count 12 --dimension 32 --steps 1800 --workers 3
+python -m research.pc_transfer_emulator.photon_accounting.island_event_sweep \
+  weight_dev --start 120 --count 12 --dimension 32 --workers 3
+~~~
