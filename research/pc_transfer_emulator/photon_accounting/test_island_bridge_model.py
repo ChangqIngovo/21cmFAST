@@ -13,10 +13,11 @@ from .test_island_ordered_model import _inputs
 
 
 def test_expanded_training_split() -> None:
-    """Keep all paired training ICs outside development and span three yields."""
-    assert len(control.TRAINING) == 48
-    assert {i for i, _, _ in control.TRAINING} == set(range(16, 40))
+    """Keep all paired training ICs outside development and span four yields."""
+    assert len(control.TRAINING) == 96
+    assert {i for i, _, _ in control.TRAINING} == set(range(16, 64))
     assert {e for i, _, e in control.TRAINING if i >= 28} == {
+        0.90,
         0.92,
         control.ENERGY,
         0.98,

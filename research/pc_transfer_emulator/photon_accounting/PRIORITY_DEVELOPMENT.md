@@ -1405,3 +1405,53 @@ synthetic evidence only, and the concentration arms are not a physical
 escape-fraction slope. Native small-box and real L256 validation remain
 required. ICs 500–505 are diagnostic data and ICs 506–511 are now
 evaluation data.
+
+## 2026-12-14 · 30 · Wider-yield singleton training
+
+Follow-up on f8cccfc85ee45e8d90466b6940dc61ace70627c7. The learned
+singleton head previously had too few counterexamples to support a
+release decision. I expanded its 384-direction training split from 48
+to 96 fields: ICs 16–63 remain disjoint from development and external
+panels, and ICs 40–63 cycle through 0.90, 0.92, 0.9551535 and 0.98
+photons/H. The candidate band was widened from 0.0005 to 0.001. No
+teacher field enters inference, and the raw carry graph remains the
+no-NN control.
+
+For carryAllExpanded, training candidates increased from four all-
+positive examples in the earlier narrow classifier to 28 examples:
+24 true and four false neutral singletons. The fitted classifier was
+therefore active without borrowing the carryAll head. On ICs 120–131,
+it recovered 230/230 stable islands and reduced false islands from four
+to three, but still failed the zero-false gate in two of 24 fields.
+The balanced v4 readout remained the only variant passing all 24
+development fields.
+
+Weights and settings were then locked before generating paired ICs
+520–525. This fresh panel contains a useful failure of the unmodified
+base: carryAllExpanded produced one false singleton, so only 11/12
+fields passed. The expanded learned head retained the same false
+singleton and also passed only 11/12 fields. In contrast, balanced v4
+and the consensus ablation removed the false object, recovered all
+117/117 stable islands, passed all 12 fields and all six response
+pairs, and introduced one non-stable missed singleton. Their mean MAE
+was 4.29865e-5, worst primary power error was 0.03%, and maximum
+volume-response error was 8.89e-5 percentage points.
+
+Across the 38-field common v4 evidence set recorded previously plus
+this panel, balanced v4 now passes 50/50 fields with 560/560 stable
+islands, zero false islands and four non-stable misses. The base passes
+45/50 fields with 559/560 stable islands, five false islands and one
+non-stable miss. Weighted MAE is 4.137794e-5 for v4 and 4.137679e-5
+for the base. Thus v4 now has an independent object-gate improvement,
+although the field-level change remains a deliberate false-versus-
+non-stable-miss trade-off.
+
+Exact panel rows are in
+[PRIORITY_BRIDGE_EXPANDED_TRAINING.csv](PRIORITY_BRIDGE_EXPANDED_TRAINING.csv).
+The local six-worker run took 31 min 44 s: 19 min 35 s for training,
+7 min 58 s for development scoring and 4 min 11 s for the external
+panel. The expanded learned head is not promoted; the training
+expansion is retained for subsequent model work. This remains sparse
+32³ synthetic evidence, and concentration arms are not a physical
+escape-fraction slope. Native small-box and real L256 validation remain
+unresolved.

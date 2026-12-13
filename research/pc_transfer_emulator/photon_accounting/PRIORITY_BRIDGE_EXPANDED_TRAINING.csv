@@ -1,0 +1,9 @@
+panel,model,fields,MAE,min_precision_pct,min_recall_pct,worst_PS_pct,worst_normalized_pct,missed,false,stable_recovered,stable_total,fields_ok,slope_pairs_ok,max_mass_error_pp,max_volume_error_pp,all_ok
+development_120_131,carryAllExpanded,24,4.18574e-05,99.45,99.67,0.05,0.05,0,4,229,230,20,12,9.8632e-05,0.0002265,False
+development_120_131,learned_carryAllExpanded,24,4.18582e-05,99.45,99.46,0.05,0.05,0,3,230,230,22,12,9.8632e-05,0.0002265,False
+development_120_131,balanced_carryAllExpanded,24,4.18564e-05,99.67,99.46,0.05,0.05,0,0,230,230,24,12,9.8632e-05,0.0002265,True
+development_120_131,consensus_carryAllExpanded,24,4.18575e-05,99.56,99.46,0.05,0.05,0,1,230,230,23,12,9.8632e-05,0.0002265,False
+external_520_525,carryAllExpanded,12,4.29815e-05,99.61,99.73,0.03,0.03,0,1,117,117,11,6,3.1953e-05,8.9341e-05,False
+external_520_525,learned_carryAllExpanded,12,4.29843e-05,99.61,99.73,0.03,0.03,0,1,117,117,11,6,3.1953e-05,8.9341e-05,False
+external_520_525,balanced_carryAllExpanded,12,4.29865e-05,99.61,99.71,0.03,0.03,1,0,117,117,12,6,3.1953e-05,8.8862e-05,True
+external_520_525,consensus_carryAllExpanded,12,4.29865e-05,99.61,99.71,0.03,0.03,1,0,117,117,12,6,3.1953e-05,8.8862e-05,True
