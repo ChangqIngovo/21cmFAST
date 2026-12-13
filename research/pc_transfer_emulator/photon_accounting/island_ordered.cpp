@@ -130,7 +130,8 @@ int pack(int x, int y, int z) { return (x << 16) + (y << 8) + z; }
 template <bool timing> static int compute(int n, int nd, int extended, double min_fraction,
                                    const int32_t* starts, const int32_t* offset,
                                    const double* weight, const double* source, const double* density,
-                                   double* onset, double* moments, const int32_t* ranks, double* estimate) {
+                                   double* onset, double* moments, const int32_t* ranks, double* estimate,
+                                   double depth) {
     if (n < 8 || n > 128 || (n & (n - 1)) || (nd != 96 && nd != 384) ||
         !(min_fraction >= 0 && min_fraction < 1))
         return 1;
@@ -233,7 +234,7 @@ template <bool timing> static int compute(int n, int nd, int extended, double mi
                 if (strong)
                     for (int k = 0; k < nd; ++k)
                         incoming.push_back({id, starts[k], k, ranks[k], 0, source[id] * weight[k]});
-                priority::split(incoming, permutation, density[id] - (strong ? 0 : source[id]));
+                priority::split(incoming, permutation, density[id] - (strong ? 0 : source[id]), depth);
                 for (std::size_t j = 0; j < incoming.size(); ++j) {
                     const auto& a = incoming[j];
                     advance(a.donor, a.next, a.ray, j >= external, a.start);
@@ -280,13 +281,14 @@ extern "C" int ordered_features_v2(int n, int nd, int extended, double min_fract
                                    const double* weight, const double* source, const double* density,
                                    double* onset, double* moments) {
     return compute<false>(n, nd, extended, min_fraction, starts, offset, weight, source, density,
-                          onset, moments, nullptr, nullptr);
+                          onset, moments, nullptr, nullptr, 0.);
 }
 
 extern "C" int ordered_priority(int n, int nd, int extended, double min_fraction,
                                    const int32_t* starts, const int32_t* offset,
                                    const double* weight, const double* source, const double* density,
-                                   double* onset, double* moments, const int32_t* ranks, double* estimate) {
+                                   double* onset, double* moments, const int32_t* ranks, double* estimate,
+                                   double depth) {
     return compute<true>(n, nd, extended, min_fraction, starts, offset, weight, source, density,
-                         onset, moments, ranks, estimate);
+                         onset, moments, ranks, estimate, depth);
 }

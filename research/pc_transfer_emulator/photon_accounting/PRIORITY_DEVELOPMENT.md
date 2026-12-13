@@ -120,3 +120,68 @@ on these fields. This mode is called consensus. No binary mask is edited.
 The next panel is fixed at ICs 140–151 using the same three yields and
 both arms. Append `--external-start 140 --external-count 12` to the
 reproduction command. Compare all ten readouts using the original criteria.
+
+## 2026-12-14 · 04 · Independent reserve and agreement check
+
+Lock `d240a81b`, ICs 140–151, 24 fields. None entered the fit. These
+numbers come from the same sparse reference protocol as the previous
+section. Power and response checks passed for all models.
+
+| Model | MAE | Grid errors | Missed | False | Stable | Worst PS, raw / normalized (%) | Reserve | Fields passed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| supportDual | 0.00127286 | 800 | 30 | 31 | 233/239 | 4.00 / 4.80 | 17 | 5 |
+| priorityNet | 0.00026207 | 174 | 8 | 4 | 236/239 | 1.04 / 0.66 | 17 | 16 |
+| adaptiveNet | 0.00025374 | 171 | 7 | 4 | 235/239 | 0.43 / 0.36 | 22 | 19 |
+| consensus | 0.00025396 | 178 | 10 | 4 | 235/239 | 0.43 / 0.37 | 22 | 19 |
+
+Consensus added three misses at the same false count. Prefer adaptiveNet
+for this comparison. Its object failures were IC 142 high concentration
+and 143, 145, 149 low concentration. The reserve estimate failed on
+146 and 149 low concentration, both at yield 0.92. IC 149 has only
+about 1.9e-6 reserve per H. The tolerance is max(5% of reserve, 1e-7 per H).
+A mass projection can satisfy conservation even if this estimate fails.
+
+## 2026-12-14 · 05 · Finite absorption near the activation interval
+
+Compare two alternatives to the opaque 3% branch. On development ICs
+120–124, the unprojected opaque proposals made 107 grid errors. Removing
+the donor cutoff gave 94. Keeping the 3% cutoff and smoothing the
+activation interval with finite absorption gave 83. These are separate
+ablations. Neither uses the reference solution during inference.
+
+For cumulative fluence Q, remaining capacity D and effective depth k,
+use A = min(Q,D) − log(1 + exp(−k |Q−D|) [1 − exp(−k min(Q,D))])/k.
+Pool the pre-interval and post-interval contributions, and apportion
+each incremental A to the incident rank group inside the crossing
+interval. The graph and terminal clipping remain approximate. k = 110
+is an effective pooled coefficient for this experiment, not a measurement
+of the distribution of chord lengths. Fit the same bounded residual to
+this view for finiteNet. finiteVote adds the singleton agreement test.
+A single finiteNet inference needs the 20% opaque and 3% finite views.
+The full comparison computes a third 3% opaque view for the controls.
+
+| Diagnostic panel | Readout | MAE | Grid errors | Missed | False | Stable | Fields passed |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 120–131 | finiteNet | 0.00022560 | 158 | 5 | 9 | 227/230 | 14/24 |
+| 120–131 | finiteVote | 0.00022576 | 157 | 9 | 4 | 227/230 | 18/24 |
+| 140–151 | finiteNet | 0.00021633 | 144 | 6 | 1 | 236/239 | 21/24 |
+| 140–151 | finiteVote | 0.00021662 | 150 | 10 | 1 | 236/239 | 21/24 |
+
+Both panels have now informed development. Freeze these variants for
+ICs 170–181, with both arms and three yields. Use the control command
+with `--external-start 170 --external-count 12`. No L256 performance
+claim follows from synthetic tests.
+
+### Cross-check of the sparse labels against native transport
+
+For IC 160 take the central 16³ grids of each synthetic arm, renormalize
+capacity to unit mean and yield to 0.9551535, then use a 32 cMpc box.
+Compare the two 384-direction references and the frozen `d240a81b`
+readouts with identical source fields, 32 exposures and 8L. The sparse
+labels had MAE 0.00001230 and zero grid disagreements with the native
+reference. The baseline had MAE 0.00136043 and nine grid disagreements.
+adaptiveNet reached MAE 0.00029262, two grid disagreements and worst raw
+and normalized power errors of 0.310% and 0.373%. The five native islands
+all had overlapping predictions for both models. The small number of
+objects and the common initial condition limit this test. It measures
+the two synthetic concentrations, with no halo-mass law.

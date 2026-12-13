@@ -4,6 +4,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 namespace priority {
@@ -17,9 +18,21 @@ struct Channel {
     double start, rate;
 };
 
+// Integrated absorption for an effective chord through the pooled atoms.
+// The second term smooths the kink at fluence == capacity. The result is
+// bounded by both inputs and tends to min(fluence, capacity) at large depth.
+inline double absorbed(double fluence, double capacity, double depth) {
+    const double m = std::min(fluence, capacity);
+    const double x = depth * std::abs(fluence - capacity);
+    if (x > 36) return m;
+    return std::clamp(m - std::log1p(std::exp(-x) * (-std::expm1(-depth * m))) / depth,
+                      0., m);
+}
+
 // The aggregate before the interval is piecewise linear. Six scalar probes
 // locate the interval without advancing through a dose history.
-inline void split(std::vector<Channel>& links, std::vector<int>& order, double capacity) {
+inline void split(std::vector<Channel>& links, std::vector<int>& order, double capacity,
+                  double depth = 0) {
     constexpr int doses = 32;
     auto cumulative = [&](int endpoint) {
         const double time = static_cast<double>(endpoint) / doses;
@@ -28,7 +41,8 @@ inline void split(std::vector<Channel>& links, std::vector<int>& order, double c
             total += a.rate * std::max(0.0, time - a.start);
         return total;
     };
-    if (cumulative(doses) <= capacity) {
+    const double total = cumulative(doses);
+    if (total <= capacity) {
         for (auto& a : links) a.start = 1;
         return;
     }
@@ -46,28 +60,50 @@ inline void split(std::vector<Channel>& links, std::vector<int>& order, double c
     }
     const double left = static_cast<double>(lo) / doses;
     const double right = static_cast<double>(hi) / doses;
+    // Pool absorption before and after the crossing interval. Within
+    // that interval use the incremental absorbed fluence for each rank.
+    // A zero depth parameter selects the original opaque ablation.
+    const bool finite = depth > 0;
+    const double after = finite ? cumulative(hi) : 0;
+    const double early = finite && used > 0 ? absorbed(used, capacity, depth) / used : 1;
+    const double late = finite && total > after
+        ? std::clamp((absorbed(total, capacity, depth) - absorbed(after, capacity, depth)) /
+                     (total - after), 0., 1.) : 0;
     double need = std::max(0.0, capacity - used);
     order.clear();
     for (int i = 0; i < static_cast<int>(links.size()); ++i) {
         auto& a = links[i];
-        a.start = std::max(left, a.start);
+        if (!finite) a.start = std::max(left, a.start);
         if (a.start < right) order.push_back(i);
+        else if (finite) a.start += late * (1. - a.start);
     }
     // Rank by distance and pool ties before allocating the residual.
     std::sort(order.begin(), order.end(), [&](int a, int b) {
         return links[a].rank < links[b].rank;
     });
-    for (std::size_t begin = 0; begin < order.size() && need > 0;) {
+    for (std::size_t begin = 0; begin < order.size() && (finite || need > 0);) {
         std::size_t end = begin;
         double amount = 0;
         while (end < order.size() && links[order[end]].rank == links[order[begin]].rank) {
             const auto& a = links[order[end++]];
-            amount += a.rate * (right - a.start);
+            amount += a.rate * (right - std::max(left, a.start));
         }
-        const double fraction = amount > need ? need / amount : 1;
+        double fraction = amount > need ? need / amount : 1;
+        if (finite) {
+            const double increment = absorbed(used + amount, capacity, depth) -
+                                     absorbed(used, capacity, depth);
+            fraction = amount > 0 ? std::clamp(increment / amount, 0., 1.) : 0;
+            used += amount;
+        }
         for (std::size_t i = begin; i < end; ++i) {
             auto& a = links[order[i]];
-            a.start += fraction * (right - a.start);
+            if (finite) {
+                a.start += early * std::max(0., left - a.start) +
+                           fraction * (right - std::max(left, a.start)) + late * (1. - right);
+                a.start = std::clamp(a.start, 0., 1.);
+            } else {
+                a.start += fraction * (right - a.start);
+            }
         }
         need -= amount;
         begin = end;

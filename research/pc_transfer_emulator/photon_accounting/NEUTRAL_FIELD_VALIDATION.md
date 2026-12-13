@@ -6,7 +6,8 @@ See [the development log](PRIORITY_DEVELOPMENT.md) for the model, small-box
 results and controls. The native test reuses the immutable ordered and refined
 campaigns at `74d301a` and `69ada70`. It trains on two paired seeds and holds
 both slopes of the third seed out in each fold. The launcher submits a
-single PBS job with no dependencies and email disabled. Source-only proposal
+single PBS job with 32 CPUs, 64 GB, an eight-hour limit, no dependencies
+and email disabled. Source-only proposal
 caches are kept under the new commit and checked on restart.
 
 ```bash

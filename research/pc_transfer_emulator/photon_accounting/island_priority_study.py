@@ -1,4 +1,4 @@
-"""Validate two static arrival-order proposals on held-out pairs at 8L."""
+"""Validate static arrival-order proposals on held-out pairs at 8L."""
 
 import hashlib
 import sys
@@ -20,8 +20,12 @@ from . import island_static_transfer as transfer
 from . import island_topology_report as report
 from . import island_topology_study as prev
 
-_CACHE_SCHEMA = "priority-proposal-v1"
-_VIEWS = (("priority", source.model.FRACTION), ("weak", 0.03))
+_CACHE_SCHEMA = "priority-proposal-v2"
+_VIEWS = (
+    ("priority", source.model.FRACTION, 0.0),
+    ("weak", 0.03, 0.0),
+    ("finite", 0.03, priority.DEPTH),
+)
 
 
 def _workers(cells: int, donors: int, threads: int) -> int:
@@ -31,12 +35,26 @@ def _workers(cells: int, donors: int, threads: int) -> int:
 
 
 def _proposal(
-    path: Path, s: np.ndarray, c: np.ndarray, field: network.Field, fraction: float
+    path: Path,
+    s: np.ndarray,
+    c: np.ndarray,
+    field: network.Field,
+    fraction: float,
+    depth: float = 0.0,
 ) -> tuple:
     """Bind the raw proposal to the exact source, geometry and donor cut."""
     s, c = (np.ascontiguousarray(a, dtype=float) for a in (s, c))
     replay = fraction == source.model.FRACTION
-    version = (_CACHE_SCHEMA, ordered.EXTENDED_SCHEMA, fraction, 384, 8, 6.5, c.shape)
+    version = (
+        _CACHE_SCHEMA,
+        ordered.EXTENDED_SCHEMA,
+        fraction,
+        depth,
+        384,
+        8,
+        6.5,
+        c.shape,
+    )
     digest = hashlib.sha256(repr(version).encode())
     for a in (s, c):
         digest.update(a)
@@ -54,7 +72,7 @@ def _proposal(
             recorded = str(saved["checksum"])
     else:
         start = perf_counter()
-        maps, x = priority.encode(s, c, min_fraction=fraction)
+        maps, x = priority.encode(s, c, min_fraction=fraction, effective_depth=depth)
         seconds = perf_counter() - start
         if not 0 <= maps[2][0] < 2e-7:
             raise ValueError(f"Invalid ordered history at {path}")
@@ -92,7 +110,13 @@ def _proposal(
 
 
 def _encode_view(
-    work: Path, cases: dict, states: dict, threads: int, name: str, fraction: float
+    work: Path,
+    cases: dict,
+    states: dict,
+    threads: int,
+    name: str,
+    fraction: float,
+    depth: float,
 ) -> dict:
     """Size the concurrent prefix pools independently for each donor cut."""
     start = perf_counter()
@@ -116,6 +140,7 @@ def _encode_view(
                 *cases[key][:2],
                 state[384],
                 fraction,
+                depth,
             )
             for key, state in states.items()
         }
@@ -125,13 +150,14 @@ def _encode_view(
     return {
         "workers": workers,
         "min_fraction": fraction,
+        "effective_depth": depth,
         "fields": fields,
         "wall_seconds": perf_counter() - start,
     }
 
 
 def run(work: Path, cases: dict, *, cache: Path, refined: Path, threads: int) -> None:
-    """Train and score each paired holdout with both arrival-order maps.
+    """Train and score each paired holdout with all arrival-order maps.
 
     Parameters
     ----------
@@ -169,8 +195,8 @@ def run(work: Path, cases: dict, *, cache: Path, refined: Path, threads: int) ->
     loaded = perf_counter()
     ordered._compile(priority=True)
     encodings = {
-        name: _encode_view(work, cases, states, threads, name, cut)
-        for name, cut in _VIEWS
+        name: _encode_view(work, cases, states, threads, name, cut, depth)
+        for name, cut, depth in _VIEWS
     }
     encoded = perf_counter()
     folds = study.cross_validate(

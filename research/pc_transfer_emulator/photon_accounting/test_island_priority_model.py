@@ -33,7 +33,7 @@ def test_same_budget_and_single_mode_replay() -> None:
     for mode, (x, a) in outputs.items():
         assert np.all((x >= 0) & (x <= state[384].upper))
         assert a["relative_photon_residual"] < 1e-12
-        if mode in model.ADAPTIVE:
+        if mode in (*model.ADAPTIVE, *model.FINITE):
             assert 0 <= a["proxy_weight"] <= 1
             assert a["reserve"] == pytest.approx(
                 outputs["adaptive20"][1]["reserve"], abs=1e-13, rel=0
@@ -43,7 +43,9 @@ def test_same_budget_and_single_mode_replay() -> None:
         single = model.prepare(s, c, modes=(mode,))
         if mode != "supportDual":
             assert 96 not in single
-        if mode in ("priority20", "priority20Net", "adaptive20"):
+        if mode not in model.FINITE:
+            assert "finite" not in single
+        if mode in ("priority20", "priority20Net", "adaptive20", *model.FINITE):
             assert "weak" not in single
         np.testing.assert_allclose(
             x, model._decode(head, single, (mode,))[mode][0], rtol=0, atol=1e-12

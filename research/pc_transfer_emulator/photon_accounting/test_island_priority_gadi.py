@@ -38,7 +38,7 @@ def test_priority_dispatch(
 
     def submit(cmd: list, **kwargs: object) -> SimpleNamespace:
         assert cmd[:3] == ["qsub", "-m", "n"]
-        assert "walltime=04:00:00" in cmd
+        assert "walltime=08:00:00" in cmd
         assert not any("depend" in option for option in cmd)
         assert kwargs["input"] == script
         assert "-priority" in script

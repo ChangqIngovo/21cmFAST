@@ -421,7 +421,7 @@ def _submit(work: Path, plan: dict) -> None:
         jobs.append(job)
         _save(path, jobs)
         env = {"PC_STATIC_WORK": str(work), "PC_STATIC_PARENT": plan["parent"]}
-        walltime = "04:00:00" if plan.get("priority") else "02:00:00"
+        walltime = "08:00:00" if plan.get("priority") else "02:00:00"
         if (
             plan.get("periods") == 8
             and "cache" not in plan

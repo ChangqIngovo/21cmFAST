@@ -59,7 +59,12 @@ def _compile(*, priority: bool = False):
     if priority:
         kernel = _library().ordered_priority
         kernel.restype = ctypes.c_int
-        kernel.argtypes = [ctypes.c_int] * 3 + [ctypes.c_double] + [ctypes.c_void_p] * 9
+        kernel.argtypes = (
+            [ctypes.c_int] * 3
+            + [ctypes.c_double]
+            + [ctypes.c_void_p] * 9
+            + [ctypes.c_double]
+        )
     else:
         kernel = _library().ordered_features_v2
         kernel.restype = ctypes.c_int

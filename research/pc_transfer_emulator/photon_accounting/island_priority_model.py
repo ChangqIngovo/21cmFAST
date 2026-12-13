@@ -2,7 +2,7 @@
 
 The 20% branch reuses the original donor list. The 3% branch retains
 weaker sources too. The control and first five ablations share a fixed inventory.
-The final three assess a source-dependent inventory and singleton consensus. Paired
+Additional models test the inventory, singleton agreement and opacity. Paired
 residual networks see only the training ICs and never a teacher at inference.
 """
 
@@ -17,7 +17,8 @@ from . import island_static_model as network
 from . import island_topology_model as prior
 from .island_refine_context import _faces, _scaled
 
-SCHEMA = "ordered-priority-v2"
+SCHEMA = "ordered-priority-v3"
+FINITE = ("finiteNet", "finiteVote")
 ADAPTIVE = ("adaptive20", "adaptiveNet", "consensus")
 CONTROLS = ("boundary38", "supportDual")
 MODES = (
@@ -28,6 +29,7 @@ MODES = (
     "priorityNet",
     "priorityGuard",
     *ADAPTIVE,
+    *FINITE,
 )
 _LOCAL = (0, 2, 4, 6, 10, 11, 12, 20, 21, 28, 29, 30, 31, 32, 33)
 
@@ -45,6 +47,7 @@ def prepare(source: np.ndarray, capacity: np.ndarray, *, modes: tuple = MODES) -
             "priorityNet",
             "priorityGuard",
             *ADAPTIVE,
+            *FINITE,
         )
     ):
         maps, state["priority"] = priority.encode(source, capacity)
@@ -68,6 +71,10 @@ def prepare(source: np.ndarray, capacity: np.ndarray, *, modes: tuple = MODES) -
         )
     ):
         state["weak"] = priority.encode(source, capacity, min_fraction=0.03)[1]
+    if any(m in modes for m in FINITE):
+        state["finite"] = priority.encode(
+            source, capacity, min_fraction=0.03, effective_depth=priority.DEPTH
+        )[1]
     return state
 
 
@@ -142,6 +149,9 @@ def fit(previous: dict, samples: list, *, steps: int = 1800) -> dict:
         "rate_scale": float(np.median([state["rate"] for state, _ in samples])),
         "regular": _train(samples, False, steps),
         "weak": _train(samples, True, steps),
+        "finite": _train(
+            [({**s, "weak": s["finite"]}, y) for s, y in samples], True, steps
+        ),
     }
 
 
@@ -227,8 +237,22 @@ def _decode(head: dict, state: dict, modes: tuple) -> dict:
         if "priorityGuard" in modes:
             anchor = network.project(f, f.base, budget)
             outputs["priorityGuard"] = calibration.guarded(f, anchor, candidate)
-    if any(k in modes for k in ADAPTIVE):
+    if any(k in modes for k in (*ADAPTIVE, *FINITE)):
         available, info = _inventory(head, state)
+        if any(k in modes for k in FINITE):
+            finite = _correct(head["finite"], {**state, "weak": state["finite"]}, True)
+            for mode in FINITE:
+                if mode in modes:
+                    candidate = (
+                        finite
+                        if mode == "finiteNet"
+                        else _consensus(f, finite, _bounded(state, "priority"))
+                    )
+                    field, record = project(candidate, available)
+                    outputs[mode] = (
+                        field,
+                        {**record, **info, "effective_depth": priority.DEPTH},
+                    )
         for mode in ADAPTIVE:
             if mode not in modes:
                 continue

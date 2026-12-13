@@ -38,6 +38,8 @@ def test_unprojected_map_and_provenance(
     x, meta = study._proposal(path, s, c, field, 0.2)
     assert not meta["from_cache"]
     np.testing.assert_array_equal(x, study.priority.encode(s, c, min_fraction=0.2)[1])
+    with pytest.raises(ValueError, match="input"):
+        study._proposal(path, s, c, field, 0.2, study.priority.DEPTH)
     monkeypatch.setattr(
         study.priority, "encode", lambda *a, **k: pytest.fail("Re-encoded")
     )
@@ -61,12 +63,14 @@ def test_unprojected_map_and_provenance(
 
 
 def test_priority_folds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Fit each IC pair once and reuse all twelve proposals on a second pass."""
+    """Fit each IC pair once and reuse all eighteen proposals on a second pass."""
     work, cache, refined, cases = _inputs(tmp_path, monkeypatch)
     calls = []
 
-    def encode(s: np.ndarray, c: np.ndarray, *, min_fraction: float) -> tuple:
-        calls.append(min_fraction)
+    def encode(
+        s: np.ndarray, c: np.ndarray, *, min_fraction: float, effective_depth: float
+    ) -> tuple:
+        calls.append((min_fraction, effective_depth))
         return (np.ones_like(s), np.zeros((13, *c.shape)), np.zeros(1)), np.full_like(
             c, min_fraction
         )
@@ -80,7 +84,7 @@ def test_priority_folds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
         return {"controls": head}
 
     def predict(head: dict, state: dict) -> dict:
-        assert set(state) == {384, 96, "priority", "weak", "rate"}
+        assert set(state) == {384, 96, "priority", "weak", "finite", "rate"}
         assert np.all(state["priority"] == 0.2)
         assert np.all(state["weak"] == 0.03)
         f = state[384]
@@ -99,13 +103,13 @@ def test_priority_folds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
         study.run(cache, cases, cache=cache, refined=refined, threads=2)
     for cached in (False, True):
         study.run(work, cases, cache=cache, refined=refined, threads=2)
-        assert calls == [0.2] * 6 + [0.03] * 6
+        assert calls == [(0.2, 0.0)] * 6 + [(0.03, 0.0)] * 6 + [(0.03, 110.0)] * 6
         doc = json.loads((work / "summary.json").read_text())
         assert doc["complete"]
         assert doc["baseline_replay"]["fields"] == 6
         assert doc["aggregate"]["boundary38"] == doc["aggregate"]["trial"]
         assert doc["crossings"]["trial"]["both"]["false_1"]["count"] == 0
-        for view in ("priority", "weak"):
+        for view in ("priority", "weak", "finite"):
             assert doc["encodings"][view]["workers"] == 2
             rows = doc["encodings"][view]["fields"]
             assert len(rows) == 6

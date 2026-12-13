@@ -15,6 +15,9 @@ from research.pc_matched.rt import directions as quadrature
 
 from . import island_ordered as ordered
 
+# Fixed effective chord at z=6.5 and 2 cMpc per grid.
+DEPTH = 110.0
+
 
 @lru_cache(maxsize=3)
 def _geometry(n: int, directions: int) -> tuple:
@@ -44,6 +47,7 @@ def encode(
     *,
     directions: int = 384,
     min_fraction: float = 0.2,
+    effective_depth: float = 0.0,
 ) -> tuple:
     """Compute continuous maps and a source-only arrival-order proposal jointly.
 
@@ -56,6 +60,10 @@ def encode(
     min_fraction : float
         Minimum photon yield per local hydrogen atom to retain a donor.
 
+    effective_depth : float
+        Positive effective optical depth on activated prefixes. Zero selects
+        the opaque approximation. The continuous onset graph stays fixed.
+
     Returns
     -------
     tuple
@@ -66,6 +74,8 @@ def encode(
         raise ValueError("Expected 96 or 384 directions")
     if not ordered._scalar(min_fraction) or not 0 <= min_fraction < 1:
         raise ValueError("Invalid donor cutoff")
+    if not ordered._scalar(effective_depth) or effective_depth < 0:
+        raise ValueError("Invalid effective depth")
     norm = c.mean()
     d = np.ascontiguousarray(c / norm)
     p = np.ascontiguousarray(s / norm)
@@ -79,7 +89,12 @@ def encode(
     gain = np.zeros_like(d)
     args = starts, shifts, weights, p, d, onset, m, ranks, gain
     status = ordered._compile(priority=True)(
-        len(d), directions, 1, float(min_fraction), *[a.ctypes.data for a in args]
+        len(d),
+        directions,
+        1,
+        float(min_fraction),
+        *[a.ctypes.data for a in args],
+        float(effective_depth),
     )
     if status or not all(np.isfinite(a).all() for a in (onset, m, gain)):
         raise RuntimeError(f"Priority encoding failed with status {status}")

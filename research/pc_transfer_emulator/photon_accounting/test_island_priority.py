@@ -47,3 +47,18 @@ def test_donor_ablation() -> None:
     assert np.any(abs(y - priority.encode(s, c)[1]) > 1e-4)
     with pytest.raises(ValueError, match="cutoff"):
         priority.encode(s, c, min_fraction=-1)
+
+
+def test_finite_depth_still_freezes_onsets() -> None:
+    """Changing the transfer response must leave all continuous descriptors fixed."""
+    s, c = _inputs(121)
+    expected, opaque = priority.encode(s, c, min_fraction=0.03)
+    actual, finite = priority.encode(s, c, min_fraction=0.03, effective_depth=110.0)
+    for x, y in zip(expected, actual, strict=True):
+        np.testing.assert_array_equal(x, y)
+    assert np.max(np.abs(opaque - finite)) > 1e-4
+    assert np.all((finite >= 0) & (finite <= 1))
+    thick = priority.encode(s, c, min_fraction=0.03, effective_depth=1.0e15)[1]
+    np.testing.assert_allclose(thick, opaque, rtol=0, atol=1e-10)
+    with pytest.raises(ValueError, match="depth"):
+        priority.encode(s, c, effective_depth=np.inf)
