@@ -84,7 +84,7 @@ struct Pool {
 int pack(int x, int y, int z) { return (x << 16) + (y << 8) + z; }
 }  // namespace
 
-extern "C" int activation_v2(int n, int nd, double cutoff, double weak_limit,
+extern "C" int activation_v3(int n, int nd, int closure, double cutoff, double weak_limit,
                              const int* starts,
                              const int* offsets, const double* weights, const int* rank,
                              const double* source, const double* density,
@@ -92,6 +92,15 @@ extern "C" int activation_v2(int n, int nd, double cutoff, double weak_limit,
     constexpr int intervals = 32;
     // Resolve the remaining finite-opacity tail only once at full exposure.
     constexpr double tail = 0.16;
+    const bool carry = closure & 1;
+    const bool resolve_all = closure & 2;
+    const bool finite = closure & 4;
+    const bool opaque = closure & 8;
+    const bool freeze = closure & 16;
+    if (closure < 0 || closure > 31 || (carry && !freeze) || (finite && opaque)) return 3;
+    // Leave a positive remainder on each next-dose link. A zero-length
+    // arrival would otherwise have to be scheduled in a later interval.
+    constexpr double max_delay = 0.99 / intervals;
     const bool mixed = nd == 480;
     if (n < 8 || n > 128 || (n & (n - 1)) ||
         (mixed ? !(weak_limit > cutoff) : (nd != 96 && nd != 384)) ||
@@ -146,27 +155,45 @@ extern "C" int activation_v2(int n, int nd, double cutoff, double weak_limit,
             const double left = (step - 1.) / intervals, right = double(step) / intervals;
             const bool last = step == intervals;
             auto due = [&](const Site& a) {
-                return a.rate > 0 && a.intercept < right * a.rate + (last ? tail : 0);
+                return a.rate > 0 && ((last && resolve_all) ||
+                    a.intercept < right * a.rate + (last ? tail : 0));
             };
             auto activate = [&](int i, int cursor, int donor, int incoming) {
                 ++opened;
                 Site& a = sites[i];
                 state[i] = 1;
                 a.need = a.intercept - right * a.rate;
+                double deferred_rate = 0.;
+                // Freeze the prior neutral column before any current-rank
+                // arrivals. A pending site's depth counts previously queued
+                // links. Source chords always precede the FIFO waiting list.
+                const double left_rate = freeze ? a.share : a.rate;
+                const double h = freeze ? a.mass : std::max(0., a.intercept - left * a.rate);
+                int old_links = static_cast<int>(a.depth);
+                a.mass = a.batch = a.share = a.depth = 0.;
                 auto enqueue = [&](Link l) {
+                    const bool previous = freeze ? (l.j < nd || old_links-- > 0)
+                                                 : (l.donor != donor || l.j != incoming);
                     if (rank[l.j] <= cursor) {
-                        // The current rank already used these photons.
-                        l.start = right;
-                        if (!last) pool.add(deferred, l);
+                        // The current rank already spent these photons.
+                        // In the deferred list start stores the fraction
+                        // eligible for a next-interval debit.
+                        l.start = 1.;
+                        if (!last) {
+                            pool.add(deferred, l);
+                            if (carry) deferred_rate += rate(l);
+                        }
                         return;
                     }
-                    // The link triggering a late activation must retain all
-                    // its carry, including leakage from the previous chord.
-                    if ((l.donor != donor || l.j != incoming) && l.start < left) {
-                        const double h = std::max(0., a.intercept - left * a.rate);
+                    // Newly arrived links retain their full transmitted
+                    // fluence. Only old links can leak at the left edge.
+                    if (previous && left_rate > 0 && l.start < left) {
                         const double t = tau[l.j];
-                        const double leak = t * h > 27 ? 0. : std::log1p(std::exp(-t * h)) / t;
-                        l.start = left - std::min(left - l.start, leak / a.rate);
+                        const double past = t * left_rate * (left - l.start);
+                        const double factor = finite && past <= 27 ? -std::expm1(-past) : 1.;
+                        const double leak = opaque || t * h > 27 ? 0. :
+                            std::log1p(std::exp(-t * h) * factor) / t;
+                        l.start = left - std::min(left - l.start, leak / left_rate);
                     }
                     a.mass += rate(l) * (right - l.start);
                     pool.add(bucket[rank[l.j]], l);
@@ -177,6 +204,10 @@ extern "C" int activation_v2(int n, int nd, double cutoff, double weak_limit,
                     for (int j = first; j < last_ray; ++j) enqueue({i, j, 0.});
                 }
                 pool.drain(a.waiting, enqueue);
+                // The pre-activation line is retired. Reuse its two scalars
+                // for rate committed to the next interval and delay per link.
+                a.intercept = deferred_rate;
+                a.rate = 0.;
                 overdraw = std::max(overdraw, -a.need - a.mass);
                 a.need = std::max(0., a.need + a.mass);
             };
@@ -195,6 +226,7 @@ extern "C" int activation_v2(int n, int nd, double cutoff, double weak_limit,
                         pool.add(bucket[rank[j]], l);
                     } else {
                         pool.add(a.waiting, l);
+                        if (freeze) a.batch += 1.;
                         a.intercept += w * l.start;
                         a.rate += w;
                         if (cursor >= 0 && due(a)) {
@@ -210,8 +242,17 @@ extern "C" int activation_v2(int n, int nd, double cutoff, double weak_limit,
                 compensation = (sum - escaped) - contribution;
                 escaped = sum;
             };
-            for (int i = 0; i < N; ++i)
-                if (state[i] == 0 && due(sites[i])) activate(i, -1, -1, -1);
+            for (int i = 0; i < N; ++i) {
+                if (state[i]) continue;
+                Site& a = sites[i];
+                if (freeze) {
+                    // These scalars become rank accumulators on activation.
+                    a.mass = std::max(0., a.intercept - left * a.rate);
+                    a.share = a.rate;
+                    a.depth = a.batch;
+                }
+                if (due(a)) activate(i, -1, -1, -1);
+            }
 
             for (int r = 0; r < nr; ++r) {
                 Queue& q = bucket[r];
@@ -231,35 +272,69 @@ extern "C" int activation_v2(int n, int nd, double cutoff, double weak_limit,
                     Site& a = sites[i];
                     const double d = a.batch > 0 ? a.depth / a.batch : 110.;
                     double absorbed = priority::absorbed(a.batch, a.need, d);
+                    const double room = d * (a.need - a.batch);
                     a.mass = std::max(0., a.mass - a.batch);
-                    // A nonterminal activation must spend its balance before closing.
-                    if (!last) absorbed = std::min(a.batch, std::max(absorbed, a.need - a.mass));
+                    // Only fully absorbed, already deferred links can pay
+                    // later. Unseen channels cannot finance current leakage.
+                    if (!last) {
+                        const double required = a.need - a.mass - max_delay * a.intercept;
+                        absorbed = std::min(a.batch, std::max(absorbed, required));
+                    }
+                    // Round negligible transmission before deciding whether
+                    // the channel is available for a subsequent debit.
+                    if (freeze && a.batch - absorbed < 1.e-12 * a.batch) absorbed = a.batch;
                     a.share = a.batch > 0 ? absorbed / a.batch : 1.;
                     a.need = std::max(0., a.need - absorbed);
                     if (a.need < 1.e-14 * density[i]) {
                         a.need = 0.;
                         state[i] = 2;
                     }
-                    a.depth = 0.;
+                    // A binary decision based on tiny transmission can make
+                    // a translated field spend a different future amount.
+                    // Only use the opaque asymptote in priority::absorbed
+                    // (optical margin > 36). Ramp the eligible rate from
+                    // zero to full over five more optical depths.
+                    a.depth = carry ? std::clamp((room - 36.) / 5., 0., 1.) : 0.;
                     a.batch = 0.;
                 }
                 pool.drain(q, [&](Link l) {
                     Site& a = sites[target(l)];
+                    const double fraction = carry ?
+                        std::clamp((right - l.start) * intervals, 0., 1.) : 0.;
                     l.start += a.share * (right - l.start);
                     if (a.share < 1. && l.start < right) advance(l, r);
                     else if (!last) {
-                        l.start = right;
+                        // Weight a newly arrived link by its fraction
+                        // of the current exposure, capped at one.
+                        l.start = a.depth * fraction;
+                        if (carry) a.intercept += rate(l) * l.start;
                         pool.add(deferred, l);
                     }
                 });
-                for (int i : touched) sites[i].share = 0.;
+                for (int i : touched) sites[i].share = sites[i].depth = 0.;
             }
             for (int i = 0; i < N; ++i) {
                 if (state[i] != 1) continue;
-                if (!last) max_need = std::max(max_need, sites[i].need);
+                if (!last) {
+                    Site& a = sites[i];
+                    if (carry && a.intercept > 0 && a.need > 0) {
+                        a.rate = std::min(max_delay, a.need / a.intercept);
+                        const double charged = a.rate * a.intercept;
+                        a.need = std::max(0., a.need - charged);
+                        info[13] += 1;
+                        info[14] += charged / N;
+                        info[15] = std::max(info[15], a.rate * intervals);
+                    }
+                    max_need = std::max(max_need, a.need);
+                }
                 state[i] = 2;
             }
-            pool.drain(deferred, [&](Link l) { advance(l, -1); });
+            pool.drain(deferred, [&](Link l) {
+                // Subtract the reserved photons once at the current target,
+                // before advancing the link to any subsequent site.
+                l.start = carry ? right + l.start * sites[target(l)].rate : right;
+                advance(l, -1);
+            });
         }
         for (int i = 0; i < N; ++i) {
             const Site& a = sites[i];

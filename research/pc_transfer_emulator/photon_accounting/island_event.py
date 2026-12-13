@@ -40,9 +40,9 @@ def _compile():
             check=True,
             timeout=120,
         )
-        kernel = ctypes.CDLL(str(library)).activation_v2
+        kernel = ctypes.CDLL(str(library)).activation_v3
         kernel.argtypes = (
-            [ctypes.c_int] * 2 + [ctypes.c_double] * 2 + [ctypes.c_void_p] * 9
+            [ctypes.c_int] * 3 + [ctypes.c_double] * 2 + [ctypes.c_void_p] * 9
         )
         kernel.restype = ctypes.c_int
         return kernel
@@ -55,6 +55,10 @@ def encode(
     min_fraction: float = 0.03,
     directions: int = 384,
     weak_limit: float | None = None,
+    carry: bool = False,
+    freeze_incoming: bool = False,
+    leakage: str = "asymptotic",
+    resolve_all: bool = False,
 ) -> tuple:
     """Return an unprojected neutral field and independent prefix ledger.
 
@@ -71,6 +75,16 @@ def encode(
         For a 384-direction base, transport active emitters at or below
         this source/capacity ratio with 96 directions on the same graph.
         The default retains a uniform angular order.
+    carry : bool
+        Allow opaque deferred links to pay a bounded balance at the next dose.
+        This also freezes the pre-exposure rate and neutral column.
+    freeze_incoming : bool
+        Apply the prior leakage law only to links present at interval start.
+    leakage : str
+        Use asymptotic, finite-fluence ("finite") or disabled ("none")
+        leakage before activation.
+    resolve_all : bool
+        Resolve every illuminated pending site in the final exposure.
     """
     s, c = ordered._inputs(source, capacity)
     if type(directions) is not int or directions not in (96, 384):
@@ -83,6 +97,19 @@ def encode(
         or weak_limit <= min_fraction
     ):
         raise ValueError("Invalid weak source limit or base quadrature")
+    if (
+        type(carry) is not bool
+        or type(resolve_all) is not bool
+        or type(freeze_incoming) is not bool
+        or leakage not in ("asymptotic", "finite", "none")
+    ):
+        raise ValueError("Invalid activation closure")
+    closure = (
+        int(carry)
+        + 2 * int(resolve_all)
+        + 16 * int(freeze_incoming or carry)
+        + {"asymptotic": 0, "finite": 4, "none": 8}[leakage]
+    )
     norm = c.mean()
     d = np.ascontiguousarray(c / norm)
     p = np.ascontiguousarray(s / norm)
@@ -91,12 +118,13 @@ def encode(
     starts, shifts, weights, ranks, tau = priority._geometry(
         len(c), directions, include_weak=weak_limit is not None
     )
-    info = np.zeros(13)
+    info = np.zeros(16)
     x = np.empty_like(d)
     args = starts, shifts, weights, ranks, p, d, x, info, tau
     status = _compile()(
         len(c),
         len(weights),
+        closure,
         float(min_fraction),
         float(weak_limit or 0.0),
         *[a.ctypes.data for a in args],
@@ -117,6 +145,14 @@ def encode(
         )
     return x, {
         "exit_per_H": float(info[0]),
+        "carry": carry,
+        "continuous": carry,
+        "freeze_incoming": freeze_incoming or carry,
+        "leakage": leakage,
+        "resolve_all": resolve_all,
+        "carry_sites": int(info[13]),
+        "carry_per_H": float(info[14]),
+        "max_next_fraction": float(info[15]),
         "raw_defect_per_H": defect,
         "max_unspent": float(info[1]),
         "max_overdraw": float(info[9]),

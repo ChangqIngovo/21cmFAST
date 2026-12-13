@@ -769,3 +769,75 @@ uv run --no-project --offline --with pytest --with ruff python -m "$p.island_eve
 76 targeted priority, ordered, event, mixed and box-transfer tests
 passed. Ruff checked the edited Python modules. Python emitted a
 pytest plugin deprecation warning.
+
+## 2026-12-14 · 20 · Separate prior illumination from arrivals in the current interval
+
+Parent d25f2324115f699a1f020f281f2cb75e3c204f74. Hold the mixed graph,
+the frozen half residual, and all evaluation gates fixed. Vary the
+approximation for light transmitted before activation on the twelve
+32³ development fields from ICs 120–125. Every version recovered
+126/126 stable objects and had zero false islands. All passed the
+field and concentration checks. A missed object still distinguishes
+the opaque variant.
+
+| Leakage treatment | Final interval | MAE | Wrong grids | Misses |
+| --- | --- | ---: | ---: | ---: |
+| Original | 0.16 tail | 0.00005730 | 18 | 0 |
+| Finite prior fluence | 0.16 tail | 0.00005739 | 18 | 0 |
+| Original | All illuminated sites | 0.00005737 | 18 | 0 |
+| Finite prior fluence | All illuminated sites | 0.00005746 | 18 | 0 |
+| No prior leakage | 0.16 tail | 0.00006945 | 26 | 1 |
+
+These options are available in island_event.encode with min_fraction
+zero, weak_limit 0.03, leakage set to asymptotic, finite or none, and
+resolve_all toggled. The finite form multiplies the exponential inside
+the leakage logarithm by 1 − exp(−τ F), with F the aggregate incident
+rate times the link's prior exposure. Keep the original leakage and tail.
+
+A separate numerical experiment exposed a dependence on the periodic
+origin. The earlier graph recomputed the prior column after arrivals
+during the current interval. When several links arrived together,
+their order could affect that estimate. The start variants freeze
+the incident rate, remaining neutral column and number of old incoming
+links at the start of each exposure. A link arriving later retains its
+own transmitted fluence. The graph still activates each site at most
+once and reuses the existing 64-byte site records.
+
+The carry variants also allow an activated site's small unabsorbed
+balance to be paid by previously deferred rays at the following exposure.
+They subtract each debit once before advancing its link. Already spent
+ranks are eligible. For a newly resolved rank the eligibility rises
+linearly from zero to one as the optical depth of the excess column
+rises from 36 to 41, weighted by the available fraction of this exposure.
+The lower limit follows the existing thick-column approximation. The
+five-depth taper and limit of 99% of the next exposure are numerical
+choices. There is no debit at the last exposure. The raw ledger is
+verified before invoking any readout or projection.
+
+Two failures shaped the implementation. An early prototype stored the
+delay in a neutral balance slot and failed its raw ledger by 0.00146/H.
+A second version conserved photons but offered the entire future rate
+when a tiny remaining flux rounded to zero. It changed xHI by up to
+0.000763 under a cyclic translation and rescaling. Weighting by the
+available exposure alone still changed xHI by 0.000766. The optical
+taper removed that sensitivity on this sample. The binary rule was
+rejected before comparing external field performance.
+
+[Translation audit](PRIORITY_CARRY_AUDIT.csv) on 24 independent 8³
+numerical fixtures, each with uniform and mixed directions. Seeds
+90–113 here use a separate random generator and have no relation to
+the IC indices in the training or external panels. Multiply both inputs
+by four and roll all three axes. Compare the rolled prediction before
+projection. The original graph exceeded 2e−10 in 25/48 comparisons,
+reaching 5.695e−6 in xHI. The start and tapered carry variants exceeded
+it in 0/48 each, with maxima 1.28e−14 and 1.28e−14 or less. The largest
+absolute raw ledger defect in all 144 comparisons was below 4.80e−15/H.
+
+~~~bash
+uv run --no-project --offline --with pytest --with ruff python -m "$p.island_carry_audit" audit.csv
+~~~
+
+95 targeted tests passed, including the cases that exposed the
+translation error, paired split isolation, direct controls, upper bounds,
+absence of a final-interval debit and the standalone readout. The
+existing eventAllBlend path and weights remain available unchanged.
