@@ -1270,3 +1270,48 @@ evaluation data. The next model should add an independent uncertainty
 signal—such as directional illumination variance—rather than further
 tuning the xHI band. Native small-box and L256 evidence remain outside
 the scope of these sparse synthetic tests.
+
+## 2026-12-14 · 27 · Directionally balanced singleton support
+
+Follow-up on b9f82a583c3deb53d83c9d7f345f0315c5c1ee88. The one real
+development singleton removed by v3 had two strongest face neighbours
+at xHI 0.887609 and 0.889778, a gap of 0.00217. The four false
+singletons had corresponding gaps 0.01397, 0.03189, 0.06598 and
+0.33747. This suggests a local illumination-balance signal rather than
+another global threshold shift.
+
+I added a directional-support readout. It retains an otherwise
+marginal isolated singleton when its two strongest face directions
+differ by no more than a fixed gap; the existing one-grid-to-large-
+component bridge rule is unchanged. Gaps 0.001, 0.003, 0.005, 0.01 and
+0.02 were compared only on ICs 120–131. The smallest setting that
+protected the true singleton while rejecting all four false objects
+was 0.003.
+
+`balanced_carryAllExpanded` passed all 24 development fields and all
+12 response pairs, recovered 230/230 stable objects, and had zero
+missed and zero false islands. Relative to carryAllExpanded, wrong
+grids fell from 35 to 32 and mean MAE from 4.185737e-5 to 4.185636e-5.
+Worst primary raw and normalized power errors remained 0.0392% and
+0.0380%. Relative to v3, it restores the one true non-stable singleton.
+The exact table is
+[PRIORITY_BRIDGE_BALANCED_DEVELOPMENT.csv](PRIORITY_BRIDGE_BALANCED_DEVELOPMENT.csv).
+
+The rule was frozen before generating paired ICs 460–465. On those 12
+fresh fields, both base and balanced models passed every field and all
+six response pairs with 102/102 stable objects and zero false islands.
+The balanced model had 16 wrong grids and two non-stable misses versus
+15 and one for the base; mean MAE changed from 3.989883e-5 to
+3.990040e-5. Worst primary raw power error was 0.0159%, and maximum
+photon residual was 1.66e-16. No candidate singleton met the balance
+protection condition, so the result equals the conservative v3 action
+and does not demonstrate an external gain. Exact rows are in
+[PRIORITY_BRIDGE_BALANCED_EXTERNAL.csv](PRIORITY_BRIDGE_BALANCED_EXTERNAL.csv).
+
+The frozen candidate is `bridge_32_z65_v4.json`; earlier archives are
+unchanged. It is source-only at inference and keeps the raw no-NN graph
+controls. It now satisfies every sparse development gate without the
+v3 missed singleton, while three independent external blocks show no
+release-gate regression but also no improvement over an already
+passing base. ICs 460–465 are now evaluation data. Native and real
+L256 validation remain required before promotion.

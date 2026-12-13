@@ -19,6 +19,7 @@ MODES = (
     *("bridge_" + k for k in BASES),
     *("topo_" + k for k in BASES),
     *("learned_" + k for k in BASES),
+    *("balanced_" + k for k in BASES),
 )
 WINDOW = 0.03
 
@@ -217,6 +218,7 @@ def fit(
     singleton_penalty: float = 10.0,
     singleton_margin: float = 0.2,
     learned_singleton_band: float = 0.002,
+    support_gap: float = 0.005,
 ) -> dict:
     """Fit one weighted ridge correction for each fixed base model."""
     if (
@@ -234,6 +236,7 @@ def fit(
         or singleton_penalty <= 0
         or not 0 <= singleton_margin < 1
         or not 0 < learned_singleton_band <= WINDOW
+        or not 0 <= support_gap <= 0.1
     ):
         raise ValueError("Expected training samples and positive bridge controls")
     model = samples[0][0].get("model")
@@ -250,6 +253,7 @@ def fit(
             "detach_large": int(detach_large),
             "detach_band": float(detach_band),
             "singleton_band": float(singleton_band),
+            "support_gap": float(support_gap),
             "crossing": float(crossing),
         },
         "heads": {
@@ -346,6 +350,23 @@ def _learned_singleton(head: dict, base: str, x: np.ndarray, state: dict) -> np.
     return out
 
 
+def _balanced_singleton(head: dict, x: np.ndarray, state: dict) -> np.ndarray:
+    """Retain a marginal singleton when two face directions support it equally."""
+    if "support_gap" not in head["topology"]:
+        return _detach(head, x, state)
+    out = _detach(head, x, state, singleton=False)
+    ids, features = _features(out, *state["inputs"])
+    rule = head["topology"]
+    cut = (
+        (features[:, 0] > 0.9)
+        & (features[:, 0] <= 0.9 + rule.get("singleton_band", 0.0))
+        & (features[:, 10] == 0)
+        & (features[:, 15] > rule["support_gap"])
+    )
+    out.ravel()[ids[cut]] = 0.9 - rule["crossing"]
+    return out
+
+
 def predict_all(head: dict, state: dict) -> dict:
     """Return unmodified controls and topology-aware conservative variants."""
     if head.get("schema") != SCHEMA or head.get("window") != WINDOW:
@@ -359,6 +380,7 @@ def predict_all(head: dict, state: dict) -> dict:
             ("bridge_", _correct(head, name, x, state)),
             ("topo_", _detach(head, x, state)),
             ("learned_", _learned_singleton(head, name, x, state)),
+            ("balanced_", _balanced_singleton(head, x, state)),
         ):
             y, projected = parent._project(state[384], proposal, budget)
             extra = {}

@@ -59,6 +59,7 @@ def fit(samples: list) -> dict:
         singleton_penalty=10.0,
         singleton_margin=0.0,
         learned_singleton_band=0.0005,
+        support_gap=0.003,
     )
     head["training_ics"] = [list(key) for key in TRAINING]
     head["development_ics"] = [

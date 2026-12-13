@@ -36,6 +36,7 @@ def test_detach_tiny_component_bridge() -> None:
             "detach_large": 16,
             "detach_band": 0.001,
             "singleton_band": 0.0005,
+            "support_gap": 0.003,
             "crossing": 0.0005,
         }
     }
@@ -43,6 +44,27 @@ def test_detach_tiny_component_bridge() -> None:
     expected = x.copy()
     expected[4, 2, 2] = 0.8995
     np.testing.assert_allclose(out, expected, atol=2.0e-16, rtol=0)
+
+
+def test_balanced_singleton_uses_two_directional_supports() -> None:
+    """Symmetric face support protects a marginal singleton from deletion."""
+    x = np.zeros((8,) * 3)
+    x[4, 4, 4] = 0.9003
+    x[3, 4, 4], x[5, 4, 4] = 0.88, 0.879
+    state = {"inputs": (np.ones_like(x), np.ones_like(x))}
+    head = {
+        "topology": {
+            "detach_small": 1,
+            "detach_large": 16,
+            "detach_band": 0.001,
+            "singleton_band": 0.0005,
+            "support_gap": 0.003,
+            "crossing": 0.0005,
+        }
+    }
+    assert model._balanced_singleton(head, x, state)[4, 4, 4] == x[4, 4, 4]
+    x[5, 4, 4] = 0.85
+    assert model._balanced_singleton(head, x, state)[4, 4, 4] < 0.9
 
 
 def test_archived_bridge_is_source_only_and_periodic() -> None:
