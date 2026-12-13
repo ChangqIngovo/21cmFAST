@@ -4,9 +4,11 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from . import island_bridge_control as control
 from . import island_bridge_model as model
+from . import island_bridge_verify as verify
 from .test_island_ordered_model import _inputs
 
 
@@ -22,6 +24,40 @@ def test_expanded_training_split() -> None:
     for a, b in zip(control.TRAINING[::2], control.TRAINING[1::2], strict=True):
         assert a[1] == -1
         assert b == (a[0], 1, a[2])
+
+
+def test_larger_verification_order(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Build each 64³ input view before its 96 and 384 references."""
+    weights = tmp_path / "bridge.json"
+    weights.write_text(json.dumps({"schema": model.SCHEMA, "training_ics": []}))
+    seen = []
+
+    def features(source, capacity):
+        assert source.shape == capacity.shape == (64,) * 3
+        seen.append("view")
+        return {}
+
+    def label(source, capacity, **kwargs):
+        assert kwargs["box_len"] == 128.0
+        assert kwargs["memory_mib"] == 3700
+        seen.append(kwargs["directions"])
+        return {"xhi_stages": [capacity]}
+
+    def report(work, head, train, keys, cases, *, readout, schema):
+        assert not train
+        assert [key[1] for key in keys] == [-1, 1]
+        assert len(cases) == 2
+        assert readout is verify.Readout
+        assert schema == "synthetic-bridge-64-v1"
+        seen.append("score")
+
+    monkeypatch.setattr(verify.model, "prepare", features)
+    monkeypatch.setattr(verify.control.synthetic.trajectory, "sparse_trajectory", label)
+    monkeypatch.setattr(verify.control, "_panel", report)
+    verify.larger(weights, tmp_path / "out", ic=480)
+    assert seen == ["view", 96, 384, "view", 96, 384, "score"]
 
 
 def test_detach_tiny_component_bridge() -> None:

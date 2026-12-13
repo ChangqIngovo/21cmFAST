@@ -1315,3 +1315,33 @@ v3 missed singleton, while three independent external blocks show no
 release-gate regression but also no improvement over an already
 passing base. ICs 460–465 are now evaluation data. Native and real
 L256 validation remain required before promotion.
+
+## 2026-12-14 · 28 · Independent 64³ transfer field
+
+Follow-up on d07945d05d9bfde4ce350a30440c779a5068ab2e. I added a
+locked-weight 64³ path to `island_bridge_verify` and evaluated fresh
+paired IC 480 at 0.9551535 photons/H. The box is 128 cMpc at the same
+2 cMpc spacing, with independently generated 96- and 384-direction
+sparse references. This is a larger synthetic transfer check, not a
+native run or real L256 validation; its concentration pair is not a
+physical escape-fraction slope.
+
+All base and topology variants passed both fields, the response pair,
+5% power, reserve, photon ledger, endpoint, onset, grid and object
+checks. carryAllExpanded recovered 111/111 stable islands with zero
+missed and zero false islands. It had 23 wrong grids, mean MAE
+3.484934e-5, worst primary raw and normalized power errors 0.0108% and
+0.0107%, and maximum photon residual 1.02e-16.
+
+`balanced_carryAllExpanded` also recovered 111/111 stable islands with
+zero false islands, but had 24 wrong grids and one non-stable miss;
+mean MAE was 3.485076e-5. The balance condition did not protect that
+object, so the correction again added no external gain. The raw no-NN
+carryAll control also passed, with 22 wrong grids, no missed or false
+islands, and MAE 3.500948e-5. Exact results are in
+[PRIORITY_BRIDGE_64_IC480.csv](PRIORITY_BRIDGE_64_IC480.csv).
+
+This larger field strengthens the evidence that the frozen carry base
+is already robust in sparse transfer tests. The topology readouts solve
+specific development failures but should remain diagnostic rather than
+replace carryAllExpanded generally. IC 480 is now evaluation data.
