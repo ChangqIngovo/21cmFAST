@@ -1,4 +1,4 @@
-"""Run static, cached, ordered or refined neutral-field studies in one PBS allocation."""
+"""Run static neutral-field and topology studies in a single PBS allocation."""
 
 import argparse
 import fcntl
@@ -25,6 +25,7 @@ TRAIN = (107097, 107137)
 TEST = 107031
 IDENTITY = ("archive_sha256", "ic_sha256", "target_archive_sha256", "arrays")
 COMPLETED_ORDERED_COMMIT = "74d301a1d353891aa4f06cd0ddf8bef67222ec16"
+COMPLETED_REFINE_COMMIT = "69ada707bdcb13a74716fd0e0b5f91f73b6854b5"
 CACHE_SCHEMA = "static-8L-96-to-384-v1"
 
 
@@ -226,6 +227,49 @@ def _select_cache(plan: dict, root: Path, work: Path) -> dict:
     )
 
 
+def _check_readout(
+    plan: dict, folder: Path, *, label: str, mode: str, metadata: dict
+) -> None:
+    """Verify paired summaries and fold receipts without reading the model arrays."""
+    summary = json.loads((folder / "summary.json").read_text())
+    expected = {
+        "encoder": "ordered-prefix-extended-v2",
+        "periods": 8,
+        "redshift": 6.5,
+        "encoder_directions": 384,
+        "reference_directions": 384,
+        "teacher_doses": 32,
+        "min_fraction": 0.2,
+        **metadata,
+    }
+    if (
+        not isinstance(summary, dict)
+        or summary.get("complete") is not True
+        or any(summary.get(k) != v for k, v in expected.items())
+    ):
+        raise ValueError(f"Incompatible {label} summary at {folder}")
+    for case in plan["cases"]:
+        seed, arm = case["seed"], case["arm"]
+        try:
+            row = summary["folds"][str(seed)][mode]["fields"][arm]
+        except (KeyError, TypeError) as exc:
+            raise ValueError(f"Incomplete {label} summary at {folder}") from exc
+        if not isinstance(row, dict) or "mae" not in row:
+            raise ValueError(f"Invalid {label} summary at {folder}")
+    for seed in {case["seed"] for case in plan["cases"]}:
+        path = folder / f"model_except_{seed}.json"
+        if not path.is_file() or not path.stat().st_size:
+            raise FileNotFoundError(f"Missing or empty {label} input {path}")
+
+
+def _check_view(plan: dict, folder: Path, directions: int) -> None:
+    """Check the cached source-only descriptor files without regenerating any."""
+    for case in plan["cases"]:
+        path = folder / f"ordered_{case['seed']}_{case['arm']}_{directions}.npz"
+        if not path.is_file() or not path.stat().st_size:
+            raise FileNotFoundError(f"Missing or empty ordered input {path}")
+
+
 def _ordered_cache(plan: dict, cache: Path, work: Path) -> dict:
     """Verify the baseline revision and all 384-direction inputs without loading arrays."""
     cache = cache.resolve()
@@ -234,53 +278,56 @@ def _ordered_cache(plan: dict, cache: Path, work: Path) -> dict:
     prior = json.loads((cache / "campaign.json").read_text())
     if prior != {**plan, "commit": COMPLETED_ORDERED_COMMIT, "encoder": "ordered"}:
         raise ValueError(f"Incompatible ordered campaign at {cache}")
-    summary = json.loads((cache / "summary.json").read_text())
-    expected = {
-        "schema": "ordered-8L-readouts-v1",
-        "encoder": "ordered-prefix-extended-v2",
-        "periods": 8,
-        "redshift": 6.5,
-        "encoder_directions": 384,
-        "control_directions": 96,
-        "reference_directions": 384,
-        "teacher_doses": 32,
-        "min_fraction": 0.2,
-    }
-    if (
-        not isinstance(summary, dict)
-        or summary.get("complete") is not True
-        or any(summary.get(k) != v for k, v in expected.items())
-    ):
-        raise ValueError(f"Incompatible ordered summary at {cache}")
-    required = set()
-    for case in plan["cases"]:
-        seed, arm = case["seed"], case["arm"]
-        try:
-            row = summary["folds"][str(seed)]["guarded43"]["fields"][arm]
-        except (KeyError, TypeError) as exc:
-            raise ValueError(f"Incomplete ordered summary at {cache}") from exc
-        if not isinstance(row, dict) or "mae" not in row:
-            raise ValueError(f"Invalid ordered summary at {cache}")
-        required.add(cache / f"ordered_{seed}_{arm}_384.npz")
-        required.add(cache / f"model_except_{seed}.json")
-    for path in sorted(required):
-        if not path.is_file() or not path.stat().st_size:
-            raise FileNotFoundError(f"Missing or empty ordered input {path}")
+    _check_readout(
+        plan,
+        cache,
+        label="ordered",
+        mode="guarded43",
+        metadata={"schema": "ordered-8L-readouts-v1", "control_directions": 96},
+    )
+    _check_view(plan, cache, 384)
     return {**plan, "ordered_cache": str(cache)}
+
+
+def _pinned_cache(name: str, revision: str, runs: Path, work: Path) -> Path:
+    """Use explicit cache paths, then the recorded inputs, then the audited revision."""
+    prefix = f"PC_STATIC_{name.upper()}"
+    cache = os.getenv(f"{prefix}_CACHE")
+    manifest = work / "campaign.json"
+    if not cache and manifest.is_file():
+        cache = json.loads(manifest.read_text()).get(f"{name}_cache")
+    root = Path(os.getenv(f"{prefix}_ROOT", runs / f"pc_static_{name}_L256_8L_v1"))
+    return Path(cache) if cache else root / revision
 
 
 def _refine_plan(plan: dict, runs: Path, work: Path) -> dict:
     """Pin the original ordered campaign, using explicit overrides before defaults."""
-    cache = os.getenv("PC_STATIC_ORDERED_CACHE")
-    manifest = work / "campaign.json"
-    if not cache and manifest.is_file():
-        cache = json.loads(manifest.read_text()).get("ordered_cache")
-    root = Path(
-        os.getenv("PC_STATIC_ORDERED_ROOT", runs / "pc_static_ordered_L256_8L_v1")
+    cache = _pinned_cache("ordered", COMPLETED_ORDERED_COMMIT, runs, work)
+    return _ordered_cache(plan, cache, work)
+
+
+def _topology_cache(plan: dict, refined: Path, work: Path) -> dict:
+    """Check the frozen boundary readouts and the additional 96-direction view."""
+    ordered = Path(plan["ordered_cache"])
+    refined = refined.resolve()
+    if work.resolve().is_relative_to(refined):
+        raise ValueError("Topology requires a separate output directory")
+    prior = json.loads((refined / "campaign.json").read_text())
+    if prior != {**plan, "commit": COMPLETED_REFINE_COMMIT}:
+        raise ValueError(f"Incompatible refinement campaign at {refined}")
+    _check_readout(
+        plan,
+        refined,
+        label="refinement",
+        mode="boundary38",
+        metadata={
+            "schema": "ordered-refinement-v1",
+            "cache": str(ordered),
+            "cache_schema": "ordered-8L-readouts-v1",
+        },
     )
-    return _ordered_cache(
-        plan, Path(cache) if cache else root / COMPLETED_ORDERED_COMMIT, work
-    )
+    _check_view(plan, ordered, 96)
+    return {**plan, "refine_cache": str(refined)}
 
 
 def _worker(work: Path) -> None:
@@ -291,6 +338,8 @@ def _worker(work: Path) -> None:
     expected = _design(Path(plan["base"]), work.name, long_path=long_path)
     if long_path and "ordered_cache" in plan:
         expected = _ordered_cache(expected, Path(plan["ordered_cache"]), work)
+        if "refine_cache" in plan:
+            expected = _topology_cache(expected, Path(plan["refine_cache"]), work)
     elif "cache" in plan:
         expected = _cached_plan(expected, Path(plan["cache"]))
     elif long_path and plan.get("encoder") == "ordered":
@@ -300,7 +349,17 @@ def _worker(work: Path) -> None:
     with (work / "worker.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if not (work / "summary.json").exists():
-            if "ordered_cache" in plan:
+            if "refine_cache" in plan:
+                from . import island_topology_study
+
+                island_topology_study.run(
+                    work,
+                    _inputs_8l(plan),
+                    cache=Path(plan["ordered_cache"]),
+                    refined=Path(plan["refine_cache"]),
+                    threads=32,
+                )
+            elif "ordered_cache" in plan:
                 from . import island_refine_study
 
                 island_refine_study.run(
@@ -427,6 +486,9 @@ def main():
             "plan-refine",
             "submit-refine",
             "status-refine",
+            "plan-topology",
+            "submit-topology",
+            "status-topology",
             "worker",
         ),
     )
@@ -438,11 +500,11 @@ def main():
         os.getenv("PC_STATIC_RUNS", Path.cwd().parent / "21cmfast_runs")
     ).resolve()
     action, _, mode = args.action.partition("-")
-    long_path = mode in ("8l", "cached", "ordered", "refine")
+    long_path = mode in ("8l", "cached", "ordered", "refine", "topology")
     if long_path:
         original = Path(os.getenv("PC_STATIC_8L_ROOT", runs / "pc_static_L256_8L_v1"))
         root = original
-        if mode in ("cached", "ordered", "refine"):
+        if mode in ("cached", "ordered", "refine", "topology"):
             root = Path(
                 os.getenv(
                     f"PC_STATIC_{mode.upper()}_ROOT",
@@ -465,8 +527,11 @@ def main():
     plan = _design(base.resolve(), commit, long_path=long_path)
     if mode == "cached":
         plan = _select_cache(plan, original, work)
-    elif mode == "refine":
+    elif mode in ("refine", "topology"):
         plan = _refine_plan(plan, runs, work)
+        if mode == "topology":
+            refined = _pinned_cache("refine", COMPLETED_REFINE_COMMIT, runs, work)
+            plan = _topology_cache(plan, refined, work)
     elif mode == "ordered":
         plan["encoder"] = "ordered"
     if action == "plan":

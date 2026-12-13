@@ -1,6 +1,76 @@
 # Neutral-field calibration and validation on Gadi
 
-For the current paired trial, see the [response model, evidence and PBS commands](RESPONSE_PILOT.md). Start it with `response-candidate` and inspect it with `response-status`.
+## Paired 8L topology test at redshift 6.5
+
+Run `submit-topology` after the ordered study at `74d301a` and the refinement
+at `69ada70` have completed. The launcher verifies both campaigns before
+submitting one 32-CPU PBS job. It reads the saved features and weights
+without recomputing the angular encodings. Replace PROJECT with the
+allocation code and RUNS with the common parent of both campaign folders.
+
+```bash
+export PC_STATIC_PROJECT=PROJECT
+export PC_STATIC_RUNS=RUNS
+script=research/pc_transfer_emulator/photon_accounting/run_static_gadi.sh
+bash "$script" plan-topology
+bash "$script" submit-topology
+bash "$script" status-topology
+D="$PC_STATIC_RUNS/pc_static_topology_L256_8L_v1/$(git rev-parse HEAD)"
+cat "$D/overview.txt" "$D/topology.txt" "$D/margins.txt"
+```
+
+Each fold holds out both escape-fraction slopes of one initial condition.
+The two other initial conditions provide the four fine training fields.
+The 96-direction teacher enters only the stability evaluation. The two
+dual readouts use a separate 96-direction *static source encoding*,
+which adds a second encoding cost on new inputs.
+
+| Readout | Operation |
+| --- | --- |
+| boundary38 | Replay the frozen refinement and check its MAE and reserve against the archive. |
+| local384 | Fit a regularized residual to continuous xHI and classification at 0.9, including isolated centres. |
+| star384 | Add a joint loss for a neutral centre with six non-neutral periodic faces. |
+| starDual | Add contrasts between the 96- and 384-direction static encodings. |
+| supportDual | Reuse starDual weights and attenuate negative updates at sites the 96-direction static encoding predicts are neutral. |
+
+The new readouts use half the local correction within a smooth window,
+with a maximum change of 0.03 in xHI before mass projection. Each prediction
+retains the boundary model's reserve and the 1.5% power guard relative to a
+same-mass static anchor. The independent 5% comparison to teacher power
+is evaluated after projection. No islands are deleted during scoring.
+
+A stable reference island has a unique 96-direction teacher match with IoU
+strictly above 0.5. Recovery requires the same overlap with a predicted
+component. The object criterion requires at least 95% stable recovery and
+zero false islands in **each** field. A miss or a false island has no
+overlap. An attached singleton has its centre in a larger prediction. A
+detached singleton is predicted alone within a larger reference object.
+
+* `topology.txt` lists these counts, the per-field shortfall to 95%, and
+  failures for structures with at least eight grids.
+* `margins.txt` reports fixed and newly misclassified grids relative to
+  boundary38. It separates small and large absolute xHI errors on the
+  singleton centre or on the most neutral face responsible for a changed link.
+* `by_slope.txt` separates both slopes. `summary.json` includes all paired
+  scores and diagnostics. Check `aggregate` for these six fields. The
+  experiment does not establish full-redshift performance.
+
+To repeat the independent synthetic controls on a compute host, use
+single-threaded BLAS and the repository environment. The 32³ periodic
+fields use two source concentrations at 64 cMpc with approximate sparse
+references. These labels do not represent a physical escape-fraction slope.
+
+```python
+from pathlib import Path
+from research.pc_transfer_emulator.photon_accounting.island_ordered_control import run
+
+for name, confirm in [("controls48", False), ("confirmation24", True)]:
+    run(Path(name), training_energy=0.9551535, topology=True, confirmation=confirm)
+```
+
+## Earlier paired experiments
+
+For the earlier response trial, see the [response model, evidence and PBS commands](RESPONSE_PILOT.md). Start it with `response-candidate` and inspect it with `response-status`.
 
 For the previous neural candidate, see the [pilot results and Gadi instructions](ORDERED_DOSE_PILOT.md). Use `spatial-candidate` for a separate run with bounded submission and no PBS dependency chains.
 

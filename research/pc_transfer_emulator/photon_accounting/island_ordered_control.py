@@ -70,8 +70,23 @@ def _refine_cases(energy: float) -> list[tuple]:
     ]
 
 
+def _topology_cases(energy: float, *, confirmation: bool = False) -> list[tuple]:
+    """Reserve 24 paired ICs and a further 12 for confirmation at three yields."""
+    return [
+        (i, arm, (0.92, energy, 0.98)[(i - 70) % 3])
+        for i in (range(94, 106) if confirmation else range(70, 94))
+        for arm in (-1, 1)
+    ]
+
+
 def run(
-    work: Path, *, training_energy: float, workers: int = 4, refine: bool = False
+    work: Path,
+    *,
+    training_energy: float,
+    workers: int = 4,
+    refine: bool = False,
+    topology: bool = False,
+    confirmation: bool = False,
 ) -> None:
     """Train on four ICs at one yield and score independent ICs at different yields.
 
@@ -86,10 +101,19 @@ def run(
         Set BLAS to one thread per process before running.
     refine : bool
         Use paired refinement controls on twelve additional ICs in place of
-        the original five. Both options use the same parent training set.
+        the original five. All options use the same parent training set.
+    topology : bool
+        Fit the refinement and topology models and run 24 new paired ICs.
+        This selects a separate evaluation panel from refine.
+    confirmation : bool
+        With topology, select a further twelve paired ICs for confirmation.
     """
     if not 0.94 < training_energy < 0.97 or not 1 <= workers <= 8:
         raise ValueError("Invalid energy or worker count")
+    if confirmation and not topology:
+        raise ValueError("Confirmation requires topology controls")
+    if refine and topology:
+        raise ValueError("Choose exactly one control panel")
     work.mkdir(parents=True, exist_ok=True)
     if any(work.iterdir()):
         raise ValueError("Select an empty control directory")
@@ -98,7 +122,13 @@ def run(
     testing = [(i, j, e) for i, e in enumerate(energies, 40) for j in (-1, 1)]
     readout = model
     schema = "synthetic-ordered-control-v1"
-    if refine:
+    if topology:
+        from . import island_refine_model, island_topology_model, island_topology_report
+
+        readout = island_topology_model
+        testing = _topology_cases(training_energy, confirmation=confirmation)
+        schema = "synthetic-topology-control-v1"
+    elif refine:
         from . import island_refine_model
 
         readout = island_refine_model
@@ -108,7 +138,9 @@ def run(
         train = list(pool.map(_case, training))
         samples = [(states, case[3]) for states, case in train]
         head = model.fit(samples)
-        if refine:
+        if refine or topology:
+            head = island_refine_model.fit(head, samples)
+        if topology:
             head = readout.fit(head, samples)
         _save(work / "control_model.json", head)
         tests = list(pool.map(_case, testing))
@@ -127,6 +159,8 @@ def run(
             }
             for name, pair in pairs.items()
         }
+    if topology:
+        island_topology_report.write_report(work, folds)
     study.save_summary(
         work,
         {
