@@ -1079,3 +1079,87 @@ score. Recovery changes from 0/1 to 1/1 with zero false islands in each
 case. This intervention never enters inference or the reported scores.
 A future model should estimate illumination at potential connections
 as well as at isolated peaks.
+
+## 2026-12-14 · 24 · Marginal-connection readout
+
+Follow-up on caa5f4603e4e510ac8d75b28c950ceff75ce19e6. This is a
+sparse synthetic 32³ experiment. It is neither a native small-box nor
+a real L256 validation, and the two concentration arms are not a
+physical escape-fraction slope.
+
+I added a source-only marginal-connection readout. It starts from the
+frozen carry graphs, examines cells within 0.03 of xHI=0.9, and encodes
+the six face neighbours plus the sizes of components obtained after
+removing all marginal cells. Reference xHI is used only to fit the
+ridge head on ICs 16–27. It is absent from `prepare`, `predict` and the
+topology rule. The frozen activation and carry archives were not
+modified. The reproducible fit/evaluation driver is
+`island_bridge_control`; `island_bridge_verify` evaluates a locked
+archive without fitting.
+
+### Development selection
+
+ICs 120–131 remained the development block. I screened residual-ridge
+penalties 1, 10, 30 and 100 with clips 0.001–0.005, then 16 weighted
+threshold-classifier settings. The threshold objective was rejected:
+at its best it left four false islands and the 128+ stable shortfall.
+The residual head reduced carryAllExpanded from 35 to 30 wrong grids
+and four to three false islands, but did not recover the missing stable
+object. It also changed carry030 from two to three false islands.
+
+The diagnostic in the preceding section motivated a separate finite
+topology operation: lower a cell only when it is within 0.001 above the
+neutral threshold and is the sole marginal connection between a
+one-grid component and a component of at least 128 grids. The selected
+rule recovered 230/230 stable objects instead of 229/230 for all three
+bases. For carryAllExpanded, this changed 35 to 36 wrong grids, retained
+four false islands and increased passing fields from 20/24 to 21/24.
+For carry030 it changed 37 to 38 wrong grids, retained two false islands
+and increased passing fields from 22/24 to 23/24. Thus the IC 128
+failure is fixed, but the development panel still does not meet the
+zero-false-island requirement. Exact rows are in
+[PRIORITY_BRIDGE_DEVELOPMENT.csv](PRIORITY_BRIDGE_DEVELOPMENT.csv).
+
+### Independent paired panels
+
+Before adding the explicit topology operation, the residual head was
+locked and tested on fresh ICs 380–385 at three yields. It did not
+generalize an improvement: carryAllExpanded and its correction both
+recovered 126/127 stable objects with zero false islands and 12/12
+passing fields; wrong grids changed from 15 to 16 and mean MAE from
+4.15348e-5 to 4.15629e-5. This negative result prevented promotion of
+the learned residual head.
+
+After selection on development only, the topology rule was locked and
+tested on fresh ICs 400–405. No test label influenced the rule or its
+weights. All 12 base and topology fields passed power, reserve, photon
+ledger, endpoint, onset, grid and object gates. Both recovered all
+111 stable objects with zero missed and zero false islands. For
+carryAllExpanded, base and topology results were effectively identical:
+15 wrong grids, mean MAE 4.44837e-5, worst primary power errors 0.0303%
+raw and 0.0249% normalized, maximum ledger residual 2.56e-16, and all
+six response pairs passing. The rule did not fire in this panel, so the
+result demonstrates no regression rather than an independent topology
+gain. The residual carryAll correction introduced one false island and
+is not a candidate. Exact rows are in
+[PRIORITY_BRIDGE_EXTERNAL.csv](PRIORITY_BRIDGE_EXTERNAL.csv).
+
+The locked diagnostic archive is `bridge_32_z65_v2.json`. It remains a
+research candidate, not a general emulator release. Ruff passed and 23
+focused bridge/carry tests passed, including periodic translation,
+source-only replay, local bounds and photon closure. A new independent
+panel can be run without fitting as follows; ICs 380–385 and 400–405
+must not be reused as blind tests.
+
+~~~bash
+export PYTHONPATH="$PWD" OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1
+uv run --no-project --offline --with pytest --with ruff python -m \
+  research.pc_transfer_emulator.photon_accounting.island_bridge_verify \
+  research/pc_transfer_emulator/photon_accounting/bridge_32_z65_v2.json \
+  bridge_external420 --start 420 --count 6 --workers 3
+~~~
+
+Next work should target the four development false islands without
+loosening xHI>0.9 or any release gate. The old native-384 checks and
+real L256 validation remain separate and unresolved by this sparse
+experiment.

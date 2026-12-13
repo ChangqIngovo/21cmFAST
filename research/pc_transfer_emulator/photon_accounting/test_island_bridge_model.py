@@ -1,0 +1,51 @@
+"""Check the source-only topology correction and its frozen archive."""
+
+import json
+from pathlib import Path
+
+import numpy as np
+
+from . import island_bridge_model as model
+from .test_island_ordered_model import _inputs
+
+
+def test_detach_tiny_component_bridge() -> None:
+    """A marginal grid must not attach a singleton to a large component."""
+    x = np.zeros((8,) * 3)
+    x[1:4, 1:4, 1:4] = 0.95
+    x[5, 2, 2] = 0.95
+    x[4, 2, 2] = 0.9005
+    head = {
+        "topology": {
+            "detach_small": 1,
+            "detach_large": 16,
+            "detach_band": 0.001,
+            "crossing": 0.0005,
+        }
+    }
+    out = model._detach(head, x, {"inputs": (np.ones_like(x), np.ones_like(x))})
+    expected = x.copy()
+    expected[4, 2, 2] = 0.8995
+    np.testing.assert_allclose(out, expected, atol=2.0e-16, rtol=0)
+
+
+def test_archived_bridge_is_source_only_and_periodic() -> None:
+    """Replay all readouts on a translated field with closed photon ledgers."""
+    head = json.loads(Path(__file__).with_name("bridge_32_z65_v2.json").read_text())
+    assert head["schema"] == model.SCHEMA
+    s, c = _inputs(803)
+    result = model.predict_all(head, model.prepare(s, c))
+    assert set(result) == set(model.MODES)
+    for x, audit in result.values():
+        assert np.isfinite(x).all()
+        assert audit["relative_photon_residual"] < 1.0e-11
+
+    shift = (2, -1, 3)
+    shifted = model.predict_all(
+        head,
+        model.prepare(np.roll(s, shift, (0, 1, 2)), np.roll(c, shift, (0, 1, 2))),
+    )
+    for name, (x, _) in result.items():
+        np.testing.assert_allclose(
+            shifted[name][0], np.roll(x, shift, (0, 1, 2)), atol=2.0e-10, rtol=0
+        )
