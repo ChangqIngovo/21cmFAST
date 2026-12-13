@@ -47,6 +47,7 @@ def fit(samples: list) -> dict:
         detach_small=1,
         detach_large=128,
         detach_band=0.001,
+        singleton_band=0.0005,
     )
     head["training_ics"] = [list(key) for key in TRAINING]
     head["development_ics"] = [

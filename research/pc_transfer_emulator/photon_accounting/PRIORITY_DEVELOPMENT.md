@@ -1163,3 +1163,51 @@ Next work should target the four development false islands without
 loosening xHI>0.9 or any release gate. The old native-384 checks and
 real L256 validation remain separate and unresolved by this sparse
 experiment.
+
+## 2026-12-14 · 25 · Isolated marginal singleton control
+
+Follow-up on 4ba6d665580793b6d56f31c03d67f318e7b4dcbc. Inspection of
+the four carryAllExpanded false objects in the fixed development panel
+showed that all were single grids: predicted xHI was 0.900049,
+0.900050, 0.900380 and 0.900497, while 384-direction xHI was 0.896923,
+0.899750, 0.899271 and 0.899790. The earlier bridge rule could not act
+because none connected two components.
+
+I extended the topology operation to treat a predicted singleton as
+uncertain only when it has no face-neutral neighbour and lies within a
+locked band above xHI=0.9. This is an object/topology condition, not a
+global threshold change. Bands 0.0001, 0.0003, 0.0005, 0.001 and 0.002
+were compared on ICs 120–131. A band of 0.0005 was the smallest setting
+that removed all four carryAllExpanded false islands. The 0.002 setting
+was rejected after creating ten misses.
+
+With the selected band, `topo_carryAllExpanded` passed all 24
+development fields and all 12 response pairs. It recovered 230/230
+stable objects with zero false islands, compared with 229/230 and four
+false islands for carryAllExpanded. Wrong grids fell from 35 to 33,
+mean MAE changed from 4.185737e-5 to 4.185734e-5, and worst primary
+power errors were 0.0392% raw and 0.0380% normalized. One non-stable
+singleton was removed, so total missed islands changed from zero to
+one. This satisfies the unchanged release definition—per-field stable
+recovery at least 95% and zero false islands—but is recorded as a real
+trade-off. The full table is
+[PRIORITY_BRIDGE_SINGLETON_DEVELOPMENT.csv](PRIORITY_BRIDGE_SINGLETON_DEVELOPMENT.csv).
+
+The rule was then frozen and tested on new paired ICs 420–425 at three
+yields. `topo_carryAllExpanded` passed all 12 fields and all six
+response pairs, recovered 111/111 stable objects, and produced zero
+false islands. It had 13 wrong grids, one non-stable missed singleton,
+mean MAE 3.807929e-5, worst primary errors 0.0200% raw and 0.0192%
+normalized, and maximum photon residual 1.38e-16. The unmodified base
+also passed this panel with 12 wrong grids and no missed objects. Thus
+the independent result verifies the gates and photon closure but does
+not establish a net field-level improvement outside development. Exact
+results are in
+[PRIORITY_BRIDGE_SINGLETON_EXTERNAL.csv](PRIORITY_BRIDGE_SINGLETON_EXTERNAL.csv).
+
+The new frozen candidate is `bridge_32_z65_v3.json`; v2 remains
+unchanged for reproducibility. Neither 384 label nor any held-out
+teacher quantity enters inference. This remains sparse synthetic
+evidence only: native small-box and L256 checks are still required
+before promotion. ICs 420–425 are now evaluation data and must not be
+used as future blind tests.

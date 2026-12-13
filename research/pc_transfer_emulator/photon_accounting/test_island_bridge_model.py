@@ -20,6 +20,7 @@ def test_detach_tiny_component_bridge() -> None:
             "detach_small": 1,
             "detach_large": 16,
             "detach_band": 0.001,
+            "singleton_band": 0.0005,
             "crossing": 0.0005,
         }
     }
@@ -31,7 +32,7 @@ def test_detach_tiny_component_bridge() -> None:
 
 def test_archived_bridge_is_source_only_and_periodic() -> None:
     """Replay all readouts on a translated field with closed photon ledgers."""
-    head = json.loads(Path(__file__).with_name("bridge_32_z65_v2.json").read_text())
+    head = json.loads(Path(__file__).with_name("bridge_32_z65_v3.json").read_text())
     assert head["schema"] == model.SCHEMA
     s, c = _inputs(803)
     result = model.predict_all(head, model.prepare(s, c))

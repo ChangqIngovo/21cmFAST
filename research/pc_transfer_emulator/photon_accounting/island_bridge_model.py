@@ -153,6 +153,7 @@ def fit(
     detach_small: int = 4,
     detach_large: int = 32,
     detach_band: float = 0.005,
+    singleton_band: float = 0.0005,
 ) -> dict:
     """Fit one weighted ridge correction for each fixed base model."""
     if (
@@ -166,6 +167,7 @@ def fit(
         or detach_small < 1
         or detach_large <= detach_small
         or not 0 < detach_band <= WINDOW
+        or not 0 <= singleton_band <= WINDOW
     ):
         raise ValueError("Expected training samples and positive bridge controls")
     model = samples[0][0].get("model")
@@ -181,6 +183,7 @@ def fit(
             "detach_small": int(detach_small),
             "detach_large": int(detach_large),
             "detach_band": float(detach_band),
+            "singleton_band": float(singleton_band),
             "crossing": float(crossing),
         },
         "heads": {
@@ -222,15 +225,20 @@ def _detach(head: dict, x: np.ndarray, state: dict) -> np.ndarray:
     distinct = features[:, 11]
     largest = np.expm1(features[:, 12])
     second = np.expm1(features[:, 13])
-    cut = (
+    cut_bridge = (
         (center > 0.9)
         & (center <= 0.9 + rule["detach_band"])
         & (distinct >= 2)
         & (second <= rule["detach_small"])
         & (largest >= rule["detach_large"])
     )
+    cut_singleton = (
+        (center > 0.9)
+        & (center <= 0.9 + rule.get("singleton_band", 0.0))
+        & (features[:, 10] == 0)
+    )
     out = x.copy()
-    out.ravel()[ids[cut]] = 0.9 - rule["crossing"]
+    out.ravel()[ids[cut_bridge | cut_singleton]] = 0.9 - rule["crossing"]
     return out
 
 
