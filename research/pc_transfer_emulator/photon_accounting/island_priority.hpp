@@ -15,7 +15,7 @@ struct Link {
 
 struct Channel {
     int donor, next, ray, rank;
-    double start, rate;
+    double start, rate, chord_depth;
 };
 
 // Integrated absorption for an effective chord through the pooled atoms.
@@ -66,7 +66,9 @@ inline void split(std::vector<Channel>& links, std::vector<int>& order, double c
     const bool finite = depth > 0;
     const double after = finite ? cumulative(hi) : 0;
     const double early = finite && used > 0 ? absorbed(used, capacity, depth) / used : 1;
-    const double late = finite && total > after
+    const bool directional = !links.empty() && links[0].chord_depth > 0;
+    double remaining = std::max(0., capacity - early * used);
+    const double late = finite && !directional && total > after
         ? std::clamp((absorbed(total, capacity, depth) - absorbed(after, capacity, depth)) /
                      (total - after), 0., 1.) : 0;
     double need = std::max(0.0, capacity - used);
@@ -83,13 +85,22 @@ inline void split(std::vector<Channel>& links, std::vector<int>& order, double c
     });
     for (std::size_t begin = 0; begin < order.size() && (finite || need > 0);) {
         std::size_t end = begin;
-        double amount = 0;
+        double amount = 0, weighted = 0;
         while (end < order.size() && links[order[end]].rank == links[order[begin]].rank) {
             const auto& a = links[order[end++]];
-            amount += a.rate * (right - std::max(left, a.start));
+            const double incident = a.rate * (right - std::max(left, a.start));
+            amount += incident;
+            if (directional) weighted += incident * a.chord_depth;
         }
         double fraction = amount > need ? need / amount : 1;
-        if (finite) {
+        if (directional) {
+            // Share one neutral column within a tied rank. Its coefficient is
+            // the photon-weighted chord optical depth for this rank only.
+            const double taken = remaining > 0 && amount > 0
+                ? absorbed(amount, remaining, weighted / amount) : 0.;
+            fraction = amount > 0 ? taken / amount : 0.;
+            remaining -= taken;
+        } else if (finite) {
             const double increment = absorbed(used + amount, capacity, depth) -
                                      absorbed(used, capacity, depth);
             fraction = amount > 0 ? std::clamp(increment / amount, 0., 1.) : 0;
@@ -107,6 +118,13 @@ inline void split(std::vector<Channel>& links, std::vector<int>& order, double c
         }
         need -= amount;
         begin = end;
+    }
+    // Pool the future intervals. The residual depends on the path lengths
+    // in the crossing interval and becomes known only after the rank scan.
+    if (directional && total > after) {
+        const double share = absorbed(total - after, remaining, depth) / (total - after);
+        for (auto& a : links)
+            a.start = std::min(1., a.start + share * (1. - std::max(right, a.start)));
     }
 }
 }  // namespace priority

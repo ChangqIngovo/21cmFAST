@@ -331,3 +331,51 @@ OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 \
 python -m research.pc_transfer_emulator.photon_accounting.island_priority_factorial \
 priority_factorial --workers 2 --start 200 --count 12
 ```
+
+## 2026-12-14 · 10 · Chord lengths at the activation interval
+
+Use the committed v4 model at 8b94e7e8 as the previous control. A scan of
+six deliberately selected cases (176+, 130−, 178+, 171+, 149− and 121−)
+gave 67, 46, 48, 50 and 54 wrong grids at fixed effective depths of
+35, 55, 80, 110 and 220 respectively. Lowering the donor cut from 3% to
+1% or 0% at depth 110 left 50 wrong grids. This suggested that a single
+depth cannot describe the exposure geometry well.
+
+In v5, calculate the chord between successive ray exits, including the
+source half chord. Each group of simultaneous arrivals sees its
+photon-weighted chord optical depth. Only the interval containing the
+activation uses these coefficients. The earlier and later intervals
+retain depth 110. The 20% prefix inventory and projection are unchanged.
+The additional network is fitted to this 3% view using ICs 16–19.
+The predictor reads only source and capacity. The approximation assumes
+z=6.5, 2 cMpc grids, 32 exposures and 8L. The standalone chord predictor
+skips the old neural controls.
+
+With the old residual frozen, this change reduced wrong grids from 164 to
+105 on both concentrations of ICs 176, 130, 178, 171, 149, 121 and
+120–126 (121 counted once). Absolute errors over 0.1 rose from two to
+three. At grid (29,16,9) in 178+ the v5 retrained network gives 0.33602,
+v4 gives 0.33175 and the sparse target is 0.23345. Both classifications
+are correct. This tail affects the continuous field.
+
+| 32³ development set | Model | MAE | Wrong grids | abs error > 0.1 | Missed | False | Fields passed |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 120–131 | exitNet | 0.00022539 | 157 | 2 | 5 | 9 | 14/24 |
+| 120–131 | chordNet | 0.00014350 | 97 | 2 | 1 | 10 | 15/24 |
+| 140–151 | exitNet | 0.00021679 | 149 | 1 | 8 | 1 | 22/24 |
+| 140–151 | chordNet | 0.00013818 | 82 | 2 | 4 | 2 | 22/24 |
+| 170–181 | exitNet | 0.00022497 | 158 | 5 | 4 | 4 | 20/24 |
+| 170–181 | chordNet | 0.00014319 | 94 | 7 | 1 | 2 | 22/24 |
+
+All 11 large residuals of chordNet on these 72 fields overpredict xHI
+in the high-concentration arm. The worst is 0.70718 vs 0.33336 at
+(17,21,0) in 179+. The bounded neural update can move xHI by at most
+0.015 before projection. Test whether allowing downstream membership
+to change at activation addresses these tails. Keep the unmodified
+chordNet and chordVote as controls for fresh ICs 230–241.
+
+The six earlier native crops give chordNet MAE 0.00019900, one wrong
+grid, primary errors 0.6411% / 0.6699%, and six reserve passes. exitNet
+had MAE 0.00030228 and four wrong grids. Those crops lack independent
+96-direction stability labels. The [v5 table](PRIORITY_CHORD.csv)
+records sparse comparisons, with power errors in fractional units.

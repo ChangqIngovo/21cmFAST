@@ -79,3 +79,23 @@ def test_escape_flux_and_stranded_inventory() -> None:
     assert 0 <= ledger["exit_per_H"] <= s.sum() / c.sum()
     defect = (s.sum() - np.sum(c * (1 - x))) / c.sum() - ledger["exit_per_H"]
     assert ledger["raw_defect_per_H"] == pytest.approx(defect, abs=2e-15, rel=0)
+
+
+@pytest.mark.parametrize("directions", [96, 384])
+def test_chord_geometry_and_limits(directions: int) -> None:
+    """The donor and prefix chords telescope to the ray's exit distance."""
+    starts, _, _, _, depth = priority._geometry(16, directions)
+    dirs, _ = priority.quadrature(directions)
+    expected = np.min(np.where(dirs < 0, 64.5, 63.5) / np.abs(dirs), axis=1)
+    k = priority.OPACITY_PREFACTOR * 7.5**2 * 2
+    observed = depth[:directions] + np.add.reduceat(depth[directions:], starts[:-1])
+    np.testing.assert_allclose(observed / k, expected, rtol=1e-12)
+    s, c = _inputs(882)
+    with pytest.raises(ValueError, match="depth"):
+        priority.encode(s, c, chord_weighted=True)
+    opts = {"effective_depth": 110.0, "directions": directions}
+    reference, constant = priority.encode(s, c, **opts)
+    actual, x = priority.encode(s, c, chord_weighted=True, **opts)
+    for a, b in zip(reference, actual, strict=True):
+        np.testing.assert_array_equal(a, b)
+    assert np.max(np.abs(x - constant)) > 1e-5

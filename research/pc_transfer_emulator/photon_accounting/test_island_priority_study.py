@@ -63,7 +63,7 @@ def test_unprojected_map_and_provenance(
 
 
 def test_priority_folds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Fit each IC pair once and reuse all eighteen proposals on a second pass."""
+    """Fit each IC pair once and reuse all twenty-four proposals on a second pass."""
     work, cache, refined, cases = _inputs(tmp_path, monkeypatch)
     calls = []
 
@@ -74,9 +74,10 @@ def test_priority_folds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
         min_fraction: float,
         effective_depth: float,
         ledger: dict,
+        chord_weighted: bool,
     ) -> tuple:
         ledger.update(exit_per_H=0.0, raw_defect_per_H=0.0)
-        calls.append((min_fraction, effective_depth))
+        calls.append((min_fraction, effective_depth, chord_weighted))
         return (np.ones_like(s), np.zeros((13, *c.shape)), np.zeros(1)), np.full_like(
             c, min_fraction
         )
@@ -96,6 +97,7 @@ def test_priority_folds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
             "priority",
             "weak",
             "finite",
+            "chord",
             "rate",
             "exit_per_H",
         }
@@ -117,13 +119,19 @@ def test_priority_folds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
         study.run(cache, cases, cache=cache, refined=refined, threads=2)
     for cached in (False, True):
         study.run(work, cases, cache=cache, refined=refined, threads=2)
-        assert calls == [(0.2, 0.0)] * 6 + [(0.03, 0.0)] * 6 + [(0.03, 110.0)] * 6
+        assert (
+            calls
+            == [(0.2, 0.0, False)] * 6
+            + [(0.03, 0.0, False)] * 6
+            + [(0.03, 110.0, False)] * 6
+            + [(0.03, 110.0, True)] * 6
+        )
         doc = json.loads((work / "summary.json").read_text())
         assert doc["complete"]
         assert doc["baseline_replay"]["fields"] == 6
         assert doc["aggregate"]["boundary38"] == doc["aggregate"]["trial"]
         assert doc["crossings"]["trial"]["both"]["false_1"]["count"] == 0
-        for view in ("priority", "weak", "finite"):
+        for view in ("priority", "weak", "finite", "chord"):
             assert doc["encodings"][view]["workers"] == 2
             rows = doc["encodings"][view]["fields"]
             assert len(rows) == 6

@@ -46,6 +46,11 @@ def test_same_budget_and_single_mode_replay() -> None:
         single = model.prepare(s, c, modes=(mode,))
         if mode != "supportDual":
             assert 96 not in single
+        if mode in model.CHORD:
+            assert "chord" in single
+            assert "finite" not in single
+        else:
+            assert "chord" not in single
         if mode not in model.FINITE:
             assert "finite" not in single
         if mode in ("priority20", "priority20Net", "adaptive20", *model.FINITE):

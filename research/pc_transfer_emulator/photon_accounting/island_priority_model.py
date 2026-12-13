@@ -17,8 +17,9 @@ from . import island_static_model as network
 from . import island_topology_model as prior
 from .island_refine_context import _faces, _scaled
 
-SCHEMA = "ordered-priority-v4"
-EXIT = ("exitNet", "exitVote")
+SCHEMA = "ordered-priority-v5"
+CHORD = ("chordNet", "chordVote")
+EXIT = ("exitNet", "exitVote", *CHORD)
 FINITE = ("finiteNet", "finiteVote", *EXIT)
 ADAPTIVE = ("adaptive20", "adaptiveNet", "consensus")
 CONTROLS = ("boundary38", "supportDual")
@@ -74,7 +75,15 @@ def prepare(source: np.ndarray, capacity: np.ndarray, *, modes: tuple = MODES) -
         )
     ):
         state["weak"] = priority.encode(source, capacity, min_fraction=0.03)[1]
-    if any(m in modes for m in FINITE):
+    if any(m in modes for m in CHORD):
+        state["chord"] = priority.encode(
+            source,
+            capacity,
+            min_fraction=0.03,
+            effective_depth=priority.DEPTH,
+            chord_weighted=True,
+        )[1]
+    if any(m in modes for m in FINITE if m not in CHORD):
         state["finite"] = priority.encode(
             source, capacity, min_fraction=0.03, effective_depth=priority.DEPTH
         )[1]
@@ -143,7 +152,7 @@ def _train(samples: list, weak: bool, steps: int) -> dict | None:
 
 
 def fit(previous: dict, samples: list, *, steps: int = 1800) -> dict:
-    """Fit controls and two bounded residuals on the same training pairs."""
+    """Fit controls and bounded residuals on the same training pairs."""
     controls = prior.fit(previous, samples)
     return {
         "schema": SCHEMA,
@@ -152,9 +161,10 @@ def fit(previous: dict, samples: list, *, steps: int = 1800) -> dict:
         "rate_scale": float(np.median([state["rate"] for state, _ in samples])),
         "regular": _train(samples, False, steps),
         "weak": _train(samples, True, steps),
-        "finite": _train(
-            [({**s, "weak": s["finite"]}, y) for s, y in samples], True, steps
-        ),
+        **{
+            key: _train([({**s, "weak": s[key]}, y) for s, y in samples], True, steps)
+            for key in ("finite", "chord")
+        },
     }
 
 
@@ -209,18 +219,66 @@ def _consensus(f: network.Field, x: np.ndarray, other: np.ndarray) -> np.ndarray
     return out
 
 
+def _project(f: network.Field, x: np.ndarray, inventory: float) -> tuple:
+    pred, audit = network.project(f, x, inventory)
+    defect = float(np.mean(f.density * x) + f.energy - 1 - inventory)
+    return pred, {**audit, "priority_mass_defect_before_projection": defect}
+
+
+def _finite(head: dict, state: dict, modes: tuple) -> dict:
+    """Exit modes require no evaluation of the old neural controls."""
+    f = state[384]
+    out = {}
+    for key, group in (
+        ("finite", ("finiteNet", "finiteVote", "exitNet", "exitVote")),
+        ("chord", CHORD),
+    ):
+        requested = [m for m in group if m in modes]
+        if not requested:
+            continue
+        raw = _correct(head[key], {**state, "weak": state[key]}, True)
+        for mode in requested:
+            candidate = (
+                _consensus(f, raw, _bounded(state, "priority"))
+                if mode.endswith("Vote")
+                else raw
+            )
+            if mode in EXIT:
+                inventory = state.get("exit_per_H")
+                if (
+                    inventory is None
+                    or not np.isfinite(inventory)
+                    or not 0 <= inventory <= f.energy + 1e-12
+                ):
+                    raise ValueError("Invalid or missing prefix exit flux")
+                metadata = {"exit_per_H": float(inventory)}
+            else:
+                inventory, metadata = _inventory(head, state)
+            field, record = _project(f, candidate, inventory)
+            out[mode] = (
+                field,
+                {
+                    **record,
+                    **metadata,
+                    "effective_depth": priority.DEPTH,
+                    "chord_weighted": key == "chord",
+                },
+            )
+    return out
+
+
 def _decode(head: dict, state: dict, modes: tuple) -> dict:
     if head.get("schema") != SCHEMA:
         raise ValueError("Wrong priority schema")
+    if all(k in FINITE for k in modes):
+        return _finite(head, state, modes)
     names = CONTROLS if "supportDual" in modes else CONTROLS[:1]
     outputs = prior._decode(head["controls"], state, names)
     budget = outputs["boundary38"][1]["reserve"]
     f = state[384]
 
     def project(x: np.ndarray, inventory: float = budget) -> tuple:
-        pred, audit = network.project(f, x, inventory)
-        defect = float(np.mean(f.density * x) + f.energy - 1 - inventory)
-        return pred, {**audit, "priority_mass_defect_before_projection": defect}
+        return _project(f, x, inventory)
 
     if "priority20" in modes:
         outputs["priority20"] = project(_bounded(state, "priority"))
@@ -240,34 +298,9 @@ def _decode(head: dict, state: dict, modes: tuple) -> dict:
         if "priorityGuard" in modes:
             anchor = network.project(f, f.base, budget)
             outputs["priorityGuard"] = calibration.guarded(f, anchor, candidate)
-    if any(k in modes for k in (*ADAPTIVE, *FINITE)):
+    outputs.update(_finite(head, state, modes))
+    if any(k in modes for k in ADAPTIVE):
         available, info = _inventory(head, state)
-        if any(k in modes for k in FINITE):
-            finite = _correct(head["finite"], {**state, "weak": state["finite"]}, True)
-            for mode in FINITE:
-                if mode in modes:
-                    candidate = (
-                        finite
-                        if mode in ("finiteNet", "exitNet")
-                        else _consensus(f, finite, _bounded(state, "priority"))
-                    )
-                    if mode in EXIT:
-                        escaped = state.get("exit_per_H")
-                        if (
-                            escaped is None
-                            or not np.isfinite(escaped)
-                            or not 0 <= escaped <= f.energy + 1e-12
-                        ):
-                            raise ValueError("Invalid or missing prefix exit flux")
-                        field, record = project(candidate, escaped)
-                        metadata = {"exit_per_H": float(escaped)}
-                    else:
-                        field, record = project(candidate, available)
-                        metadata = info
-                    outputs[mode] = (
-                        field,
-                        {**record, **metadata, "effective_depth": priority.DEPTH},
-                    )
         for mode in ADAPTIVE:
             if mode not in modes:
                 continue

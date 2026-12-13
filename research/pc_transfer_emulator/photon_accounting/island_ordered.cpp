@@ -131,7 +131,7 @@ template <bool timing> static int compute(int n, int nd, int extended, double mi
                                    const int32_t* starts, const int32_t* offset,
                                    const double* weight, const double* source, const double* density,
                                    double* onset, double* moments, const int32_t* ranks, double* estimate,
-                                   double depth, double* escaped) {
+                                   double depth, double* escaped, const double* chords) {
     if (n < 8 || n > 128 || (n & (n - 1)) || (nd != 96 && nd != 384) ||
         !(min_fraction >= 0 && min_fraction < 1))
         return 1;
@@ -225,7 +225,8 @@ template <bool timing> static int compute(int n, int nd, int extended, double mi
                     if constexpr (timing) {
                         incoming.push_back({link.donor, link.offset + 1, k,
                                             ranks[nd + link.offset], link.ready,
-                                            source[link.donor] * weight[k]});
+                                            source[link.donor] * weight[k],
+                                            chords ? chords[nd + link.offset] : 0.});
                     } else {
                         advance(link.donor, link.offset + 1, k, false, t);
                     }
@@ -236,7 +237,8 @@ template <bool timing> static int compute(int n, int nd, int extended, double mi
                 const auto external = incoming.size();
                 if (strong)
                     for (int k = 0; k < nd; ++k)
-                        incoming.push_back({id, starts[k], k, ranks[k], 0, source[id] * weight[k]});
+                        incoming.push_back({id, starts[k], k, ranks[k], 0, source[id] * weight[k],
+                                            chords ? chords[k] : 0.});
                 priority::split(incoming, permutation, density[id] - (strong ? 0 : source[id]), depth);
                 for (std::size_t j = 0; j < incoming.size(); ++j) {
                     const auto& a = incoming[j];
@@ -284,14 +286,14 @@ extern "C" int ordered_features_v2(int n, int nd, int extended, double min_fract
                                    const double* weight, const double* source, const double* density,
                                    double* onset, double* moments) {
     return compute<false>(n, nd, extended, min_fraction, starts, offset, weight, source, density,
-                          onset, moments, nullptr, nullptr, 0., nullptr);
+                          onset, moments, nullptr, nullptr, 0., nullptr, nullptr);
 }
 
-extern "C" int ordered_priority_v2(int n, int nd, int extended, double min_fraction,
+extern "C" int ordered_priority_v3(int n, int nd, int extended, double min_fraction,
                                    const int32_t* starts, const int32_t* offset,
                                    const double* weight, const double* source, const double* density,
                                    double* onset, double* moments, const int32_t* ranks, double* estimate,
-                                   double depth, double* escaped) {
+                                   double depth, double* escaped, const double* chords) {
     return compute<true>(n, nd, extended, min_fraction, starts, offset, weight, source, density,
-                         onset, moments, ranks, estimate, depth, escaped);
+                         onset, moments, ranks, estimate, depth, escaped, chords);
 }

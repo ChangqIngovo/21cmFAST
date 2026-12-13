@@ -20,11 +20,12 @@ from . import island_static_transfer as transfer
 from . import island_topology_report as report
 from . import island_topology_study as prev
 
-_CACHE_SCHEMA = "priority-proposal-v3"
+_CACHE_SCHEMA = "priority-proposal-v4"
 _VIEWS = (
     ("priority", source.model.FRACTION, 0.0),
     ("weak", 0.03, 0.0),
     ("finite", 0.03, priority.DEPTH),
+    ("chord", 0.03, priority.DEPTH),
 )
 
 
@@ -41,6 +42,7 @@ def _proposal(
     field: network.Field,
     fraction: float,
     depth: float = 0.0,
+    chord: bool = False,
 ) -> tuple:
     """Bind the raw proposal to the exact source, geometry and donor cut."""
     s, c = (np.ascontiguousarray(a, dtype=float) for a in (s, c))
@@ -50,6 +52,7 @@ def _proposal(
         ordered.EXTENDED_SCHEMA,
         fraction,
         depth,
+        chord,
         384,
         8,
         6.5,
@@ -75,7 +78,12 @@ def _proposal(
         start = perf_counter()
         ledger = {}
         maps, x = priority.encode(
-            s, c, min_fraction=fraction, effective_depth=depth, ledger=ledger
+            s,
+            c,
+            min_fraction=fraction,
+            effective_depth=depth,
+            ledger=ledger,
+            chord_weighted=chord,
         )
         seconds = perf_counter() - start
         if not 0 <= maps[2][0] < 2e-7:
@@ -156,6 +164,7 @@ def _encode_view(
                 state[384],
                 fraction,
                 depth,
+                name == "chord",
             )
             for key, state in states.items()
         }
@@ -168,6 +177,7 @@ def _encode_view(
         "workers": workers,
         "min_fraction": fraction,
         "effective_depth": depth,
+        "chord_weighted": name == "chord",
         "fields": fields,
         "wall_seconds": perf_counter() - start,
     }

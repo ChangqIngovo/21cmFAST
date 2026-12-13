@@ -11,6 +11,7 @@ from itertools import pairwise
 
 import numpy as np
 
+from research.pc_analytic_emulator.late_candidate import OPACITY_PREFACTOR
 from research.pc_matched.rt import directions as quadrature
 
 from . import island_ordered as ordered
@@ -33,11 +34,19 @@ def _geometry(n: int, directions: int) -> tuple:
             (np.abs(shifts[a:b]) + 0.5) * pitch[k]
         ).min(1)
     _, ranks = np.unique(distance.round(9), return_inverse=True)
+    chords = distance.copy()
+    for k, (a, b) in enumerate(pairwise(starts)):
+        part = slice(directions + a, directions + b)
+        chords[part] = np.diff(distance[part], prepend=distance[k])
+    if not np.isfinite(chords).all() or chords.min() <= 0:
+        raise ValueError("Invalid ray segment")
+    chords *= OPACITY_PREFACTOR * (1 + 6.5) ** 2 * 2.0
     return (
         starts,
         np.ascontiguousarray(shifts % n, dtype=np.int32),
         weights,
         ranks.astype(np.int32),
+        chords,
     )
 
 
@@ -49,6 +58,7 @@ def encode(
     min_fraction: float = 0.2,
     effective_depth: float = 0.0,
     ledger: dict | None = None,
+    chord_weighted: bool = False,
 ) -> tuple:
     """Compute continuous maps and a source-only arrival-order proposal jointly.
 
@@ -67,6 +77,10 @@ def encode(
     ledger : dict, optional
         If supplied, record the ordered exit flux and raw inventory defect.
 
+    chord_weighted : bool
+        Use the traversed chord in each rank group in the crossing interval.
+        This setting assumes the 2 cMpc grid and z=6.5.
+
     Returns
     -------
     tuple
@@ -79,6 +93,8 @@ def encode(
         raise ValueError("Invalid donor cutoff")
     if not ordered._scalar(effective_depth) or effective_depth < 0:
         raise ValueError("Invalid effective depth")
+    if type(chord_weighted) is not bool or (chord_weighted and not effective_depth > 0):
+        raise ValueError("Chord weighting requires positive depth")
     norm = c.mean()
     d = np.ascontiguousarray(c / norm)
     p = np.ascontiguousarray(s / norm)
@@ -86,7 +102,7 @@ def encode(
         not np.isfinite(a).all() or a.max() > np.finfo("f").max for a in (p, d)
     ):
         raise ValueError("Unrepresentable normalized fields")
-    starts, shifts, weights, ranks = _geometry(len(c), directions)
+    starts, shifts, weights, ranks, chords = _geometry(len(c), directions)
     onset = np.empty_like(d)
     m = np.zeros((13, *d.shape))
     gain = np.zeros_like(d)
@@ -100,6 +116,7 @@ def encode(
         *[a.ctypes.data for a in args],
         float(effective_depth),
         escaped.ctypes.data,
+        chords.ctypes.data if chord_weighted else None,
     )
     if status or not all(np.isfinite(a).all() for a in (onset, m, gain, escaped)):
         raise RuntimeError(f"Priority encoding failed with status {status}")
