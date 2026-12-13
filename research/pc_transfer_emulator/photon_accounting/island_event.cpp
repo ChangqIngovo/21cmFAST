@@ -84,14 +84,17 @@ struct Pool {
 int pack(int x, int y, int z) { return (x << 16) + (y << 8) + z; }
 }  // namespace
 
-extern "C" int activation_v1(int n, int nd, double cutoff, const int* starts,
+extern "C" int activation_v2(int n, int nd, double cutoff, double weak_limit,
+                             const int* starts,
                              const int* offsets, const double* weights, const int* rank,
                              const double* source, const double* density,
                              double* x, double* info, const double* tau) {
     constexpr int intervals = 32;
     // Resolve the remaining finite-opacity tail only once at full exposure.
     constexpr double tail = 0.16;
-    if (n < 8 || n > 128 || (n & (n - 1)) || (nd != 96 && nd != 384) ||
+    const bool mixed = nd == 480;
+    if (n < 8 || n > 128 || (n & (n - 1)) ||
+        (mixed ? !(weak_limit > cutoff) : (nd != 96 && nd != 384)) ||
         !(cutoff >= 0 && cutoff < 1)) return 1;
     try {
         const int N = n * n * n, mask = n - 1, size = nd + starts[nd];
@@ -103,7 +106,9 @@ extern "C" int activation_v1(int n, int nd, double cutoff, const int* starts,
         std::vector<unsigned char> state(N);
         Queue deferred;
         double escaped = 0, compensation = 0, max_need = 0, overdraw = 0;
-        int64_t donors = 0, opened = 0, late = 0, events = 0, trial = 0, reaches = 0;
+        int64_t links = 0, opened = 0, late = 0, events = 0, trial = 0, reaches = 0;
+        // 0 for purely local absorption, 1 for 96 directions, 2 for 384.
+        std::vector<unsigned char> family(N);
         for (int r = 0; r < nd; ++r) {
             dir[r] = r;
             next[r] = nd + starts[r];
@@ -119,12 +124,18 @@ extern "C" int activation_v1(int n, int nd, double cutoff, const int* starts,
         }
         for (int i = 0; i < N; ++i) {
             coords[i] = pack(i / (n * n), (i / n) & mask, i & mask);
-            bool strong = source[i] > density[i] * cutoff;
-            donors += strong;
-            sites[i].intercept = density[i] - (strong ? 0 : source[i]);
-            sites[i].rate = strong ? source[i] : 0;
+            const bool active = source[i] > density[i] * cutoff;
+            if (active) {
+                const bool coarse = nd == 96 || (mixed && source[i] <= weak_limit * density[i]);
+                family[i] = coarse ? 1 : 2;
+                links += coarse ? 96 : 384;
+                info[coarse ? 10 : 11] += 1;
+                if (coarse) info[12] += source[i];
+            }
+            sites[i].intercept = density[i] - (active ? 0 : source[i]);
+            sites[i].rate = active ? source[i] : 0;
         }
-        Pool pool(static_cast<int>(N + nr + donors * nd / chunk + 8));
+        Pool pool(static_cast<int>(N + nr + links / chunk + 8));
         auto unpack = [&](int v) {
             return (((v >> 16) & mask) * n + ((v >> 8) & mask)) * n + (v & mask);
         };
@@ -160,8 +171,11 @@ extern "C" int activation_v1(int n, int nd, double cutoff, const int* starts,
                     a.mass += rate(l) * (right - l.start);
                     pool.add(bucket[rank[l.j]], l);
                 };
-                if (source[i] > cutoff * density[i])
-                    for (int j = 0; j < nd; ++j) enqueue({i, j, 0.});
+                if (family[i]) {
+                    const int first = mixed && family[i] == 2 ? 96 : 0;
+                    const int last_ray = family[i] == 1 ? 96 : nd;
+                    for (int j = first; j < last_ray; ++j) enqueue({i, j, 0.});
+                }
                 pool.drain(a.waiting, enqueue);
                 overdraw = std::max(overdraw, -a.need - a.mass);
                 a.need = std::max(0., a.need + a.mass);

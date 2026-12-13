@@ -40,8 +40,10 @@ def _compile():
             check=True,
             timeout=120,
         )
-        kernel = ctypes.CDLL(str(library)).activation_v1
-        kernel.argtypes = [ctypes.c_int] * 2 + [ctypes.c_double] + [ctypes.c_void_p] * 9
+        kernel = ctypes.CDLL(str(library)).activation_v2
+        kernel.argtypes = (
+            [ctypes.c_int] * 2 + [ctypes.c_double] * 2 + [ctypes.c_void_p] * 9
+        )
         kernel.restype = ctypes.c_int
         return kernel
 
@@ -52,6 +54,7 @@ def encode(
     *,
     min_fraction: float = 0.03,
     directions: int = 384,
+    weak_limit: float | None = None,
 ) -> tuple:
     """Return an unprojected neutral field and independent prefix ledger.
 
@@ -64,23 +67,39 @@ def encode(
         Zero retains all positive emitters.
     directions : int
         Number of angular bins, 96 or 384.
+    weak_limit : float, optional
+        For a 384-direction base, transport active emitters at or below
+        this source/capacity ratio with 96 directions on the same graph.
+        The default retains a uniform angular order.
     """
     s, c = ordered._inputs(source, capacity)
     if type(directions) is not int or directions not in (96, 384):
         raise ValueError("Expected 96 or 384 directions")
     if not ordered._scalar(min_fraction) or not 0 <= min_fraction < 1:
         raise ValueError("Invalid donor cutoff")
+    if weak_limit is not None and (
+        directions != 384
+        or not ordered._scalar(weak_limit)
+        or weak_limit <= min_fraction
+    ):
+        raise ValueError("Invalid weak source limit or base quadrature")
     norm = c.mean()
     d = np.ascontiguousarray(c / norm)
     p = np.ascontiguousarray(s / norm)
     if d.min() <= 0 or not all(np.isfinite(a).all() for a in (d, p)):
         raise ValueError("Invalid normalized input")
-    starts, shifts, weights, ranks, tau = priority._geometry(len(c), directions)
-    info = np.zeros(10)
+    starts, shifts, weights, ranks, tau = priority._geometry(
+        len(c), directions, include_weak=weak_limit is not None
+    )
+    info = np.zeros(13)
     x = np.empty_like(d)
     args = starts, shifts, weights, ranks, p, d, x, info, tau
     status = _compile()(
-        len(c), directions, float(min_fraction), *[a.ctypes.data for a in args]
+        len(c),
+        len(weights),
+        float(min_fraction),
+        float(weak_limit or 0.0),
+        *[a.ctypes.data for a in args],
     )
     if status or not (np.isfinite(x).all() and np.isfinite(info).all()):
         raise RuntimeError(f"Activation graph failed with status {status}")
@@ -108,4 +127,8 @@ def encode(
         "pending_visits": int(info[6]),
         "pool_pages": int(info[7]),
         "pool_limit": int(info[8]),
+        "donors_96": int(info[10]),
+        "donors_384": int(info[11]),
+        "potential_links": int(96 * info[10] + 384 * info[11]),
+        "photon_fraction_96": float(info[12] / p.sum()) if info[12] else 0.0,
     }

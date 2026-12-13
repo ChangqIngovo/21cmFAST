@@ -20,9 +20,13 @@ from . import island_static_transfer as transfer
 from . import island_trajectory_data as trajectory
 
 
-def _source(index: int, concentration: int, energy: float) -> tuple:
+def _source(
+    index: int, concentration: int, energy: float, *, dimension: int = 32
+) -> tuple:
+    if dimension not in (32, 64):
+        raise ValueError("Unsupported synthetic dimension")
     rng = np.random.default_rng(6084004 + 17 * index)
-    white = rng.normal(size=(32,) * 3)
+    white = rng.normal(size=(dimension,) * 3)
 
     def contrast(width: float) -> np.ndarray:
         x = gaussian_filter(white, width, mode="wrap")

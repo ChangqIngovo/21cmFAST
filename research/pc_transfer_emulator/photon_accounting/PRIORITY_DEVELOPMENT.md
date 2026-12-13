@@ -633,3 +633,139 @@ w=research/pc_transfer_emulator/photon_accounting/activation_32_z65.json
 python -m "$p.island_event_verify" "$w" native121plus native --ic 121 --arm 1 --energy 0.9551535 --threads 3
 python -m "$p.island_event_verify" "$w" native176plus native --ic 176 --arm 1 --energy 0.92 --threads 3
 ~~~
+
+## 2026-12-14 · 18 · Give faint emitters fewer directions on the same graph
+
+Parent 8506c72eb121a770ef7051e9dce59bd58ffbdc7b. The 3% cutoff saved
+time but lost two islands and created three on the new 32³ panel. Keep
+all positive emitters. Assign 96 directions where emitted photons per
+local H are at most 0.01, 0.03 or 0.10, and 384 elsewhere. Each emitter
+uses a unit quadrature. Rank the combined chords by physical distance
+before wrapping and debit one shared neutral inventory. The old uniform
+path remains the default. Separate homogeneous-limit tests reproduce
+the original 96 and 384 fields exactly.
+
+Use z=6.5, 2 cMpc grids, 8L, 32 exposures and separate sparse 96 and
+384 trajectories for stability and scoring. Fit on ICs 16–19 at
+0.9551535 photons/H. Reuse the verified training and development cases
+after matching both input arrays. Development ICs 120–125 and new
+ICs 340–345 each cycle through 0.92, 0.9551535 and 0.98, with two
+source concentrations per IC. The two arms share a density cube.
+These synthetic responses do not measure the physical escape-fraction slope.
+
+All heads use 1800 AdamW updates and seed 71250. The mixed Net heads
+are separate 2 × 24 SiLU residuals. Blend halves each new correction.
+Transfer halves the frozen eventAll correction without retraining.
+The raw modes use no NN. directNN is a 2 × 48 SiLU network with 25
+source and density features, periodic Gaussian averages, a training-only
+reserve fraction and the same local absorption bound. It has no graph
+or measured onset convergence and fails that check. No inference path
+uses a reference field.
+
+On development, mix030Transfer recovered 126/126 stable objects, had
+18 wrong grids and zero misses or false islands in 12 fields. The full
+mixed residual created one false singleton. The original eventAllBlend
+also had one false singleton, at IC 120− (22,15,7). Its xHI was 0.900017
+against sparse 384 at 0.896923. mix030Transfer predicted 0.899908.
+On this panel eventAllBlend still had the lower MAE, 0.00004677
+against 0.00005730. Keep both for the independent comparison.
+
+| New ICs 340–345 | MAE | Wrong grids | Missed | False | Stable | Fields passed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| directNN | 0.063754 | 13654 | 368 | 0 | 0/122 | 0/12 |
+| event03Blend | 0.00009688 | 33 | 2 | 3 | 121/122 | 9/12 |
+| eventAll | 0.00004467 | 13 | 0 | 0 | 122/122 | 12/12 |
+| eventAllNet | 0.00004447 | 14 | 0 | 0 | 122/122 | 12/12 |
+| eventAllBlend | 0.00004439 | 14 | 0 | 0 | 122/122 | 12/12 |
+| mix010Transfer | 0.00004500 | 15 | 1 | 0 | 122/122 | 12/12 |
+| mix030 | 0.00005507 | 19 | 1 | 0 | 122/122 | 12/12 |
+| mix030Transfer | 0.00005511 | 18 | 1 | 0 | 122/122 | 12/12 |
+| mix100Net | 0.00012334 | 40 | 3 | 2 | 122/122 | 11/12 |
+
+The missed island at IC 345+ (22,28,2) is a singleton. Sparse 384
+gives 0.900216 and sparse 96 gives 0.000000. eventAllBlend gives
+0.900187 and mix030Transfer gives 0.899262. The stable subset excludes
+this miss. One other reference singleton is attached in eventAllBlend.
+Retain the full model for precision. The cheaper option trades one
+miss for lower cost on this panel. Comparing with the 3% cutoff,
+it removed all three false islands and reduced misses from two to one.
+
+The 3% mixed graph assigns only 0.662% of photons on average to 96
+directions. Mean potential links fell from 12.58 to 6.56 million,
+visits from 576 to 302 million, and allocated 256-byte pages from
+755347 to 411930. Across the 12 new fields graph-only wall time
+averaged 17.84 s for eventAll, 10.04 s for mix030 and 7.55 s for
+event03, with two simultaneous and rotating field evaluations under
+other CPU load. The 0.10 split cut visits to 204 million but increased
+both wrong grids and object errors.
+
+[All 17 variants and gate counts](PRIORITY_MIXED.csv) include fractional
+errors for the primary band and all shells separately. On 340–345
+mix030Transfer reached 0.0765% raw and 0.0667% normalized primary
+error. Its maximum absolute raw ledger defect was 3.03e−15/H or less,
+maximum projected relative residual 2.70e−16 or less. Both it and
+eventAllBlend passed all six response pairs, all reserve tests, and
+the unchanged per-field tests including xHI > 0.9, stable recovery
+at least 95%, zero false islands and 5% power. These results concern
+the sparse synthetic panel only. They leave the full 120–131
+development failures and L256 validation open.
+
+~~~bash
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 PYTHONPATH="$PWD"
+p=research.pc_transfer_emulator.photon_accounting
+uv run --no-project --offline --with pytest --with ruff python -m "$p.island_mixed_screen" mixed340 --workers 3 --start 340 --count 6
+uv run --no-project --offline --with pytest --with ruff python -m "$p.island_mixed_benchmark" mixed340/mixed.json times340.csv --ic 340
+~~~
+
+The commands regenerate the study without cached views. To use the
+transfer variant alone, load activation_32_z65.json as a dictionary
+and call island_mixed_model.transfer(weights, source, capacity).
+The frozen file retains SHA256
+599b90388dfecc3da8c777e0779a3ee211fc74676288a73de34c2e94473ae22c.
+
+[Single-prediction benchmark](PRIORITY_MIXED_TIMING.csv) on IC 340,
+both arms, forward and reverse order, one thread, warm compiler and
+geometry caches, preloaded inputs. All 20 xHI hashes matched the
+independently scored panel. Mean end-to-end wall times were 21.52 s
+for eventAllBlend, 13.32 s for mix030Transfer, 11.12 s for mix030,
+9.38 s for event03Blend and 0.094 s for directNN. The transfer run
+took 38% less wall time than eventAllBlend in this sample. Other
+local jobs ran concurrently. The neural-only control failed every
+field, including the power test on all twelve.
+
+## 2026-12-14 · 19 · Double the box side at fixed grid spacing
+
+Use the same 32³ weights on IC 320 at 64³, 128 cMpc and 0.9551535
+photons/H. The previous 1200 MiB packet limit failed for both sparse
+384 trajectories. Reuse the 96 controls and all-emitter predictions.
+The independent 384 retries at 3700 MiB took 646 s and 837 s. Check
+the new generator against the saved source and density arrays.
+Reconstruct neither predictions nor parameters from the test labels.
+
+| One 64³ IC pair | MAE | Wrong grids | Missed | False | Stable | Fields passed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| directNN | 0.068594 | 16521 | 439 | 0 | 0/129 | 0/2 |
+| eventAll | 0.00004092 | 16 | 1 | 0 | 129/129 | 2/2 |
+| eventAllBlend | 0.00004074 | 16 | 1 | 0 | 129/129 | 2/2 |
+| mix030 | 0.00005284 | 21 | 1 | 0 | 129/129 | 2/2 |
+| mix030Transfer | 0.00005278 | 21 | 1 | 0 | 129/129 | 2/2 |
+
+The [transfer table](PRIORITY_TRANSFER64.csv) records every mode.
+The same object was missed at IC 320− (2,1,13). Sparse 384 has
+0.900038, sparse 96 has 0.899078, eventAllBlend has 0.899705 and
+mix030Transfer has 0.899771. Neither hybrid resolves this marginal
+singleton. Both passed reserve, ledger and the concentration pair.
+Peak primary errors were 0.01665% raw and 0.01668% normalized for
+eventAllBlend, 0.02041% and 0.02030% for mix030Transfer. The shared
+mixed graph and four readouts took 198 and 243 s, compared with 239
+and 433 s for the full graph and three readouts under different load.
+This is one larger synthetic pair with sparse labels. No new native
+or L256 trajectories were run.
+
+~~~bash
+uv run --no-project --offline --with pytest --with ruff python -m "$p.island_event_transfer" transfer320 --ic 320 --memory-mib 3700 --mixed-weights mixed340/mixed.json
+~~~
+
+76 targeted priority, ordered, event, mixed and box-transfer tests
+passed. Ruff checked the edited Python modules. Python emitted a
+pytest plugin deprecation warning.

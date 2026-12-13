@@ -20,10 +20,21 @@ from . import island_ordered as ordered
 DEPTH = 110.0
 
 
-@lru_cache(maxsize=3)
-def _geometry(n: int, directions: int) -> tuple:
+@lru_cache(maxsize=6)
+def _geometry(n: int, directions: int, *, include_weak: bool = False) -> tuple:
     starts, shifts, weights = ordered._offsets(n * 8, directions)
     ray, _ = quadrature(directions)
+    if include_weak:
+        if directions != 384:
+            raise ValueError("Mixed stencil requires a 384-direction base")
+        # Merge unwrapped physical distances before assigning ranks. Both
+        # direction families retain independent unit-normalized weights.
+        a, b, w = ordered._offsets(n * 8, 96)
+        starts = np.concatenate((a, a[-1] + starts[1:]))
+        shifts = np.concatenate((b, shifts))
+        weights = np.concatenate((w, weights))
+        ray = np.concatenate((quadrature(96)[0], ray))
+        directions = len(ray)
     pitch = 1 / np.abs(ray)
     # Exit of a ray from a grid is the nearest forward face. Each source
     # chord begins at the centre. Round only to combine symmetry ties.
