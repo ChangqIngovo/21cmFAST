@@ -457,3 +457,82 @@ python -m research.pc_transfer_emulator.photon_accounting.island_event_control \
 python -m research.pc_transfer_emulator.photon_accounting.island_event_sweep \
   weight_dev --start 120 --count 12 --dimension 32 --workers 3
 ~~~
+
+## 2026-12-14 · 13 · Frozen all-emitter predictions and yield transfer
+
+Use the graph at 21d7f616 and archive the fitted parameters in
+[activation_32_z65.json](activation_32_z65.json). This file holds the
+32³ synthetic chordNet, event03Net and eventAllNet heads. Each used
+ICs 16–19, two concentrations, yield 0.9551535, z=6.5, 2 cMpc grids,
+8L and 1800 updates. Its SHA256 is
+`599b90388dfecc3da8c777e0779a3ee211fc74676288a73de34c2e94473ae22c`.
+Keep the 16³ and 8³ weights separate. No L256 labels went into the fit.
+
+Rebuilt the 56 early 3% views after hardening the numerical guards.
+The largest raw xHI change was 0.00580, with zero changes in the raw
+xHI > 0.9 masks. Refitting the 3% head changed the 170–181 event03Net
+count from 55 to 56 wrong grids. Use the updated
+[activation scores](PRIORITY_ACTIVATION.csv) for all comparisons.
+Power columns are fractions, with both primary and all-shell extrema.
+The [chord controls](PRIORITY_CHORD.csv) cover the same new 32³ panel.
+
+| Frozen 32³ comparison, ICs 230–241 | MAE | Wrong grids | Missed | False | Stable | Fields passed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| supportDual | 0.00132230 | 874 | 30 | 27 | 165/174 | 7/24 |
+| chordNet | 0.00014482 | 83 | 2 | 2 | 174/174 | 22/24 |
+| event03Net | 0.00010249 | 52 | 1 | 0 | 174/174 | 24/24 |
+| eventAll | 0.00004372 | 28 | 1 | 0 | 174/174 | 24/24 |
+| eventAllNet | 0.00004363 | 27 | 1 | 0 | 174/174 | 24/24 |
+| eventAllBlend | 0.00004348 | 27 | 1 | 0 | 174/174 | 24/24 |
+
+eventAllNet achieves minimum precision 99.58%, minimum recall 99.67%,
+maximum primary power errors 0.0333% and 0.0294%, and maximum relative
+ledger error 2.48e-16. All 12 paired concentration responses pass.
+At grid (29,2,14) of 235− the reference gives 0.900616 and eventAllNet
+gives 0.899580. The missed singleton lies outside the stable subset.
+The original criteria allow a missed unstable object. Report its count
+even for a passing field. No object with eight or more grids was missed,
+unmatched or spurious on this panel.
+
+On independent 16³ ICs 270–281, eventAllNet passes 24/24, with zero
+missed or false islands, 72/72 stable matches and MAE 0.00005680.
+Reuse those exact 16³ weights at yields 0.80, 0.88, 0.99 and 0.998 on
+ICs 290–301. eventAllNet passes 24/24 with 77/77 stable, one missed
+island, zero false and MAE 0.00007685. The uncorrected graph passes
+24/24 at MAE 0.00007570. Retain eventAllBlend as the main candidate
+for further testing. It gives the smallest MAE among these three
+readouts on each of the three 32³ panels and both 16³ panels. Their
+differences are small compared with the benefit of including weak donors.
+
+## 2026-12-14 · 14 · Cost of suppressing isolated false islands
+
+In 120–131 the four eventAllNet false islands are isolated grids
+with predictions of 0.900007–0.900499. The deepest reference value
+is 0.896923. Use training ICs only to estimate quantiles of the
+uncorrected projected graph's signed residual, reference minus graph.
+Weight by proximity to 0.9 (Gaussian width 0.02) and the most neutral
+periodic face (logistic width 0.01). Apply the smoothly weighted offset
+to the reference network and project to the same inventory. Keep the
+threshold fixed. The 10th and 40th percentiles are −0.000466 and
+−0.0000685 respectively.
+
+q40 reduces false islands from four to two, with zero misses on
+120–131, giving 22/24 passes. q10 leaves one false and adds a miss.
+On 230–241, q10 increases misses from one to four while q40 leaves
+one missed. A gate pass can conceal this regression. See the
+[weight screen](PRIORITY_WEIGHTS.csv). Keep q40 experimental.
+
+~~~bash
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 PYTHONPATH="$PWD"
+p=research.pc_transfer_emulator.photon_accounting
+python -m "$p.island_event_control" train270 --start 270 --count 12 --dimension 16 --steps 1800 --workers 2
+python -m "$p.island_event_verify" train270/activation_model.json stress16 stress --workers 2
+python -m "$p.island_event_verify" research/pc_transfer_emulator/photon_accounting/activation_32_z65.json \
+  native121minus native --ic 121 --arm -1 --energy 0.9551535 --threads 1
+~~~
+
+The native command is an expensive compute-host check. It verifies
+96 and 384 independently, and can resume its own signed checkpoints.
+With the final weights the 121− run reproduced the field result above.
+Computing all twelve predictions together took 41.1 s including setup
+on this host under concurrent load. This is a single timing sample.

@@ -6,13 +6,14 @@ from functools import partial
 from pathlib import Path
 
 import numpy as np
+from scipy.special import expit
 
 from research.pc_transfer_emulator.gadi_campaign.submit import _save
 
 from . import island_event_model as model
 from . import island_priority_control as control
 
-SCHEMA = "activation-weight-screen-v1"
+SCHEMA = "activation-weight-screen-v2"
 # Width, smooth-L1 scale, near-threshold weight amplitude, updates, RNG seed.
 DESIGNS = {
     "referenceNet": (24, 0.002, 1.0, 1800, 71250),
@@ -24,7 +25,38 @@ DESIGNS = {
     "longNet": (24, 0.002, 1.0, 5400, 71250),
     "repeatNet": (24, 0.002, 1.0, 1800, 71251),
 }
-MODES = ("uncorrected", *DESIGNS, "seedMean", "medianNet")
+QUANTILES = {f"q{q}": q / 100 for q in (10, 20, 30, 40, 50)}
+MODES = ("uncorrected", *DESIGNS, "seedMean", "medianNet", *QUANTILES)
+
+
+def _window(x: np.ndarray) -> np.ndarray:
+    high = np.maximum.reduce(
+        [np.roll(x, sign, axis) for sign in (-1, 1) for axis in range(3)]
+    )
+    return np.exp(-0.5 * ((x - 0.9) / 0.02) ** 2) * expit((0.9 - high) / 0.01)
+
+
+def _calibration(samples: list) -> dict:
+    # Estimate the asymmetric error distribution from a baseline that
+    # has no fitted parameters. Test labels never determine these offsets.
+    weights, residuals = [], []
+    for s, y in samples:
+        x, _ = model.parent._project(
+            s[384],
+            model.parent._bounded(s, "eventAll"),
+            s["eventAll_ledger"]["exit_per_H"],
+        )
+        weights.append(_window(x).ravel())
+        residuals.append((y - x).ravel())
+    w, r = np.concatenate(weights), np.concatenate(residuals)
+    if w.sum() < 1:
+        return dict.fromkeys(QUANTILES, 0.0)
+    order = np.argsort(r, kind="stable")
+    cdf = np.cumsum(w[order])
+    return {
+        name: float(r[order[np.searchsorted(cdf, cdf[-1] * q)]])
+        for name, q in QUANTILES.items()
+    }
 
 
 class _AllEmitters:
@@ -40,6 +72,7 @@ def fit(samples: list) -> dict:
         raise ValueError("No training samples")
     return {
         "schema": SCHEMA,
+        "calibration": _calibration(samples),
         "designs": {k: list(v) for k, v in DESIGNS.items()},
         "heads": {
             name: model.parent._train(
@@ -56,6 +89,7 @@ def predict_all(head: dict, state: dict) -> dict:
         head.get("schema") != SCHEMA
         or head.get("designs") != {k: list(v) for k, v in DESIGNS.items()}
         or set(head["heads"]) != set(DESIGNS)
+        or set(head["calibration"]) != set(QUANTILES)
     ):
         raise ValueError("Unexpected weight study")
     view = {**state, "weak": state["eventAll"]}
@@ -67,7 +101,14 @@ def predict_all(head: dict, state: dict) -> dict:
     inventory = state["eventAll_ledger"]["exit_per_H"]
     if not np.isfinite(inventory) or not 0 <= inventory <= state[384].energy + 1e-12:
         raise ValueError("Invalid exit flux")
-    return {k: model.parent._project(state[384], raw[k], inventory) for k in MODES}
+    f = state[384]
+    out = {k: model.parent._project(f, raw[k], inventory) for k in MODES if k in raw}
+    x = out["referenceNet"][0]
+    window = _window(x)
+    for k in QUANTILES:
+        adjusted = np.clip(x + window * head["calibration"][k], 0, f.upper)
+        out[k] = model.parent._project(f, adjusted, inventory)
+    return out
 
 
 class _Readout:

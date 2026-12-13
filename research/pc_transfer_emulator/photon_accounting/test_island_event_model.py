@@ -126,3 +126,38 @@ def test_activation_panel_design() -> None:
     assert cases[0] == (120, -1, 0.92)
     assert cases[-1] == (131, 1, 0.98)
     assert {k[0] for k in train}.isdisjoint(k[0] for k in cases)
+
+
+def test_calibration_statistics() -> None:
+    """Measure weighted residual quantiles on projected graph training outputs."""
+    from . import island_event_sweep as sweep
+
+    s, c = _inputs(90)
+    state = sweep._AllEmitters.prepare(s, c)
+    field = state[384]
+    x, _ = model.parent._project(
+        field,
+        model.parent._bounded(state, "eventAll"),
+        state["eventAll_ledger"]["exit_per_H"],
+    )
+    calibration = sweep._calibration([(state, x)])
+    assert set(calibration) == set(sweep.QUANTILES)
+    assert all(abs(k) <= 1e-12 for k in calibration.values())
+    isolated = np.zeros_like(x)
+    isolated[0, 0, 0] = 0.9
+    assert sweep._window(isolated)[0, 0, 0] > 0.99
+    isolated[-1, 0, 0] = 1
+    assert sweep._window(isolated)[0, 0, 0] < 0.001
+
+
+def test_frozen_activation_artifact() -> None:
+    """The synthetic 32-cubed archive is directly usable without a teacher."""
+    path = Path(__file__).with_name("activation_32_z65.json")
+    head = json.loads(path.read_text())
+    assert head["schema"] == model.SCHEMA
+    assert head["steps"] == 1800
+    s, c = _inputs(77112)
+    x, audit = model.predict(head, s, c, mode="eventAllNet")
+    assert np.isfinite(x).all()
+    assert audit["relative_photon_residual"] < 1e-10
+    assert audit["min_fraction"] == 0.0

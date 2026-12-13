@@ -316,3 +316,20 @@ the specified synthetic training set. For 2 cMpc grids at z=6.5, use
 to return the neutral fraction and photon ledger. See the
 [development log](PRIORITY_DEVELOPMENT.md) for the 32³ settings,
 untrained controls and known limitations. This path does not submit jobs.
+
+A frozen synthetic 32³ fit is included for local use. In the repository
+root, with photon and hydrogen arrays named source and capacity, run
+
+~~~python
+import json
+from pathlib import Path
+from research.pc_transfer_emulator.photon_accounting import island_event_model as net
+
+path = Path(net.__file__).with_name("activation_32_z65.json")
+head = json.loads(path.read_text())
+xhi, ledger = net.predict(head, source, capacity, mode="eventAllBlend")
+~~~
+
+The input must describe z=6.5 and 2 cMpc grids under the 8L, 32-exposure
+convention. The graph can be memory intensive for 128³. These synthetic
+weights have not been qualified on the three physical Gadi IC pairs.
