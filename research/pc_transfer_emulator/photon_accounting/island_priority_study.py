@@ -20,7 +20,7 @@ from . import island_static_transfer as transfer
 from . import island_topology_report as report
 from . import island_topology_study as prev
 
-_CACHE_SCHEMA = "priority-proposal-v2"
+_CACHE_SCHEMA = "priority-proposal-v3"
 _VIEWS = (
     ("priority", source.model.FRACTION, 0.0),
     ("weak", 0.03, 0.0),
@@ -70,9 +70,13 @@ def _proposal(
             x = saved["proposal"]
             seconds = float(saved["seconds"])
             recorded = str(saved["checksum"])
+            ledger = {k: float(saved[k]) for k in ("exit_per_H", "raw_defect_per_H")}
     else:
         start = perf_counter()
-        maps, x = priority.encode(s, c, min_fraction=fraction, effective_depth=depth)
+        ledger = {}
+        maps, x = priority.encode(
+            s, c, min_fraction=fraction, effective_depth=depth, ledger=ledger
+        )
         seconds = perf_counter() - start
         if not 0 <= maps[2][0] < 2e-7:
             raise ValueError(f"Invalid ordered history at {path}")
@@ -83,7 +87,9 @@ def _proposal(
             if not np.allclose(base, field.base, atol=1e-10, rtol=0):
                 raise ValueError(f"Ordered replay mismatch at {path}")
     if (
-        x.shape != c.shape
+        not np.isfinite(list(ledger.values())).all()
+        or not 0 <= ledger["exit_per_H"] <= field.energy + 1e-12
+        or x.shape != c.shape
         or x.dtype != np.dtype(float)
         or not np.isfinite(x).all()
         or x.min() < 0
@@ -94,6 +100,9 @@ def _proposal(
         raise ValueError(f"Invalid priority proposal at {path}")
     output = hashlib.sha256(key.encode())
     output.update(np.ascontiguousarray(x))
+    output.update(
+        np.asarray([ledger["exit_per_H"], ledger["raw_defect_per_H"]], dtype="<f8")
+    )
     checksum = output.hexdigest()
     if hit:
         if recorded != checksum:
@@ -105,8 +114,14 @@ def _proposal(
             proposal=x,
             checksum=np.array(checksum),
             seconds=np.array(seconds),
+            **{k: np.array(v) for k, v in ledger.items()},
         )
-    return x, {"from_cache": hit, "encoding_seconds": seconds, "checksum": checksum}
+    return x, {
+        **ledger,
+        "from_cache": hit,
+        "encoding_seconds": seconds,
+        "checksum": checksum,
+    }
 
 
 def _encode_view(
@@ -146,6 +161,8 @@ def _encode_view(
         }
         for key, job in jobs.items():
             states[key][name], stats = job.result()
+            if name == "priority":
+                states[key]["exit_per_H"] = stats["exit_per_H"]
             fields[f"{key[0]}_{key[1]}"] = {**stats, "donors": donors[key]}
     return {
         "workers": workers,

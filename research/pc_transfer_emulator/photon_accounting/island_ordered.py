@@ -57,13 +57,13 @@ def _library() -> ctypes.CDLL:
 @lru_cache(maxsize=2)
 def _compile(*, priority: bool = False):
     if priority:
-        kernel = _library().ordered_priority
+        kernel = _library().ordered_priority_v2
         kernel.restype = ctypes.c_int
         kernel.argtypes = (
             [ctypes.c_int] * 3
             + [ctypes.c_double]
             + [ctypes.c_void_p] * 9
-            + [ctypes.c_double]
+            + [ctypes.c_double, ctypes.c_void_p]
         )
     else:
         kernel = _library().ordered_features_v2

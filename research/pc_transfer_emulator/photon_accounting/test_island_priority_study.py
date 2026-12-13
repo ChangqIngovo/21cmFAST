@@ -68,8 +68,14 @@ def test_priority_folds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
     calls = []
 
     def encode(
-        s: np.ndarray, c: np.ndarray, *, min_fraction: float, effective_depth: float
+        s: np.ndarray,
+        c: np.ndarray,
+        *,
+        min_fraction: float,
+        effective_depth: float,
+        ledger: dict,
     ) -> tuple:
+        ledger.update(exit_per_H=0.0, raw_defect_per_H=0.0)
         calls.append((min_fraction, effective_depth))
         return (np.ones_like(s), np.zeros((13, *c.shape)), np.zeros(1)), np.full_like(
             c, min_fraction
@@ -84,7 +90,15 @@ def test_priority_folds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
         return {"controls": head}
 
     def predict(head: dict, state: dict) -> dict:
-        assert set(state) == {384, 96, "priority", "weak", "finite", "rate"}
+        assert set(state) == {
+            384,
+            96,
+            "priority",
+            "weak",
+            "finite",
+            "rate",
+            "exit_per_H",
+        }
         assert np.all(state["priority"] == 0.2)
         assert np.all(state["weak"] == 0.03)
         f = state[384]

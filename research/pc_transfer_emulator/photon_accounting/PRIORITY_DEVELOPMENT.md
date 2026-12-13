@@ -185,3 +185,33 @@ and normalized power errors of 0.310% and 0.373%. The five native islands
 all had overlapping predictions for both models. The small number of
 objects and the common initial condition limit this test. It measures
 the two synthetic concentrations, with no halo-mass law.
+
+## 2026-12-14 · 06 · Separate the escape flux from the residual mass
+
+The inventory implied by the unprojected field includes photons stranded
+on the frozen graph. They can be comparable to the inferred escape when
+the true reserve is small. Count the yield leaving the 8L domain instead,
+summing rate × (1 − effective start) once per departing prefix. Record
+this estimate and the pre-projection discrepancy separately. exitNet and
+exitVote project the corresponding finite proposals to this inventory
+from the 20% opaque view. The calibrated-inventory and fixed-inventory
+controls remain available. None of the three inventories uses the target.
+
+For the 24 fields in ICs 140–151, both earlier reserve failures now pass.
+The signed errors on low-concentration 146 and 149 change from −7.63%
+and +10.30% to −1.13% and +3.28% of the reference, respectively. IC 149
+uses the absolute reserve tolerance. Across ICs 120–151 in the two panels,
+the two exit models pass all 48 reserve checks. This result covers the
+seen diagnostics only.
+
+| Panel | Readout | MAE | Missed | False | Worst PS, raw / normalized (%) | Fields passed |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 120–131 | exitNet | 0.00022539 | 5 | 9 | 0.30 / 0.31 | 14/24 |
+| 120–131 | exitVote | 0.00022552 | 10 | 4 | 0.31 / 0.30 | 18/24 |
+| 140–151 | exitNet | 0.00021679 | 8 | 1 | 0.49 / 0.32 | 22/24 |
+| 140–151 | exitVote | 0.00021705 | 12 | 1 | 0.49 / 0.33 | 22/24 |
+
+The 140–151 exitNet failures are in the object criterion. Its smallest
+per-field stable recovery is only 2/3. MAE, grid precision and power
+therefore do not suffice for release. Test the two new readouts on
+the still unseen ICs 170–181 without selecting the better mode per field.

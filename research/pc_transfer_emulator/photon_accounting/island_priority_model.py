@@ -17,8 +17,9 @@ from . import island_static_model as network
 from . import island_topology_model as prior
 from .island_refine_context import _faces, _scaled
 
-SCHEMA = "ordered-priority-v3"
-FINITE = ("finiteNet", "finiteVote")
+SCHEMA = "ordered-priority-v4"
+EXIT = ("exitNet", "exitVote")
+FINITE = ("finiteNet", "finiteVote", *EXIT)
 ADAPTIVE = ("adaptive20", "adaptiveNet", "consensus")
 CONTROLS = ("boundary38", "supportDual")
 MODES = (
@@ -50,7 +51,9 @@ def prepare(source: np.ndarray, capacity: np.ndarray, *, modes: tuple = MODES) -
             *FINITE,
         )
     ):
-        maps, state["priority"] = priority.encode(source, capacity)
+        ledger = {}
+        maps, state["priority"] = priority.encode(source, capacity, ledger=ledger)
+        state["exit_per_H"] = ledger["exit_per_H"]
         state[384] = original.ordered.from_maps(source, capacity, maps)
         state["rate"] = float(maps[1][12].mean(dtype=float))
         del maps
@@ -245,13 +248,25 @@ def _decode(head: dict, state: dict, modes: tuple) -> dict:
                 if mode in modes:
                     candidate = (
                         finite
-                        if mode == "finiteNet"
+                        if mode in ("finiteNet", "exitNet")
                         else _consensus(f, finite, _bounded(state, "priority"))
                     )
-                    field, record = project(candidate, available)
+                    if mode in EXIT:
+                        escaped = state.get("exit_per_H")
+                        if (
+                            escaped is None
+                            or not np.isfinite(escaped)
+                            or not 0 <= escaped <= f.energy + 1e-12
+                        ):
+                            raise ValueError("Invalid or missing prefix exit flux")
+                        field, record = project(candidate, escaped)
+                        metadata = {"exit_per_H": float(escaped)}
+                    else:
+                        field, record = project(candidate, available)
+                        metadata = info
                     outputs[mode] = (
                         field,
-                        {**record, **info, "effective_depth": priority.DEPTH},
+                        {**record, **metadata, "effective_depth": priority.DEPTH},
                     )
         for mode in ADAPTIVE:
             if mode not in modes:

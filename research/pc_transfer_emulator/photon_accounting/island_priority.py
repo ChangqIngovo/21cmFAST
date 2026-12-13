@@ -48,6 +48,7 @@ def encode(
     directions: int = 384,
     min_fraction: float = 0.2,
     effective_depth: float = 0.0,
+    ledger: dict | None = None,
 ) -> tuple:
     """Compute continuous maps and a source-only arrival-order proposal jointly.
 
@@ -59,10 +60,12 @@ def encode(
         Static angular order, either 96 or 384.
     min_fraction : float
         Minimum photon yield per local hydrogen atom to retain a donor.
-
     effective_depth : float
         Positive effective optical depth on activated prefixes. Zero selects
         the opaque approximation. The continuous onset graph stays fixed.
+
+    ledger : dict, optional
+        If supplied, record the ordered exit flux and raw inventory defect.
 
     Returns
     -------
@@ -87,6 +90,7 @@ def encode(
     onset = np.empty_like(d)
     m = np.zeros((13, *d.shape))
     gain = np.zeros_like(d)
+    escaped = np.zeros_like(d)
     args = starts, shifts, weights, p, d, onset, m, ranks, gain
     status = ordered._compile(priority=True)(
         len(d),
@@ -95,11 +99,18 @@ def encode(
         float(min_fraction),
         *[a.ctypes.data for a in args],
         float(effective_depth),
+        escaped.ctypes.data,
     )
-    if status or not all(np.isfinite(a).all() for a in (onset, m, gain)):
+    if status or not all(np.isfinite(a).all() for a in (onset, m, gain, escaped)):
         raise RuntimeError(f"Priority encoding failed with status {status}")
     rate = m[1] + np.where(p > min_fraction * d, p, 0)
     excess = np.maximum(0, p + m[0] - d)
     active = np.divide(excess, rate, out=np.zeros_like(rate), where=rate > 0)
     change = np.mean(np.abs(active - np.maximum(0, 1 - onset)))
-    return (onset, m, np.array([change])), np.clip(1 - (p + gain) / d, 0, 1)
+    x = np.clip(1 - (p + gain) / d, 0, 1)
+    if ledger is not None:
+        flux = float(escaped.mean())
+        ledger.update(
+            exit_per_H=flux, raw_defect_per_H=float(np.mean(p - d * (1 - x)) - flux)
+        )
+    return (onset, m, np.array([change])), x

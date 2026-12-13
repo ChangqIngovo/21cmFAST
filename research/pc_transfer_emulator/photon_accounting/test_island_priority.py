@@ -62,3 +62,20 @@ def test_finite_depth_still_freezes_onsets() -> None:
     np.testing.assert_allclose(thick, opaque, rtol=0, atol=1e-10)
     with pytest.raises(ValueError, match="depth"):
         priority.encode(s, c, effective_depth=np.inf)
+
+
+def test_escape_flux_and_stranded_inventory() -> None:
+    """Measure outgoing yield independently of clipping the terminal proposal."""
+    c = np.ones((8,) * 3)
+    for s, expected in ((c * 0.2, 0.0), (c * 1.125, 0.125)):
+        ledger = {}
+        _, x = priority.encode(s, c, ledger=ledger)
+        assert ledger["exit_per_H"] == pytest.approx(expected, abs=1e-12)
+        assert ledger["raw_defect_per_H"] == pytest.approx(0.0, abs=1e-12)
+        assert np.allclose(x, np.maximum(0, 1 - s))
+    s, c = _inputs(196)
+    ledger = {}
+    _, x = priority.encode(s, c, ledger=ledger)
+    assert 0 <= ledger["exit_per_H"] <= s.sum() / c.sum()
+    defect = (s.sum() - np.sum(c * (1 - x))) / c.sum() - ledger["exit_per_H"]
+    assert ledger["raw_defect_per_H"] == pytest.approx(defect, abs=2e-15, rel=0)
