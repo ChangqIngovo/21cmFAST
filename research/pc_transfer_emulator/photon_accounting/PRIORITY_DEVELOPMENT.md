@@ -595,3 +595,41 @@ speed candidate. Keep all emitters for the lower continuous error.
 Measurements include contention from concurrent native validations.
 The earlier 3041 s reference also wrote checkpoints. Use a dedicated
 benchmark to measure throughput on larger volumes.
+
+## 2026-12-14 · 17 · Check the failed 176+ singleton with the native solver
+
+The two longer native jobs resumed from authenticated checkpoints after
+their initial time budgets ended. Native 96 and 384 each completed 32
+doses for both arms of IC 121 and the high-concentration arm of IC 176.
+All three forecasts were also recomputed from cached input-only views.
+The archived weights reproduce the field MAEs to within 1e-10.
+[Per-field measurements and reference hashes](PRIORITY_NATIVE32.csv)
+use fractional power errors.
+
+| 32³ native development subset | MAE | Wrong grids | Missed | False | Stable | Passing fields |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| chordNet | 0.00014320 | 12 | 0 | 2 | 31/31 | 1/3 |
+| eventAll | 0.00004720 | 5 | 0 | 0 | 31/31 | 3/3 |
+| eventAllNet | 0.00004687 | 5 | 0 | 0 | 31/31 | 3/3 |
+| eventAllBlend | 0.00004686 | 5 | 0 | 0 | 31/31 | 3/3 |
+
+On 176+ the false singleton at zero-based grid (24,5,4) had xHI 0.922680
+in supportDual, 0.923448 in exitNet and 0.924011 in chordNet. Native 384
+gives 0.894155, sparse 384 gives 0.894021 and native 96 gives 0.531449.
+event03Net gives 0.898515 and eventAllBlend gives 0.895971. The change
+in graph membership resolves this specific failure even without the NN.
+Across the three cases the largest primary errors of eventAllBlend were
+0.0172% raw and 0.0173% normalized.
+
+On the single complete IC 121 pair, eventAllBlend has absolute response
+errors 0.0001025 percentage points in volume and 0.0000189 in mass.
+The two arms use synthetic source concentrations. No physical slope,
+other redshift or L256 result follows from these checks. Both ICs were
+used during development.
+
+~~~bash
+p=research.pc_transfer_emulator.photon_accounting
+w=research/pc_transfer_emulator/photon_accounting/activation_32_z65.json
+python -m "$p.island_event_verify" "$w" native121plus native --ic 121 --arm 1 --energy 0.9551535 --threads 3
+python -m "$p.island_event_verify" "$w" native176plus native --ic 176 --arm 1 --energy 0.92 --threads 3
+~~~
