@@ -1446,6 +1446,10 @@ for the base. Thus v4 now has an independent object-gate improvement,
 although the field-level change remains a deliberate false-versus-
 non-stable-miss trade-off.
 
+The combined two-model receipt is
+[PRIORITY_BRIDGE_V4_AGGREGATE_V2.csv](PRIORITY_BRIDGE_V4_AGGREGATE_V2.csv);
+the earlier aggregate is unchanged.
+
 Exact panel rows are in
 [PRIORITY_BRIDGE_EXPANDED_TRAINING.csv](PRIORITY_BRIDGE_EXPANDED_TRAINING.csv).
 The local six-worker run took 31 min 44 s: 19 min 35 s for training,

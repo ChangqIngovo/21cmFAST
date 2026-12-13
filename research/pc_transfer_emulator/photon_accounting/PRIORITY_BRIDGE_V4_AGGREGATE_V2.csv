@@ -1,0 +1,3 @@
+model,panels,fields,weighted_mean_mae,missed_islands,false_islands,stable_recovered,stable_total,worst_primary_raw,worst_primary_normalized,max_reserve_mae_per_H,max_relative_photon_residual,passing_fields,passing_slope_pairs,all_panels_passed
+carryAllExpanded,4,50,4.13767790730926e-05,1,5,559,560,0.0003883213348840897,0.0003768391843380625,2.777874967167327e-07,3.3209583935479907e-16,45,25,False
+balanced_carryAllExpanded,4,50,4.137792985640328e-05,4,0,560,560,0.00039183069260118053,0.00038034858236579705,2.777874967167327e-07,3.3209583935479907e-16,50,25,True
