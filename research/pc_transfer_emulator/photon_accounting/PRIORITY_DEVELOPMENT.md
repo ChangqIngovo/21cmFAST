@@ -268,3 +268,66 @@ exitNet had MAE 0.00026308 and maximum relative photon residual
 1.13e-16. All three synthetic response pairs passed for these four
 models. Keep this as a small regression case. The 32³ tests have many
 more objects and still exhibit failures.
+
+## 2026-12-14 · 08 · Frozen 32³ confirmation and residual alternatives
+
+Synthetic sparse reference, ICs 170–181, two concentrations. The paired
+seeds and the readouts were fixed before scoring. [Full tables](PRIORITY_SYNTHETIC.csv)
+include all 14 readouts across the three 24-field panels. Precision,
+recall, power errors and photon residuals in the CSV are fractions.
+`passing_slope_pairs` is the generic scorer's label for paired response
+amplitudes. Here the pairs differ in source concentration only.
+
+| Mode | MAE | Grid errors | abs error > 0.1 | Missed / false | Stable | Reserve | Fields passed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| supportDual | 0.00127154 | 796 | 721 | 24 / 22 | 220/227 | 19/24 | 4/24 |
+| adaptiveNet | 0.00026175 | 179 | 8 | 5 / 4 | 225/227 | 22/24 | 17/24 |
+| finiteNet | 0.00022479 | 157 | 6 | 4 / 5 | 226/227 | 22/24 | 17/24 |
+| exitNet | 0.00022497 | 158 | 5 | 4 / 4 | 226/227 | 24/24 | 20/24 |
+| exitVote | 0.00022521 | 159 | 5 | 7 / 3 | 225/227 | 24/24 | 20/24 |
+
+For exitNet, the worst raw and normalized power errors are 0.47% and
+0.44%. Maximum relative ledger residual is 2.72e-16. Each of the four
+field failures is an object failure. IC 171 high concentration has two
+false islands. ICs 176 and 178 high concentration have one each. IC 174
+low concentration recovers 18/19 stable islands, just below 95%.
+A missing or unmatched island is counted even if the overall grid score
+is high. No matching threshold was changed.
+
+Two further development sweeps compared continuous residual weights
+and local fits. The best local fit on the first 48 fields used seven
+coefficients, a 0.045 width around 0.9, periodic face information,
+a ridge coefficient of 0.2 and ten reweighted least-squares updates.
+It reduced false islands from 10 to 8 at 13 misses and recovered one
+more stable island. On ICs 170–181, grid errors decreased from 158 to
+154, but missed/false stayed at 4/4 and passes stayed at 20/24. This
+fit requires an extra encoder view, so it is excluded from inference.
+
+## 2026-12-14 · 09 · Training coverage and update count
+
+Hold the exit inventory and the rest of the pilot constant. Train the
+finite residual on eight 16³ fields from ICs 16–19, or add ICs 20–27
+at yields 0.92 and 0.98 for a total of 24 fields. In both groups vary
+only the number of updates. The increase in training data also increases
+yield coverage. Score the same 24 held-out 16³ fields, ICs 200–211.
+
+| Training fields | Updates | exitNet MAE | Grid errors | Stable | Worst raw / normalized PS (%) | Fields passed |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 | 300 | 0.00028700 | 17 | 52/52 | 0.51 / 0.61 | 24/24 |
+| 8 | 1800 | 0.00028813 | 15 | 52/52 | 0.50 / 0.61 | 24/24 |
+| 24 | 300 | 0.00028417 | 16 | 52/52 | 0.55 / 0.66 | 24/24 |
+| 24 | 1800 | 0.00028252 | 16 | 52/52 | 0.50 / 0.53 | 24/24 |
+
+All four exitNet variants have zero missed or false islands here.
+boundary38 passes 13/24. More updates alone do not consistently lower
+MAE. As a transfer diagnostic, apply these 16³ finite residual weights
+to the existing 32³ source features with the same exit inventory.
+The 24-field, 1800-update fit lowers MAE on ICs 170–181 from 0.00022497
+to 0.00022163, but grid errors rise from 158 to 163 and stable recovery
+falls from 226 to 225. Retain the 32³ readout for the larger-grid tests.
+
+```bash
+OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+python -m research.pc_transfer_emulator.photon_accounting.island_priority_factorial \
+priority_factorial --workers 2 --start 200 --count 12
+```
