@@ -1057,3 +1057,25 @@ The next comparison should examine connectivity at 128+ and the
 illumination received by isolated grids in low-concentration fields.
 ICs 340–359 have now been evaluated. Future blind panels must use
 new paired realizations.
+
+## 2026-12-14 · 23 · Why 128+ still fails
+
+Follow-up on 7dcfe53f12b712ba7f1c5a9609f8b6dd5f66cfc5.
+
+In this development field at 0.98 photons/H, both sparse resolutions
+isolate the grid at (19,27,7). The 384 reference has xHI 0.983544
+there and carryAllExpanded predicts 0.983534. The error that changes
+connectivity is one face away, at (18,27,7). Sparse 384 gives
+0.899923 and sparse 96 gives 0.858234. eventAllBlend, carry030 and
+carryAllExpanded give 0.900212, 0.900219 and 0.900214 respectively.
+No other face neighbour crosses 0.9. All 16 graph readouts attach
+the stable singleton to a 696-grid component, reducing its IoU to
+1/696. The [centre and all six neighbours](PRIORITY_IC128_BRIDGE.csv)
+give the input ratio and each predicted xHI.
+
+For diagnosis only, remove the connecting grid from a copy of each of
+the three masks and repeat the existing periodic six-neighbour object
+score. Recovery changes from 0/1 to 1/1 with zero false islands in each
+case. This intervention never enters inference or the reported scores.
+A future model should estimate illumination at potential connections
+as well as at isolated peaks.
