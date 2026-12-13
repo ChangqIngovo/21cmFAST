@@ -841,3 +841,61 @@ uv run --no-project --offline --with pytest --with ruff python -m "$p.island_car
 translation error, paired split isolation, direct controls, upper bounds,
 absence of a final-interval debit and the standalone readout. The
 existing eventAllBlend path and weights remain available unchanged.
+
+## 2026-12-14 · 21 · Expand training support at fixed optimization cost
+
+Parent ee977aa914683ae87e9ad5c8f5ec68c20fb1f6ca. Lock the tapered
+kernel after the 8³ invariance audit. Keep the original 32³ training
+ICs 16–19 at 0.9551535 photons/H and add ICs 20–27, using 0.92 on
+even ICs and 0.98 on odd ICs. Each IC has both concentrations. Small
+uses eight training fields and Expanded uses all 24. This changes the
+training ICs and the yield support together. The two effects are not
+individually identified.
+
+Train a separate 2 × 24 SiLU residual for each of carryAll and carry030
+at each sample size. Use the same 1800 AdamW steps, seed 71250,
+smooth-L1 scale 0.002 and learning-rate schedule for all four fits.
+Retain the half correction for Small and Expanded. Transfer uses the
+earlier eventAll residual at the same amplitude. The graph-free
+controls are separately fit on the two training sets. All training
+labels are sparse 384 at exposure 32. Neither a held-out field nor
+its photon reserve enters inference. No fit changes the xHI mask,
+projection, response checks or object requirements.
+
+[Archived graph heads](carry_32_z65_v1.json) contain all five neural
+readouts for island_carry_model, the training keys and the original
+control hash. SHA256 is
+80f07e73fe3f39b10ade6a54d6e5394a5ac1f726d432441becb3b970b84b5026.
+The full training run also writes carry.json with both direct controls.
+On the two arms of IC 120, regenerated carry inputs and all six raw,
+Small and Expanded predictions matched the cached experiment exactly.
+97 targeted tests passed including archived inference, a disjoint
+stress panel and box-transfer setup. Ruff passed on the new modules.
+
+| Development ICs 120–131 | MAE | Wrong grids | Missed | False | Stable | Fields passed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| eventAllBlend | 0.00004521 | 39 | 0 | 4 | 229/230 | 20/24 |
+| start030 | 0.00005627 | 34 | 0 | 2 | 229/230 | 22/24 |
+| carryAll | 0.00004211 | 35 | 0 | 4 | 229/230 | 20/24 |
+| carryAllExpanded | 0.00004186 | 35 | 0 | 4 | 229/230 | 20/24 |
+| carry030 | 0.00005361 | 37 | 0 | 2 | 229/230 | 22/24 |
+| carry030Small | 0.00005367 | 37 | 0 | 3 | 229/230 | 21/24 |
+| carry030Expanded | 0.00005366 | 37 | 0 | 2 | 229/230 | 22/24 |
+
+On development carryAllExpanded reduces mean absolute error by 7.4%
+relative to eventAllBlend. The gain mostly comes from the new graph.
+The lower-cost carry030Expanded eliminates the 120− and 126− false
+islands but still has two on 130−. At the first corrected position
+the predicted xHI is 0.8999992, within 1e−6 of the mask boundary.
+The sole stable object on 128+ overlaps the prediction but fails
+the matching criterion. This field fails the 95% test. The two new
+candidate families therefore address different errors.
+
+~~~bash
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 PYTHONPATH="$PWD"
+p=research.pc_transfer_emulator.photon_accounting
+uv run --no-project --offline --with pytest --with ruff python -m "$p.island_carry_control" carry346 --workers 3 --start 346 --count 6
+uv run --no-project --offline --with pytest --with ruff python -m "$p.island_carry_stress" carry346/carry.json stress352 --start 352 --count 6 --workers 2
+w=research/pc_transfer_emulator/photon_accounting/carry_32_z65_v1.json
+uv run --no-project --offline --with pytest --with ruff python -m "$p.island_carry_stress" "$w" carry320 --transfer-ic 320
+~~~

@@ -170,3 +170,64 @@ def test_stress_panel(tmp_path) -> None:
     (tmp_path / "split.json").write_text(json.dumps({"external": panel}))
     with pytest.raises(ValueError, match="earlier study"):
         stress.run(weights, tmp_path / "out", start=352, count=6, workers=1)
+
+
+def test_larger_order(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    """Compute only input features, then get both references for each arm."""
+    import json
+
+    from . import island_carry_stress as stress
+
+    h = tmp_path / "graph.json"
+    h.write_text(json.dumps({"schema": stress.main.model.SCHEMA}))
+    seen = []
+
+    def features(s, c, *, modes):
+        assert modes == stress.Larger.MODES
+        assert s.shape == c.shape == (64,) * 3
+        seen.append("view")
+        return {}
+
+    def label(s, c, **kw):
+        assert kw["box_len"] == 128.0
+        assert kw["memory_mib"] == 3700
+        seen.append(kw["directions"])
+        return {"xhi_stages": [c]}
+
+    def report(work, head, train, keys, cases, *, readout, schema):
+        assert len(train) == 24
+        assert [k[1] for k in keys] == [-1, 1]
+        assert readout is stress.Larger
+        assert len(cases) == 2
+        assert schema == "synthetic-carry-64-v1"
+        seen.append("score")
+
+    monkeypatch.setattr(stress.main.model, "prepare", features)
+    monkeypatch.setattr(
+        stress.main.control.synthetic.trajectory, "sparse_trajectory", label
+    )
+    monkeypatch.setattr(stress.main.control, "_panel", report)
+    stress.larger(h, tmp_path / "out", ic=320)
+    assert seen == ["view", 96, 384, "view", 96, 384, "score"]
+
+
+def test_archived_graph_heads() -> None:
+    """The compact archive supports every graph mode without training files."""
+    import json
+    from pathlib import Path
+
+    from . import island_carry_control as ctl
+
+    path = Path(__file__).with_name("carry_32_z65_v1.json")
+    head = json.loads(path.read_text())
+    core, extra, _, _ = ctl.panels(346, 6)
+    assert head["small_ics"] == [list(item) for item in core]
+    assert head["added_ics"] == [list(item) for item in extra]
+    frozen = json.loads(path.with_name("activation_32_z65.json").read_text())
+    assert head["heads"]["frozen"] == frozen["eventAll"]
+    s, c = _inputs(739)
+    results = ctl.model.predict_all(head, ctl.model.prepare(s, c))
+    assert set(results) == set(ctl.model.MODES)
+    for x, audit in results.values():
+        assert np.isfinite(x).all()
+        assert audit["relative_photon_residual"] < 1.0e-11

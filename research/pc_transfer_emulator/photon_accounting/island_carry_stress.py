@@ -97,11 +97,93 @@ def run(weights: Path, work: Path, *, start: int, count: int, workers: int) -> N
     )
 
 
+class Larger:
+    """Compare both 3% variants and original frozen controls on a 64³ IC."""
+
+    MODES = (
+        "eventAllBlend",
+        "mix030Transfer",
+        "start030",
+        "start030Transfer",
+        "carry030",
+        "carry030Transfer",
+        "carry030Small",
+        "carry030Expanded",
+    )
+
+    @staticmethod
+    def predict_all(head: dict, state: dict) -> dict:
+        """Project each 64³ forecast using its own predicted exit inventory."""
+        return main.model._decode(head, state, Larger.MODES)
+
+
+def larger(weights: Path, work: Path, *, ic: int, memory_mib: int = 3700) -> None:
+    """Check the same 64³ transfer IC without training.
+
+    Parameters
+    ----------
+    weights : Path
+        Full fitted model or the archived graph heads.
+    work : Path
+        New report directory.
+    ic : int
+        Synthetic realization, using both concentrations at 0.9551535 photons/H.
+    memory_mib : int
+        Per-trajectory allowance for the sequential sparse label generation.
+    """
+    if ic < 140 or work.exists() or memory_mib < 1:
+        raise ValueError("Choose a new report, external IC and positive memory")
+    head = json.loads(weights.read_text())
+    if head.get("schema") != main.model.SCHEMA:
+        raise ValueError("Use the fitted carry weights")
+    keys = [(ic, j, main.control._ENERGY) for j in (-1, 1)]
+    core, extra, _, _ = main.panels(ic, 3)
+    cases = []
+    for k in keys:
+        source, capacity = main.control.synthetic._source(*k, dimension=64)
+        state = main.model.prepare(source, capacity, modes=Larger.MODES)
+        labels = tuple(
+            main.control.synthetic.trajectory.sparse_trajectory(
+                source,
+                capacity,
+                redshift=6.5,
+                box_len=128.0,
+                periods=8,
+                directions=d,
+                stages=(0, 32),
+                memory_mib=memory_mib,
+            )["xhi_stages"][-1]
+            for d in (96, 384)
+        )
+        cases.append((state, (source, capacity, *labels)))
+    main.control._panel(
+        work,
+        head,
+        core + extra,
+        keys,
+        cases,
+        readout=Larger,
+        schema="synthetic-carry-64-v1",
+    )
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("weights", type=Path)
     parser.add_argument("work", type=Path)
-    parser.add_argument("--start", type=int, required=True)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--start", type=int)
+    group.add_argument("--transfer-ic", type=int)
     parser.add_argument("--count", type=int, default=6)
     parser.add_argument("--workers", type=int, default=2)
-    run(**vars(parser.parse_args()))
+    args = parser.parse_args()
+    if args.transfer_ic is not None:
+        larger(args.weights, args.work, ic=args.transfer_ic)
+    else:
+        run(
+            args.weights,
+            args.work,
+            start=args.start,
+            count=args.count,
+            workers=args.workers,
+        )
