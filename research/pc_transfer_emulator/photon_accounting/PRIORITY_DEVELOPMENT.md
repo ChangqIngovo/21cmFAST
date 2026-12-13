@@ -1459,3 +1459,14 @@ expansion is retained for subsequent model work. This remains sparse
 32³ synthetic evidence, and concentration arms are not a physical
 escape-fraction slope. Native small-box and real L256 validation remain
 unresolved.
+
+Post-run source-only diagnosis compared the corrected false singleton
+on 520− with the real singleton removed on 524−. Their
+carryAllExpanded xHI values are 0.900210 and 0.900334; carry030 gives
+0.900056 and 0.900263. Both have strongly unequal face support (0.0786
+and 0.1293), and the expanded classifier assigns both positive scores
+(0.177 and 0.375). Thus another threshold or a larger sample of the
+same static features is unlikely to separate this pair. The next model
+should expose time-resolved directional fluence or chord-column
+statistics before activation, while retaining the current conservative
+topology candidate as the release baseline.
