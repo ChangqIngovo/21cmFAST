@@ -1,4 +1,4 @@
-"""Replicate the 1L or 8L static model on the original Gadi inputs in one PBS allocation."""
+"""Run static, cached or ordered neutral-field studies in one PBS allocation."""
 
 import argparse
 import fcntl
@@ -24,6 +24,7 @@ SCRIPT = "research/pc_transfer_emulator/photon_accounting/run_static_gadi.sh"
 TRAIN = (107097, 107137)
 TEST = 107031
 IDENTITY = ("archive_sha256", "ic_sha256", "target_archive_sha256", "arrays")
+CACHE_SCHEMA = "static-8L-96-to-384-v1"
 
 
 def _teacher_receipt(path: Path, case: dict, periods: int, directions: int) -> dict:
@@ -173,17 +174,83 @@ def _inputs_8l(plan: dict) -> dict[tuple[int, str], tuple]:
     return cases
 
 
+def _cached_plan(plan: dict, cache: Path) -> dict:
+    """Check a completed encoder using only metadata, then pin its directory."""
+    cache = cache.resolve()
+    prior = json.loads((cache / "campaign.json").read_text())
+    if prior != {**plan, "commit": cache.name}:
+        raise ValueError(f"Incompatible 8L input campaign at {cache}")
+    summary = json.loads((cache / "summary.json").read_text())
+    if (
+        not isinstance(summary, dict)
+        or summary.get("schema") != CACHE_SCHEMA
+        or summary.get("complete") is not True
+        or summary.get("all_training_encodings_converged") is not True
+        or summary.get("periods") != 8
+        or summary.get("encoder_directions") != 96
+        or summary.get("reference_directions") != 384
+        or summary.get("teacher_doses") != 32
+        or summary.get("redshift") != 6.5
+    ):
+        raise ValueError(f"Incomplete or incompatible 8L summary at {cache}")
+    for case in plan["cases"]:
+        feature = cache / f"features_{case['seed']}_{case['arm']}.npz"
+        if not feature.is_file() or not feature.stat().st_size:
+            raise FileNotFoundError(f"Missing or empty feature file {feature}")
+    return {**plan, "cache": str(cache)}
+
+
+def _select_cache(plan: dict, root: Path, work: Path) -> dict:
+    """Honor an explicit cache or resume the one pinned at first submission."""
+    if specified := os.getenv("PC_STATIC_CACHE"):
+        return _cached_plan(plan, Path(specified))
+    manifest = work / "campaign.json"
+    if manifest.is_file():
+        pinned = json.loads(manifest.read_text())
+        if "cache" in pinned:
+            return _cached_plan(plan, Path(pinned["cache"]))
+    summaries = sorted(
+        root.glob("*/summary.json"),
+        key=lambda p: (p.stat().st_mtime_ns, p.parent.name),
+        reverse=True,
+    )
+    for summary in summaries:
+        try:
+            return _cached_plan(plan, summary.parent)
+        except (FileNotFoundError, ValueError):
+            continue
+    raise FileNotFoundError(
+        f"No compatible completed 8L cache under {root}. "
+        "Set PC_STATIC_CACHE to the earlier campaign directory."
+    )
+
+
 def _worker(work: Path) -> None:
     if not os.getenv("PBS_JOBID") or os.getenv("PBS_NCPUS") != "32":
         raise RuntimeError("The experiment requires the 32-CPU PBS allocation")
     plan = json.loads((work / "campaign.json").read_text())
     long_path = plan.get("periods") == 8
-    if plan != _design(Path(plan["base"]), work.name, long_path=long_path):
+    expected = _design(Path(plan["base"]), work.name, long_path=long_path)
+    if "cache" in plan:
+        expected = _cached_plan(expected, Path(plan["cache"]))
+    elif long_path and plan.get("encoder") == "ordered":
+        expected["encoder"] = "ordered"
+    if plan != expected:
         raise ValueError("Changed Gadi campaign")
     with (work / "worker.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if not (work / "summary.json").exists():
-            if long_path:
+            if "cache" in plan:
+                from . import island_cached_study
+
+                island_cached_study.run(
+                    work, _inputs_8l(plan), cache=Path(plan["cache"]), threads=32
+                )
+            elif plan.get("encoder") == "ordered":
+                from . import island_ordered_study
+
+                island_ordered_study.run(work, _inputs_8l(plan), threads=32)
+            elif long_path:
                 from . import island_static_transfer
 
                 island_static_transfer.run(work, _inputs_8l(plan), threads=32)
@@ -221,6 +288,9 @@ def _submit(work: Path, plan: dict) -> None:
         jobs.append(job)
         _save(path, jobs)
         env = {"PC_STATIC_WORK": str(work), "PC_STATIC_PARENT": plan["parent"]}
+        walltime = "02:00:00"
+        if plan.get("periods") == 8 and "cache" not in plan:
+            walltime = "04:00:00" if plan.get("encoder") == "ordered" else "08:00:00"
         proc = _pbs(
             [
                 "qsub",
@@ -231,9 +301,7 @@ def _submit(work: Path, plan: dict) -> None:
                 "-l",
                 f"storage=gdata/{project}+scratch/{project}",
                 "-l",
-                "walltime=08:00:00"
-                if plan.get("periods") == 8
-                else "walltime=02:00:00",
+                f"walltime={walltime}",
                 "-N",
                 job["name"],
                 "-o",
@@ -277,6 +345,12 @@ def main():
             "plan-8l",
             "submit-8l",
             "status-8l",
+            "plan-cached",
+            "submit-cached",
+            "status-cached",
+            "plan-ordered",
+            "submit-ordered",
+            "status-ordered",
             "worker",
         ),
     )
@@ -287,10 +361,18 @@ def main():
     runs = Path(
         os.getenv("PC_STATIC_RUNS", Path.cwd().parent / "21cmfast_runs")
     ).resolve()
-    long_path = args.action.endswith("-8l")
-    action = args.action.removesuffix("-8l")
+    action, _, mode = args.action.partition("-")
+    long_path = mode in ("8l", "cached", "ordered")
     if long_path:
-        root = Path(os.getenv("PC_STATIC_8L_ROOT", runs / "pc_static_L256_8L_v1"))
+        original = Path(os.getenv("PC_STATIC_8L_ROOT", runs / "pc_static_L256_8L_v1"))
+        root = original
+        if mode in ("cached", "ordered"):
+            root = Path(
+                os.getenv(
+                    f"PC_STATIC_{mode.upper()}_ROOT",
+                    runs / f"pc_static_{mode}_L256_8L_v1",
+                )
+            )
         angular = Path(os.getenv("PC_ANGULAR_ROOT", runs / "pc_angular_checks_L256_v1"))
         base = angular / COMPLETED_ANGULAR_COMMIT
     else:
@@ -305,6 +387,10 @@ def main():
     if action == "status":
         return _status(work)
     plan = _design(base.resolve(), commit, long_path=long_path)
+    if mode == "cached":
+        plan = _select_cache(plan, original, work)
+    elif mode == "ordered":
+        plan["encoder"] = "ordered"
     if action == "plan":
         sys.stdout.write(json.dumps(plan, indent=2) + "\n")
         return None

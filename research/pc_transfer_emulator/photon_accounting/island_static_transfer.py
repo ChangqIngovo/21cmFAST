@@ -34,7 +34,12 @@ def _encode(source: np.ndarray, capacity: np.ndarray, threads: int) -> network.F
 
 
 def _cache(
-    path: Path, source: np.ndarray, capacity: np.ndarray, threads: int
+    path: Path,
+    source: np.ndarray,
+    capacity: np.ndarray,
+    threads: int,
+    *,
+    read_only: bool = False,
 ) -> network.Field:
     """Keep the six reusable, label-free descriptors across interrupted fits."""
     digest = hashlib.sha256(SCHEMA.encode())
@@ -42,6 +47,8 @@ def _cache(
         digest.update(np.ascontiguousarray(a, dtype=float).tobytes())
     key = digest.hexdigest()
     if not path.exists():
+        if read_only:
+            raise FileNotFoundError(path)
         field = _encode(source, capacity, threads)
         experiment._write(path, key=np.array(key), **vars(field))
         return field

@@ -6,6 +6,8 @@ from the active subset across all fields. The initialization and sampling
 use a local NumPy generator, so seeds are specific to this implementation.
 """
 
+from collections.abc import Callable
+
 import numpy as np
 
 
@@ -74,7 +76,7 @@ def _silu(a):
     return a * sigmoid, sigmoid * (1 + a * (1 - sigmoid))
 
 
-def _gradient(weights, f, loss, smooth=0.0025):
+def _gradient(weights, f, loss, smooth=0.0025, auxiliary: tuple | None = None):
     """Differentiate the weighted smooth absolute error before mass projection."""
     w0, b0, w1, b1, w2, b2 = weights
     h0, d0 = _silu(f @ w0 + b0)
@@ -82,7 +84,14 @@ def _gradient(weights, f, loss, smooth=0.0025):
     pred = (h1 @ w2 + b2).ravel()
     ref, scale, y, weight = loss.T
     delta = ref + scale * pred - y
-    out = (weight * scale * delta / np.hypot(delta, smooth) / len(f))[:, None]
+    if auxiliary is None:
+        out = weight * scale * delta / np.hypot(delta, smooth) / len(f)
+    else:
+        n, derivative = auxiliary
+        out = np.empty_like(pred)
+        out[:n] = weight[:n] * scale[:n] * delta[:n] / np.hypot(delta[:n], smooth) / n
+        out[n:] = scale[n:] * derivative(ref[n:] + scale[n:] * pred[n:])
+    out = out[:, None]
     h1_grad = (out @ w2.T) * d1
     h0_grad = (h1_grad @ w1.T) * d0
     return (
@@ -106,6 +115,7 @@ def fit(
     rate=0.0025,
     smooth=0.0025,
     columns: int = 66,
+    extra_batch: Callable | None = None,
 ):
     """Fit a SiLU residual with AdamW and cosine learning-rate decay.
 
@@ -116,6 +126,9 @@ def fit(
     quadratic to absolute error in xHI units. The returned JSON-compatible
     parameters go directly to island_exposure.correct. The columns
     argument sets the expected feature count and first layer fan-in.
+    Optionally, extra_batch(rng) returns additional active-row indices
+    and a derivative of a joint loss with respect to their predicted xHI.
+    Its samples do not dilute the original absolute-error batch.
     """
     if (
         type(columns) is not int
@@ -138,9 +151,15 @@ def fit(
     params = _initial(rng, width, columns)
     first = [np.zeros_like(p) for p in params]
     second = [np.zeros_like(p) for p in params]
+    extra_rng = np.random.default_rng(seed + 1) if extra_batch is not None else None
     for k in range(1, steps + 1):
         ids = rng.integers(len(f), size=512)
-        grads = _gradient(params, f[ids], loss[ids], smooth=smooth)
+        auxiliary = None
+        if extra_batch is not None:
+            other, derivative = extra_batch(extra_rng)
+            auxiliary = len(ids), derivative
+            ids = np.concatenate((ids, other))
+        grads = _gradient(params, f[ids], loss[ids], smooth=smooth, auxiliary=auxiliary)
         lr = 0.0002 + 0.5 * (rate - 0.0002) * (1 + np.cos(np.pi * (k - 1) / steps))
         # Decoupled weight decay applies to the biases too. Use the rate
         # for the current step, then advance the cosine schedule.

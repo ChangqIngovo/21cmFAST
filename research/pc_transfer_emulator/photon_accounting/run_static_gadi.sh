@@ -27,8 +27,8 @@ if [[ -n ${PC_STATIC_WORK:-} && -n ${PBS_JOBID:-} ]]; then
     exec "$runtime_python" -u -m "$driver" worker --work "$work"
 fi
 
-if (( $# != 1 )) || [[ ! $1 =~ ^(submit|status|plan)(-8l)?$ ]]; then
-    echo 'Usage: bash run_static_gadi.sh {plan|submit|status|plan-8l|submit-8l|status-8l}' >&2
+if (( $# != 1 )) || [[ ! $1 =~ ^(submit|status|plan)(-8l|-cached|-ordered)?$ ]]; then
+    echo 'Usage: bash run_static_gadi.sh {plan|submit|status}[-8l|-cached|-ordered]' >&2
     exit 2
 fi
 module load python3/3.12.1

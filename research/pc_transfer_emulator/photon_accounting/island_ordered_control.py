@@ -1,0 +1,116 @@
+"""Small periodic controls for the 8L onset model, separate from native validation.
+
+Use run on a compute host. These two synthetic source concentrations have
+no halo-mass law. Their difference does not measure the physical fesc slope.
+Labels come from the approximate sparse solver with logarithmic arrival bins.
+"""
+
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+from scipy.ndimage import gaussian_filter
+
+from research.pc_transfer_emulator.gadi_campaign.submit import _save
+
+from . import island_cached_study as study
+from . import island_ordered_model as model
+from . import island_static_experiment as experiment
+from . import island_static_transfer as transfer
+from . import island_trajectory_data as trajectory
+
+
+def _source(index: int, concentration: int, energy: float) -> tuple:
+    rng = np.random.default_rng(6084004 + 17 * index)
+    white = rng.normal(size=(32,) * 3)
+
+    def contrast(width: float) -> np.ndarray:
+        x = gaussian_filter(white, width, mode="wrap")
+        return (x - x.mean()) / x.std()
+
+    long, short = contrast(2.1), contrast(0.65)
+    density = np.exp(0.23 * long + 0.18 * short)
+    density /= density.mean()
+    bias = np.exp(1.3 * long + 0.5 * short)
+    counts = rng.poisson(0.18 * bias / bias.mean())
+    source = counts * (1 + np.maximum(short, 0)) * 0.5 + 0.01 * bias / bias.mean()
+    source *= np.exp(0.45 * long * concentration)
+    source *= energy * density.sum() / source.sum()
+    return source, density
+
+
+def _case(key: tuple) -> tuple:
+    i, concentration, energy = key
+    s, c = _source(i, concentration, energy)
+    refs = []
+    for d in (96, 384):
+        labels = trajectory.sparse_trajectory(
+            s,
+            c,
+            redshift=6.5,
+            box_len=64.0,
+            directions=d,
+            periods=8,
+            stages=(0, 32),
+            memory_mib=450,
+        )
+        refs.append(labels["xhi_stages"][-1])
+    f, rate = model.prepare(s, c)
+    control = model.ordered.prepare(s, c, directions=96, min_fraction=model.FRACTION)
+    return {96: control, 384: f, "rate": rate}, (s, c, *refs)
+
+
+def run(work: Path, *, training_energy: float, workers: int = 4) -> None:
+    """Train on four ICs at one yield and score five new ICs at different yields.
+
+    Parameters
+    ----------
+    work : Path
+        Empty output directory on a compute host.
+    training_energy : float
+        Photons per hydrogen atom for the training cases and the central test pair.
+    workers : int
+        Number of independent single-threaded reference and encoding processes.
+        Set BLAS to one thread per process before running.
+    """
+    if not 0.94 < training_energy < 0.97 or not 1 <= workers <= 8:
+        raise ValueError("Invalid energy or worker count")
+    work.mkdir(parents=True, exist_ok=True)
+    if any(work.iterdir()):
+        raise ValueError("Select an empty control directory")
+    energies = (0.92, 0.94, training_energy, 0.97, 0.98)
+    training = [(i, j, training_energy) for i in range(16, 20) for j in (-1, 1)]
+    testing = [(i, j, e) for i, e in enumerate(energies, 40) for j in (-1, 1)]
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        train = list(pool.map(_case, training))
+        head = model.fit([(states, case[3]) for states, case in train])
+        _save(work / "control_model.json", head)
+        tests = list(pool.map(_case, testing))
+    folds = {}
+    for offset in range(0, len(testing), 2):
+        pairs = {name: {} for name in model.MODES}
+        for arm, (state, case) in zip(
+            experiment.ARMS, tests[offset : offset + 2], strict=True
+        ):
+            for name, (x, audit) in model.predict_all(head, state).items():
+                pairs[name][arm] = study._assess(x, audit, case)
+        folds[str(testing[offset][0])] = {
+            name: {
+                "fields": {arm: study._summary(row) for arm, row in pair.items()},
+                "response": transfer._responses(pair),
+            }
+            for name, pair in pairs.items()
+        }
+    study.save_summary(
+        work,
+        {
+            "schema": "synthetic-ordered-control-v1",
+            "complete": True,
+            "arm_meaning": "falling and rising label lower and higher concentration only",
+            "training": training,
+            "testing": testing,
+            "folds": folds,
+            "aggregate": study.summarize(folds),
+            "full_release_passed": False,
+        },
+    )

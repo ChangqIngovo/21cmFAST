@@ -1,6 +1,7 @@
 """Static 1L and 8L PBS preflight, split isolation and duplicate handling."""
 
 import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -110,8 +111,8 @@ def test_static_missing_checkpoint(tmp_path):
         driver._design(base, "revision")
 
 
-@pytest.mark.parametrize("periods", [1, 8])
-def test_static_single_allocation(tmp_path, monkeypatch, periods):
+@pytest.mark.parametrize(("periods", "cached"), [(1, False), (8, False), (8, True)])
+def test_static_single_allocation(tmp_path, monkeypatch, periods, cached: bool):
     """Rerunning submit neither duplicates a live job nor repeats a completed one."""
     work = tmp_path / "revision"
     script = Path(__file__).with_name("run_static_gadi.sh").read_text()
@@ -126,7 +127,8 @@ def test_static_single_allocation(tmp_path, monkeypatch, periods):
     def fake_pbs(args, **kw):
         assert args[:5] == ["qsub", "-m", "n", "-P", "demo77"]
         assert "storage=gdata/demo77+scratch/demo77" in args
-        assert ("walltime=08:00:00" if periods == 8 else "walltime=02:00:00") in args
+        expected = "08:00:00" if periods == 8 and not cached else "02:00:00"
+        assert f"walltime={expected}" in args
         assert kw["input"] == script
         assert not any("depend" in value for value in args)
         jobs.append(args)
@@ -134,6 +136,8 @@ def test_static_single_allocation(tmp_path, monkeypatch, periods):
 
     monkeypatch.setattr(driver, "_pbs", fake_pbs)
     plan = {"parent": "existing", "periods": periods}
+    if cached:
+        plan["cache"] = "old"
     driver._submit(work, plan)
     driver._submit(work, plan)
     monkeypatch.setattr(driver, "current_job", lambda _: None)
@@ -240,3 +244,158 @@ def test_static_8l_status_separate(tmp_path, monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out)["directory"] == str(
         tmp_path / "pc_static_L256_8L_v1/the-commit"
     )
+
+
+def _cache(folder: Path, plan: dict, modified: int) -> Path:
+    """Build an earlier encoder campaign without any real array files."""
+    folder.mkdir(parents=True)
+    driver._save(folder / "campaign.json", {**plan, "commit": folder.name})
+    summary = {
+        "complete": True,
+        "schema": driver.CACHE_SCHEMA,
+        "periods": 8,
+        "encoder_directions": 96,
+        "reference_directions": 384,
+        "teacher_doses": 32,
+        "redshift": 6.5,
+        "all_training_encodings_converged": True,
+        "full_release_passed": False,
+    }
+    driver._save(folder / "summary.json", summary)
+    os.utime(folder / "summary.json", (modified, modified))
+    for case in plan["cases"]:
+        path = folder / f"features_{case['seed']}_{case['arm']}.npz"
+        path.write_bytes(b"placeholder")
+    return folder
+
+
+def test_cache_discovery(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Skip incompatible caches, honor a pin and never fall back on explicit errors."""
+    plan = driver._design(_fixture(tmp_path, long_path=True), "current", long_path=True)
+    source = tmp_path / "source"
+    work = tmp_path / "work"
+    work.mkdir()
+    first = _cache(source / "first", plan, 1)
+    second = _cache(source / "second", plan, 2)
+    _cache(source / "wrong", {**plan, "matched": "other"}, 3)
+    partial = _cache(source / "partial", plan, 4)
+    next(partial.glob("features_*.npz")).write_bytes(b"")
+    monkeypatch.delenv("PC_STATIC_CACHE", raising=False)
+    selected = driver._select_cache(plan, source, work)
+    assert selected["cache"] == str(second)
+    driver._save(work / "campaign.json", selected)
+    _cache(source / "later", plan, 5)
+    assert driver._select_cache(plan, source, work) == selected
+    monkeypatch.setenv("PC_STATIC_CACHE", str(first))
+    assert driver._select_cache(plan, source, work)["cache"] == str(first)
+    monkeypatch.setenv("PC_STATIC_CACHE", str(partial))
+    with pytest.raises(FileNotFoundError, match="empty feature"):
+        driver._select_cache(plan, source, work)
+    driver._save(partial / "summary.json", {"complete": False})
+    with pytest.raises(ValueError, match="incompatible 8L summary"):
+        driver._select_cache(plan, source, work)
+
+
+def test_cache_dispatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    """Use the same paired teachers, a separate output and only the cached worker."""
+    base = _fixture(tmp_path, long_path=True)
+    plan = driver._design(base, "current", long_path=True)
+    source = tmp_path / "earlier"
+    folder = _cache(source / "old", plan, 1)
+    work = tmp_path / "new" / "current"
+    monkeypatch.setenv("PC_STATIC_8L_ROOT", str(source))
+    monkeypatch.setenv("PC_STATIC_CACHED_ROOT", str(work.parent))
+    monkeypatch.setenv("PC_ANGULAR_ROOT", str(tmp_path))
+    monkeypatch.delenv("PC_STATIC_CACHE", raising=False)
+    monkeypatch.setattr(driver.subprocess, "check_output", lambda *a, **k: "current")
+    monkeypatch.setattr(driver.sys, "argv", ["driver", "plan-cached"])
+    driver.main()
+    cached = json.loads(capsys.readouterr().out)
+    assert cached == {**plan, "cache": str(folder)}
+    assert not work.exists()
+    work.mkdir(parents=True)
+    driver._save(work / "campaign.json", cached)
+    monkeypatch.setenv("PBS_JOBID", "test")
+    monkeypatch.setenv("PBS_NCPUS", "32")
+    monkeypatch.setattr(driver, "_inputs_8l", lambda config: config["cases"])
+
+    def run(output: Path, cases: list, *, cache: Path, threads: int) -> None:
+        assert output == work
+        assert cases == plan["cases"]
+        assert cache == folder
+        assert threads == 32
+        driver._save(work / "summary.json", {"complete": True})
+
+    monkeypatch.setattr(
+        driver.sys.modules[driver.__package__],
+        "island_cached_study",
+        SimpleNamespace(run=run),
+        raising=False,
+    )
+    driver._worker(work)
+    assert json.loads(capsys.readouterr().out)["complete"]
+    monkeypatch.setattr(driver.sys, "argv", ["driver", "status-cached"])
+    driver.main()
+    status = json.loads(capsys.readouterr().out)
+    assert status["directory"] == str(work)
+    assert status["summary"]["complete"]
+
+
+def test_ordered_dispatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    """Dispatch the paired 8L study independently of any static feature cache."""
+    base = _fixture(tmp_path, long_path=True)
+    plan = driver._design(base, "revision", long_path=True)
+    monkeypatch.setenv("PC_STATIC_RUNS", str(tmp_path))
+    monkeypatch.setenv("PC_ANGULAR_ROOT", str(tmp_path))
+    monkeypatch.setenv("PC_STATIC_PROJECT", "demo77")
+    monkeypatch.setenv("PC_STATIC_CACHE", str(tmp_path / "absent"))
+    monkeypatch.delenv("PC_STATIC_ORDERED_ROOT", raising=False)
+    monkeypatch.setattr(driver.subprocess, "check_output", lambda *a, **k: "revision")
+
+    def invoke(action: str) -> dict:
+        monkeypatch.setattr(driver.sys, "argv", ["driver", f"{action}-ordered"])
+        driver.main()
+        return json.loads(capsys.readouterr().out)
+
+    assert invoke("status")["directory"] == str(
+        tmp_path / "pc_static_ordered_L256_8L_v1/revision"
+    )
+    work = tmp_path / "custom" / "revision"
+    monkeypatch.setenv("PC_STATIC_ORDERED_ROOT", str(work.parent))
+    assert invoke("plan") == {**plan, "encoder": "ordered"}
+    assert not work.exists()
+    jobs = []
+
+    def submit(args: list, **kwargs: object) -> SimpleNamespace:
+        assert args[:3] == ["qsub", "-m", "n"]
+        assert "walltime=04:00:00" in args
+        assert not any("depend" in arg for arg in args)
+        jobs.append(args)
+        return SimpleNamespace(returncode=0, stdout="12345.gadi-pbs")
+
+    monkeypatch.setattr(driver, "_pbs", submit)
+    assert invoke("submit")["directory"] == str(work)
+    assert len(jobs) == 1
+    monkeypatch.setenv("PBS_JOBID", "test")
+    monkeypatch.setenv("PBS_NCPUS", "32")
+    monkeypatch.setattr(driver, "_inputs_8l", lambda config: config["cases"])
+
+    def run(output: Path, cases: list, *, threads: int) -> None:
+        assert output == work
+        assert cases == plan["cases"]
+        assert threads == 32
+        driver._save(output / "summary.json", {"complete": True})
+
+    monkeypatch.setattr(
+        driver.sys.modules[driver.__package__],
+        "island_ordered_study",
+        SimpleNamespace(run=run),
+        raising=False,
+    )
+    driver._worker(work)
+    assert json.loads(capsys.readouterr().out)["complete"]
+    assert invoke("status")["summary"]["complete"]
