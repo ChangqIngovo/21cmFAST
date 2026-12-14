@@ -1545,3 +1545,19 @@ raw errors of 0.615%/1.115%. Sparse 8L384 changed zero mask grids
 and differed by MAE 1.443e-5/1.003e-5. The numbers in each pair follow
 negative/positive synthetic concentration. The candidate agreement with
 a fixed discretization is tighter than several reference refinements.
+
+### PBS controller recovery for the e21b8203 campaign
+
+The reported restart reached a stored attempt without a job ID before
+it issued any new qsub. The original qsub outcome is unknown. The old
+controller rejected an empty qselect result even on explicit retry.
+The recovery controller pins the original campaign and worker revision
+with `retry --work`, reattaches a unique active job, or retains the old
+attempt as inactive after two successful empty owner/name checks five
+seconds apart. It stops on query errors and ambiguous replies. It also
+records qsub diagnostics and can recover an accepted job after a lost
+reply. No scientific settings, outputs or thresholds changed.
+
+All 63 local validation tests passed, including 18 controller tests
+with simulated PBS responses. Live Gadi submission and the original
+server response have not been verified here.

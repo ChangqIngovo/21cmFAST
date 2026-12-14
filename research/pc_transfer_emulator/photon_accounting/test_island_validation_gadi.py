@@ -74,7 +74,167 @@ def test_uncertain_submission_fails_closed(monkeypatch, campaign):
         gadi._dispatch(work, plan, 2, "script")
     with pytest.raises(RuntimeError, match="uncertain"):
         gadi._dispatch(work, plan, 2, "script")
+    assert calls == ["qsub", "qselect", "qselect"]
+
+
+@pytest.mark.parametrize("timeout", [True, False])
+def test_qsub_lost_id_can_reattach(monkeypatch, campaign, timeout):
+    """Recover the freshly submitted job without issuing a second qsub."""
+    work, plan = campaign
+    calls = []
+
+    def fake(argv, **kwargs):
+        calls.append(argv[0])
+        if argv[0] == "qselect":
+            return subprocess.CompletedProcess(argv, 0, "369.gadi-pbs", "")
+        if timeout:
+            raise subprocess.TimeoutExpired(argv, 60)
+        return subprocess.CompletedProcess(argv, 0, "Job submitted", "")
+
+    monkeypatch.setattr(gadi, "_pbs", fake)
+    assert gadi._dispatch(work, plan, 1, "script") == 1
     assert calls == ["qsub", "qselect"]
+    record = json.loads((work / "jobs.json").read_text())["attempts"][0]
+    assert record["job_id"] == "369.gadi-pbs"
+
+
+def test_record_both_submission_streams(monkeypatch, campaign):
+    """A rejected submission should retain site diagnostics."""
+    work, plan = campaign
+
+    def fake(argv, **kwargs):
+        assert argv[0] == "qsub"
+        return subprocess.CompletedProcess(argv, 1, "site message", "request denied")
+
+    monkeypatch.setattr(gadi, "_pbs", fake)
+    with pytest.raises(RuntimeError, match=r"site message.*request denied"):
+        gadi._dispatch(work, plan, 8, "script")
+    assert len(json.loads((work / "jobs.json").read_text())["attempts"]) == 1
+
+
+def _pending(work):
+    name = "pv82cf2f31465c"
+    record = {"name": name, "log": str(work / "logs" / f"{name}.log")}
+    gadi._save(work / "jobs.json", {"attempts": [record]})
+    return record
+
+
+def test_retry_missing_reply(monkeypatch, campaign):
+    """Resolve the e21 interruption only on explicit retry after two clean probes."""
+    work, plan = campaign
+    old = _pending(work)
+    done = work / "results" / "a.json"
+    done.write_text("completed")
+    calls = []
+
+    def fake(argv, **kwargs):
+        calls.append(argv[0])
+        if argv[0] == "qselect":
+            assert argv[argv.index("-N") + 1] == old["name"]
+            assert argv[argv.index("-u") + 1] == "sz4640"
+            return subprocess.CompletedProcess(argv, 0, "", "")
+        assert kwargs["env"]["PC_VALIDATION_WORK"] == str(work)
+        return subprocess.CompletedProcess(
+            argv, 0, f"Queue notice\n{len(calls)}.gadi-pbs\n", ""
+        )
+
+    monkeypatch.setenv("USER", "sz4640")
+    monkeypatch.setattr(gadi, "_pbs", fake)
+    monkeypatch.setattr(gadi.time, "sleep", lambda _: None)
+    assert gadi._dispatch(work, plan, 8, "script", retry=True) == 2
+    assert calls == ["qselect", "qselect", "qsub", "qsub"]
+    jobs = json.loads((work / "jobs.json").read_text())["attempts"]
+    assert jobs[0]["name"] == old["name"]
+    assert jobs[0]["ended"]
+    assert [j["job_id"] for j in jobs[1:]] == ["3.gadi-pbs", "4.gadi-pbs"]
+    assert done.read_text() == "completed"
+    monkeypatch.setattr(gadi, "_live", lambda _: True)
+    assert gadi._dispatch(work, plan, 8, "script") == 2
+    assert calls.count("qsub") == 2
+
+
+@pytest.mark.parametrize(
+    ("rc", "out", "err"),
+    [
+        (1, "", "server unavailable"),
+        (0, "", "server warning"),
+        (0, "100.pbs\n200.pbs", ""),
+        (0, "unexpected", ""),
+    ],
+)
+def test_retry_does_not_guess(monkeypatch, campaign, rc, out, err):
+    """Failed, ambiguous or malformed qselect does not allow another qsub."""
+    work, plan = campaign
+    old = _pending(work)
+    calls = []
+
+    def fake(argv, **kwargs):
+        calls.append(argv[0])
+        return subprocess.CompletedProcess(argv, rc, out, err)
+
+    monkeypatch.setattr(gadi, "_pbs", fake)
+    with pytest.raises(RuntimeError, match="qselect") as info:
+        gadi._dispatch(work, plan, 8, "script", retry=True)
+    assert (err or out.splitlines()[0]) in str(info.value)
+    assert calls == ["qselect"]
+    assert json.loads((work / "jobs.json").read_text())["attempts"] == [old]
+
+
+def test_reappearing_job(monkeypatch, campaign):
+    """An accepted job can become visible on the second query."""
+    work, plan = campaign
+    _pending(work)
+    replies = iter(["", "1099.gadi-pbs"])
+
+    def fake(argv, **kwargs):
+        assert argv[0] == "qselect"
+        return subprocess.CompletedProcess(argv, 0, next(replies), "")
+
+    monkeypatch.setattr(gadi, "_pbs", fake)
+    monkeypatch.setattr(gadi.time, "sleep", lambda _: None)
+    monkeypatch.setattr(gadi, "_live", lambda job: job == "1099.gadi-pbs")
+    assert gadi._dispatch(work, plan, 1, "script", retry=True) == 1
+    assert (
+        json.loads((work / "jobs.json").read_text())["attempts"][0]["job_id"]
+        == "1099.gadi-pbs"
+    )
+
+
+def test_existing_campaign_script(monkeypatch, tmp_path):
+    """An updated launcher reuses the previous directory and pinned PBS script."""
+    repo = tmp_path / "checkout"
+    repo.mkdir()
+    runs = tmp_path / "runs"
+    old = "e" * 40
+    work = runs / gadi.FAMILY / old
+    monkeypatch.setattr(gadi.data, "design", lambda _: {"parent": "runtime"})
+    plan = gadi._design(runs, old)
+    gadi._init(work, plan)
+    monkeypatch.setattr(gadi, "_runs", lambda: runs)
+    commands = []
+
+    def git(*args):
+        commands.append(args)
+        return {"branch": gadi.BRANCH, "rev-parse": "b" * 40, "show": "script"}.get(
+            args[0], ""
+        )
+
+    def dispatch(dest, manifest, lanes, script, *, retry):
+        assert retry
+        assert dest == work
+        assert manifest == plan
+        assert script == "script\n"
+        return 0
+
+    monkeypatch.setattr(gadi, "_git", git)
+    monkeypatch.setattr(gadi, "_dispatch", dispatch)
+    monkeypatch.setattr(gadi.sys, "argv", ["driver", "retry", "--work", str(work)])
+    gadi.main()
+    assert ("show", f"{old}:{gadi.SCRIPT}") in commands
+    assert ("merge-base", "--is-ancestor", old, "b" * 40) in commands
+    monkeypatch.setattr(gadi.sys, "argv", ["driver", "retry", "--work", str(repo)])
+    with pytest.raises(ValueError, match="campaign"):
+        gadi.main()
 
 
 def test_worker_lease_and_results(monkeypatch, campaign):

@@ -6,6 +6,7 @@ Only the worker imports the solver, emulator, evaluation and report modules.
 
 import argparse
 import fcntl
+import getpass
 import json
 import os
 import re
@@ -86,17 +87,111 @@ def _init(work: Path, plan: dict) -> None:
             _save(manifest, plan)
 
 
-def _reconcile(record: dict) -> str:
+def _user() -> str:
+    return os.getenv("USER") or getpass.getuser()
+
+
+def _lookup(name: str) -> str | None:
+    """Distinguish a successful empty PBS selection from a failed query."""
+    check = _pbs(["qselect", "-u", _user(), "-N", name])
+    job = check.stdout.strip()
+    if check.returncode or check.stderr.strip() or (job and not JOB_ID.fullmatch(job)):
+        raise RuntimeError(
+            f"Uncertain qselect result for {name} (exit {check.returncode}): "
+            f"stdout={job!r} stderr={check.stderr.strip()!r}. No replacement submitted."
+        )
+    return job or None
+
+
+def _reconcile(record: dict, *, retry: bool) -> str | None:
     if "job_id" in record:
         return record["job_id"]
-    check = _pbs(["qselect", "-N", record["name"]])
-    job = check.stdout.strip()
-    if check.returncode or not JOB_ID.fullmatch(job):
+    name = record["name"]
+    if record.get("error"):
+        _log(f"Previous qsub diagnostic for {name}: {record['error']}")
+    job = _lookup(name)
+    if not job and retry:
+        # Allow for propagation of an interrupted qsub. Keep the same
+        # campaign lock until the replacement attempt is persisted.
+        time.sleep(5)
+        job = _lookup(name)
+        if not job:
+            record.update(
+                ended=True,
+                recovery="absent from two successful qselect queries",
+                checked_at=time.time(),
+            )
+            _log(
+                f"No active PBS job named {name} on either check. Saved the old attempt."
+            )
+            return None
+    if not job:
         raise RuntimeError(
-            f"Submission uncertain for {record['name']}. Inspect PBS before retrying."
+            f"Submission uncertain for {name}. No matching active job. "
+            "Use retry on this campaign to verify absence before replacing it."
         )
     record["job_id"] = job
     return job
+
+
+def _submitted_id(stdout: str) -> str | None:
+    """Accept a unique standalone PBS ID even when qsub also prints a notice."""
+    answer = stdout.strip()
+    if JOB_ID.fullmatch(answer):
+        return answer
+    ids = [s.strip() for s in answer.splitlines() if JOB_ID.fullmatch(s.strip())]
+    return ids[0] if len(ids) == 1 and "." in ids[0] else None
+
+
+def _submit_one(
+    work: Path, plan: dict, script: str, record: dict, history: dict
+) -> str:
+    """Persist a missing reply before attempting a name-based lookup."""
+    name = record["name"]
+    path = work / "jobs.json"
+    env = {
+        "PC_VALIDATION_WORK": str(work),
+        "PC_VALIDATION_PARENT": plan["parent"],
+        "PC_VALIDATION_NAME": name,
+    }
+    try:
+        p = _pbs(
+            [
+                "qsub",
+                "-P",
+                "qp00",
+                "-m",
+                "n",
+                "-N",
+                name,
+                "-o",
+                record["log"],
+                "-v",
+                ",".join(env),
+            ],
+            input=script,
+            env={**os.environ, **env},
+        )
+    except subprocess.TimeoutExpired as exc:
+        record["error"] = str(exc)
+        _save(path, history)
+        job_id = _lookup(name)
+        if not job_id:
+            raise
+    else:
+        job_id = _submitted_id(p.stdout)
+        if p.returncode or not job_id:
+            record["error"] = (
+                f"exit {p.returncode}, stdout={p.stdout.strip()!r}, stderr={p.stderr.strip()!r}"
+            )
+            _save(path, history)
+            if p.returncode or not (job_id := _lookup(name)):
+                raise RuntimeError(
+                    f"qsub rejected or uncertain for {name}: {record['error']}. Check the cause before retry."
+                )
+    if "error" in record:
+        record["recovered_reply"] = record.pop("error")
+    return job_id
 
 
 def _dispatch(
@@ -113,7 +208,9 @@ def _dispatch(
         for record in jobs:
             if record.get("ended"):
                 continue
-            job = _reconcile(record)
+            job = _reconcile(record, retry=retry)
+            if job is None:
+                continue
             if _live(job):
                 live.append(job)
             elif (work / "receipts" / (record["name"] + ".json")).exists():
@@ -123,7 +220,7 @@ def _dispatch(
         _save(path, history)
         failures = list((work / "failures").glob("*.json"))
         if retry:
-            if live:
+            if live and (missing or failures):
                 raise RuntimeError("Wait for all workers to exit before retry")
             for marker in failures:
                 marker.rename(
@@ -145,37 +242,23 @@ def _dispatch(
         )
         # A report writer can die after the very last atomic result. Allow
         # explicit recovery by a single compute worker, even with no cases left.
-        if retry and not remaining:
+        if (
+            retry
+            and not remaining
+            and not live
+            and (missing or failures or not (work / "summary.json").is_file())
+        ):
             remaining = 1
         for _ in range(len(live), min(lanes, remaining)):
             name = "pv" + uuid.uuid4().hex[:12]
-            record = {"name": name, "log": str(work / "logs" / (name + ".log"))}
+            record = {
+                "name": name,
+                "log": str(work / "logs" / (name + ".log")),
+                "started_at": time.time(),
+            }
             jobs.append(record)
             _save(path, history)
-            env = f"PC_VALIDATION_WORK={work},PC_VALIDATION_PARENT={plan['parent']},PC_VALIDATION_NAME={name}"
-            p = _pbs(
-                [
-                    "qsub",
-                    "-P",
-                    "qp00",
-                    "-m",
-                    "n",
-                    "-N",
-                    name,
-                    "-o",
-                    record["log"],
-                    "-v",
-                    env,
-                ],
-                input=script,
-            )
-            if p.returncode or not JOB_ID.fullmatch(p.stdout.strip()):
-                record["error"] = p.stderr.strip() or p.stdout.strip()
-                if p.returncode and not p.stdout.strip():
-                    record["ended"] = True
-                _save(path, history)
-                raise RuntimeError(f"qsub rejected or uncertain: {record}")
-            record["job_id"] = p.stdout.strip()
+            record["job_id"] = _submit_one(work, plan, script, record, history)
             live.append(record["job_id"])
             _save(path, history)
             _log(f"Submitted {live[-1]}  {name}")
@@ -267,12 +350,18 @@ def _status(work: Path, plan: dict, *, verbose: bool = True) -> None:
             for job in json.loads((work / "jobs.json").read_text())["attempts"]:
                 if not job.get("ended"):
                     _log(job["name"], job.get("job_id", "unknown"), job["log"])
+                    if job.get("error"):
+                        _log(job["error"])
         if (work / "overview.txt").is_file():
             _log((work / "overview.txt").read_text())
 
 
 def _git(*args: str) -> str:
     return subprocess.check_output(["git", *args], text=True).strip()
+
+
+def _runs() -> Path:
+    return Path("/g/data/qp00") / _user() / "21cmfast_runs"
 
 
 def main() -> None:
@@ -299,27 +388,36 @@ def main() -> None:
         )
         return
     revision = _git("rev-parse", "HEAD")
-    runs = Path("/g/data/qp00") / os.environ["USER"] / "21cmfast_runs"
+    runs = _runs()
     work = (args.work or runs / FAMILY / revision).resolve()
     if args.action == "status":
         _status(work, json.loads((work / "campaign.json").read_text()))
         return
-    if (
-        args.work
-        or _git("branch", "--show-current") != BRANCH
-        or _git(
-            "status",
-            "--porcelain",
-            "--untracked-files=no",
-            "--",
-            "research",
-            "tools/validate_lagrangian_slope.py",
-        )
+    if _git("branch", "--show-current") != BRANCH or _git(
+        "status",
+        "--porcelain",
+        "--untracked-files=no",
+        "--",
+        "research",
+        "tools/validate_lagrangian_slope.py",
     ):
         raise ValueError(
             f"Submit from a clean {BRANCH} checkout at the intended revision"
         )
+    if args.work:
+        if (
+            work.parent != (runs / FAMILY).resolve()
+            or not re.fullmatch(r"[0-9a-f]{40}", work.name)
+            or not (work / "campaign.json").is_file()
+        ):
+            raise ValueError(
+                f"Expected an existing validation campaign under {runs / FAMILY}"
+            )
+        _git("merge-base", "--is-ancestor", work.name, revision)
+        revision = work.name
     plan = _design(runs, revision)
+    if args.work and plan != json.loads((work / "campaign.json").read_text()):
+        raise ValueError(f"Existing campaign differs from the pinned design at {work}")
     _log(
         f"288 physical fields, {len(plan['cases']) - 144} synthetic pairs. Output: {work}"
     )

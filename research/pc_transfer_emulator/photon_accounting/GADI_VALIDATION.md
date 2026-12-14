@@ -46,8 +46,16 @@ bash "$v" plan
   Execution failures stop new admissions. Check `failures/`, `logs/` and
   `jobs.json`. After resolving the cause and waiting for all workers to end,
   `bash "$v" retry` archives failure markers and restarts unfinished cases.
-  If a qsub outcome cannot be uniquely matched by job name, the controller
-  refuses to duplicate it. Check the queue and job history before intervening.
+  A missing qsub reply triggers an owner and job name lookup. Only an
+  explicit `retry` can retire an unresolved attempt, after two successful
+  empty selections five seconds apart. A live match is reattached. A
+  failed, malformed or ambiguous query stops submission. The controller
+  retains the original entry in `jobs.json`.
+- To recover an existing campaign after a controller update, use its
+  absolute directory, e.g. `bash "$v" retry --work "$D"`. Keep using
+  `--work "$D"` for that campaign on subsequent calls. The launcher checks
+  the ancestor commit and manifest and submits the original PBS script
+  and numerical code. Omitting the directory selects HEAD's own campaign.
 - Running `status --work /absolute/path/to/revision` after switching versions
   reads an earlier campaign. Status displays the most recent published
   summary, which may lag individual atomic results.
