@@ -97,13 +97,23 @@ def _capped_odds(
     if desired >= available:
         return upper.copy()
 
+    # Near full capacity, subtracting two sums of order available can
+    # erase the sign at either end of the bracket. Solve the same equation
+    # for the unfilled mass, using 1 - expit(t) = expit(-t).
+    deficit = available - desired
+    near_cap = deficit <= np.sqrt(np.finfo(float).eps) * available
+
     def residual(shift: float) -> float:
+        if near_cap:
+            return float(deficit - np.sum(weights * expit(-(logits + shift))))
         return float(np.sum(weights * expit(logits + shift)) - desired)
 
-    uniform = np.log(desired) - np.log(available - desired)
+    uniform = np.log(desired) - np.log(deficit)
     low = uniform - float(logits.max()) - 1
     high = uniform - float(logits.min()) + 1
     shift = brentq(residual, low, high, xtol=1e-14, rtol=1e-15)
+    if near_cap:
+        return upper - upper * expit(-(logits + shift))
     return upper * expit(logits + shift)
 
 

@@ -9,6 +9,22 @@ from scipy.special import logit
 from . import island_front_model as front
 
 
+def test_capped_odds_near_upper_limit() -> None:
+    """Preserve the mass and local bounds near the last representable bin."""
+    rng = np.random.default_rng(8302)
+    capacity = rng.uniform(0.3, 2, 4096)
+    upper = rng.uniform(0.8, 1.0, capacity.size)
+    logits = rng.uniform(-25, 25, capacity.size)
+    limit = np.average(upper, weights=capacity)
+    for deficit in (np.spacing(limit), 1e-13, 1e-9, 1e-6):
+        target = limit - deficit
+        x = front._capped_odds(logits, upper, capacity, target)
+        assert ((x >= 0) & (x <= upper)).all()
+        np.testing.assert_allclose(
+            np.average(x, weights=capacity), target, atol=1e-15, rtol=0.0
+        )
+
+
 def test_bounded_odds_mass_and_sensitivity() -> None:
     """A fixed odds shift keeps extremes less sensitive than the transition."""
     p = np.array([0.02, 0.5, 0.98, 0.6])

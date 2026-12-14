@@ -1513,3 +1513,35 @@ Local verification ran 198 targeted tests covering the new validation
 modules, frozen predictors, path and angular controls, native restart,
 scoring and mocked PBS lifecycle. Ruff and both shell syntax checks
 passed. No user queue was modified in local tests.
+
+### Follow-up on 87ac333a — nearly neutral projection
+
+An extra uniform 8³ endpoint probe at z = 20 and yield 0.0001 failed
+with an unbracketed Brent root. Subtracting two total neutral masses
+near the local upper bound erased the sign of the endpoint residual.
+The projection now solves for the unfilled mass via expit(−t) near
+that limit. This retains the target mass, original bounds and ledger
+tolerance. The regression failed before the change and passed after it.
+The expanded targeted suite passed 213 tests. A separate ten-case
+nonuniform 8³ stress test with float32 sources, z = 20 to 3 and yields
+from 0 to 6 returned finite forecasts for all seven modes. Its largest
+reported photon residual was 2.231e-12.
+
+Re-scoring both synthetic IC 8301 arms against locally computed 16³
+native 8L, 32-dose 96/384 labels after the fix reproduced the previous
+MAEs exactly. The v4 candidate passed 2/2 coevals and the concentration
+response. MAE was 5.342e-5, worst primary raw and normalized errors
+were 0.02755% and 0.03507%, and 6/6 stable islands were recovered with
+zero misses and false islands. The unbalanced carryAllExpanded base
+gave the same island counts and practically identical MAE. The
+direct-only NN missed 15 islands, with MAE 0.08727. The local fluence
+inversions above remain unresolved. No L256 pass follows from this pair.
+
+For the same IC 8301 pair, 96 directions changed 24/62 mask grids and
+4L at 384 directions changed 15/35 relative to the native 8L384
+32-dose reference. Both comparisons failed the primary power test in
+both arms. Doubling to 64 doses changed 3/4 mask grids, with all-shell
+raw errors of 0.615%/1.115%. Sparse 8L384 changed zero mask grids
+and differed by MAE 1.443e-5/1.003e-5. The numbers in each pair follow
+negative/positive synthetic concentration. The candidate agreement with
+a fixed discretization is tighter than several reference refinements.

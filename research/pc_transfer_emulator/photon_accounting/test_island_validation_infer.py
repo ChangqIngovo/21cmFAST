@@ -13,6 +13,19 @@ from . import island_validation_infer as infer
 from .test_island_ordered_model import _inputs
 
 
+@pytest.mark.parametrize("energy", [0.0, 1.0e-4, 0.0001312, 1.0e-3, 2.0])
+def test_high_z_near_fully_neutral_projection(energy: float) -> None:
+    """A near-cap mass projection must stay bracketed for all frozen modes."""
+    c = np.ones((8,) * 3)
+    s = energy * c
+    pred = infer.predict_all(s, c, redshift=20.0, box_len=16.0)
+    for x, audit in pred.values():
+        assert np.isfinite(x).all()
+        assert np.all((x >= 0.0) & (x <= 1.0))
+        assert audit["relative_photon_residual"] < 1.0e-9
+        json.dumps(audit, allow_nan=False)
+
+
 def test_frozen_models_and_shared_graphs(monkeypatch):
     """Match the original calibration routines, including the v4 projection."""
     s, c = _inputs(925)
