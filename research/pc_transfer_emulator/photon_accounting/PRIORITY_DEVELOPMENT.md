@@ -1470,3 +1470,46 @@ same static features is unlikely to separate this pair. The next model
 should expose time-resolved directional fluence or chord-column
 statistics before activation, while retaining the current conservative
 topology candidate as the release baseline.
+
+## 2026-12-14 — Frozen v4 physical validation campaign
+
+Prepared the [Gadi matrix and recovery guide](GADI_VALIDATION.md) on
+parent `8ae81c4c73a6937d66ee5c90bec5e96a9cc18546`. Its 144 L256 pairs and
+12 synthetic pairs are a test plan. No new Gadi measurements are included
+here. The 48 coevals use the original budget-matched inputs for the three
+physical seeds. These are transfer tests of the frozen 32³, z = 6.5 model.
+The event optical depths and local bound now follow the actual coeval
+geometry. Shared graphs, direct NN and no-NN controls are timed separately.
+The existing v4 weights and reports are unchanged.
+
+The separate `direct_32_z65_v1.json` has SHA256
+`ff0fe8a77daf990be6048366b89cbd6c56664a6dd8805bc84c94eda3a26be09a`.
+The 1800-step direct fit reproduced these weights on both concentration
+arms of ICs 16–27. Replaying archived sparse IC 346 at yield 0.92
+reproduced all ten previously recorded MAEs for five graph variants.
+The seven shared predictions took 22.97 and 28.34 seconds on that local
+32³ pair. These are regression timings.
+
+Two separate z = 6.5, 8³ local pipeline checks used 8L, 32 doses,
+96/384 directions and yield 0.9551535. On sparse IC 7700 and native
+IC 7703 the balanced candidate passed 2/2 fields each, with 1/1 and
+2/2 stable islands respectively, no misses or false islands and mean
+MAEs 6.3695e-5 and 5.4703e-5. Three stable islands cannot establish
+large-box accuracy. The direct control passed 0/2 fields on each pair.
+
+On an independent 16³ synthetic pair (IC 8301, same yield) both v4
+fluence probes contracted but failed the pre-existing 1e-9 gridwise
+monotonicity check. Increasing the source normalization through
+0.999, 0.99999, 1, 1.00001 and 1.001 produced 95 and 30 reversing
+grids. The maximum increases were 2.3721e-4 and 5.0694e-7 in xHI.
+Peak relative ledger residual was 1.671e-16. Repeat predictions were
+identical and periodic translations and axis swaps changed zero masks.
+The new report exposes these fluence failures separately from the
+unaltered field and pair gates. The synthetic arms vary concentration.
+Physical slope, resolution transfer and real large-box performance
+remain open.
+
+Local verification ran 198 targeted tests covering the new validation
+modules, frozen predictors, path and angular controls, native restart,
+scoring and mocked PBS lifecycle. Ruff and both shell syntax checks
+passed. No user queue was modified in local tests.

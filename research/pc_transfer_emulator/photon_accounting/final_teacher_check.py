@@ -15,6 +15,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from itertools import product
 from pathlib import Path
 
@@ -79,8 +80,9 @@ def _solve_doses(
     folded: bool = False,
     retain_doses: tuple[int, ...] = (),
     stop_after: int | None = None,
+    deadline: float | None = None,
 ) -> tuple:
-    """Advance all doses and optionally archive specified completed exposure checkpoints."""
+    """Advance exposures, optionally stopping before a new dose at a Unix deadline."""
     periods, directions, doses = settings
     stop = doses if stop_after is None else stop_after
     if type(stop) is not int or not 1 <= stop <= doses:
@@ -116,6 +118,8 @@ def _solve_doses(
     capacity = c if copies == 1 else np.tile(c, shape)
     cells = len(c)
     for step in range(state["completed"], stop):
+        if deadline is not None and time.time() >= deadline:
+            raise TimeoutError(f"Paused after dose {step}/{doses} at {work}")
         # The monolithic solver thresholds each dose against the original
         # neutral inventory. Its one-dose entry point uses the current inventory.
         # Rescale its tolerance so the absolute stopping count stays identical.
@@ -230,6 +234,7 @@ def _run_settings(
     settings: tuple[int, int, int],
     *,
     folded: bool = False,
+    deadline: float | None = None,
 ) -> None:
     folder = matched / "native" / f"fid_{slope}" / f"seed{seed}" / f"z{z:g}"
     match = native.read_match(folder)
@@ -282,6 +287,7 @@ def _run_settings(
             out,
             identity,
             folded=folded,
+            deadline=deadline,
         )
         if variant == "production":
             result["max_abs_archived_mean_error"] = max(

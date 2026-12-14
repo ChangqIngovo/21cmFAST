@@ -2,7 +2,7 @@
 
 This compressed forward model updates each site's membership at most once.
 Pre-activation leakage and the final optically thin tail are approximate.
-It uses 32 exposure bins, z=6.5 and 2 cMpc grids. The NN and projection
+It uses 32 exposure bins and defaults to z=6.5 and 2 cMpc grids. The NN and projection
 operate separately. No teacher or saved trajectory is an input.
 """
 
@@ -59,6 +59,8 @@ def encode(
     freeze_incoming: bool = False,
     leakage: str = "asymptotic",
     resolve_all: bool = False,
+    redshift: float = 6.5,
+    box_len: float | None = None,
 ) -> tuple:
     """Return an unprojected neutral field and independent prefix ledger.
 
@@ -85,7 +87,11 @@ def encode(
         leakage before activation.
     resolve_all : bool
         Resolve every illuminated pending site in the final exposure.
+    redshift, box_len : float
+        Coeval redshift and comoving box side in cMpc. The default side
+        gives 2 cMpc cells. Optical depth scales with (1+z)^2 times cell size.
     """
+    ordered._check_coeval(redshift, box_len)
     s, c = ordered._inputs(source, capacity)
     if type(directions) is not int or directions not in (96, 384):
         raise ValueError("Expected 96 or 384 directions")
@@ -118,6 +124,13 @@ def encode(
     starts, shifts, weights, ranks, tau = priority._geometry(
         len(c), directions, include_weak=weak_limit is not None
     )
+    # Geometry is cached at the training opacity. Never rescale it in place.
+    cell_size = 2.0 if box_len is None else float(box_len) / len(c)
+    scale = ((1 + float(redshift)) / 7.5) ** 2 * (cell_size / 2.0)
+    if scale != 1.0:
+        tau = tau * scale
+        if not np.isfinite(tau).all() or tau.min() <= 0:
+            raise ValueError("Invalid coeval optical depth")
     info = np.zeros(16)
     x = np.empty_like(d)
     args = starts, shifts, weights, ranks, p, d, x, info, tau

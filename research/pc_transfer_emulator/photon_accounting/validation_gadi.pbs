@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+#PBS -P qp00
+#PBS -q normal
+#PBS -l ncpus=32,mem=128GB,jobfs=8GB,walltime=24:00:00
+#PBS -l storage=gdata/qp00+scratch/qp00
+#PBS -j oe
+#PBS -m n
+set -euo pipefail
+parent=${PC_VALIDATION_PARENT:?}
+work=${PC_VALIDATION_WORK:?}
+revision=$(basename "$work")
+[[ $revision =~ ^[0-9a-f]{40}$ ]]
+# Stop admitting new work before the wall limit, including between native doses.
+export PC_VALIDATION_STOP=$(( $(date +%s) + 22 * 3600 ))
+repo=$(git -C "${PBS_O_WORKDIR:?}" rev-parse --show-toplevel)
+if ! type module >/dev/null 2>&1; then source /etc/profile.d/modules.sh; fi
+PC_MODULES=()
+source "$parent/runtime.env"
+module --force purge
+module load "${PC_MODULES[@]}"
+runtime_python=$(<"$parent/python_path.txt")
+export CXX
+CXX=$(<"$parent/compiler_path.txt")
+export TMPDIR="${PBS_JOBFS:?}"
+src=$(mktemp -d "$TMPDIR/pc-validation.XXXXXXXX")
+git -C "$repo" archive "$revision" research tools/validate_lagrangian_slope.py | tar -x -C "$src"
+cd "$src"
+unset PYTHONHOME GOMP_CPU_AFFINITY OMP_PLACES
+export PYTHONPATH="$src:$(<"$parent/native_source_path.txt")"
+export OMP_NUM_THREADS="${PBS_NCPUS:?}" OMP_THREAD_LIMIT="$PBS_NCPUS" OMP_DYNAMIC=FALSE
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+exec "$runtime_python" -u -m research.pc_transfer_emulator.photon_accounting.island_validation_gadi worker

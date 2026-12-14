@@ -14,6 +14,7 @@ from scipy.special import logit
 
 from research.pc_analytic_emulator.late_candidate import local_bound
 
+from . import island_ordered as ordered
 from . import island_static_model as network
 from .island_front_model import _capped_odds
 
@@ -96,7 +97,14 @@ def fit(samples: list, *, steps: int = 1800) -> dict:
     }
 
 
-def predict(head: dict, source: np.ndarray, capacity: np.ndarray) -> tuple:
+def predict(
+    head: dict,
+    source: np.ndarray,
+    capacity: np.ndarray,
+    *,
+    redshift: float = 6.5,
+    box_len: float | None = None,
+) -> tuple:
     """Forecast bounded xHI with an independent photon ledger.
 
     Parameters
@@ -105,6 +113,9 @@ def predict(head: dict, source: np.ndarray, capacity: np.ndarray) -> tuple:
         Frozen result of fit on training triples.
     source, capacity : ndarray
         Co-registered periodic cubes of photon and hydrogen counts.
+    redshift, box_len : float
+        Redshift and side length in cMpc for the local absorption bound.
+        The default side gives 2 cMpc cells. The learned weights stay fixed.
 
     Returns
     -------
@@ -114,10 +125,12 @@ def predict(head: dict, source: np.ndarray, capacity: np.ndarray) -> tuple:
     """
     if head.get("schema") != SCHEMA or not 0 <= head["reserve_fraction"] <= 1:
         raise ValueError("Invalid direct neural model")
+    ordered._check_coeval(redshift, box_len)
     f = _field(source, capacity)
     raw = network.residual(head["net"], f)
     d, e = f.density, f.energy
-    upper = local_bound(np.asarray(source), np.asarray(capacity), 6.5, 2 * len(d))
+    side = 2 * len(d) if box_len is None else float(box_len)
+    upper = local_bound(np.asarray(source), np.asarray(capacity), float(redshift), side)
     # Clamp the training-only proposal to the feasible neutral mass interval.
     proposed = max(e - 1, 0.0) + min(e, 1.0) * head["reserve_fraction"]
     mass = min(max(1 - e + proposed, 0.0), float(np.mean(upper * d)))
