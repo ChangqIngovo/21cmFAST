@@ -1,10 +1,10 @@
 """Build a pinned C2-Ray H+He kernel with optional passive diagnostics.
 
-Grid size, cosmology and abundance *configuration modules* are generated; the
-nominal blackbody temperature declaration is exposed as runtime configuration.
+Grid size, cosmology and abundance configuration modules are generated. The
+default build exposes nominal blackbody temperature as runtime configuration.
 Optional guarded insertions count primary and secondary events without feeding
-back into native numerical variables. An uninstrumented reference build remains
-available for equivalence tests.
+back into native numerical variables. The pristine control leaves every locked
+upstream solver source byte-identical and uses the same external I/O driver.
 """
 
 from __future__ import annotations
@@ -283,6 +283,7 @@ def build_backend(
     transport: str = "native",
     angular_order: int = 16,
     portable_logging: bool = False,
+    pristine: bool = False,
 ) -> Path:
     """Compile the pinned kernel and return its external-driver executable.
 
@@ -301,8 +302,7 @@ def build_backend(
     compiler : str, optional
         GNU-compatible Fortran compiler or MPI wrapper executable.
     diagnostics : bool
-        Add passive primary/secondary counters to verified build copies. False
-        with native transport compiles upstream numerical files byte-for-byte.
+        Add passive primary/secondary counters to verified build copies.
     transport : str
         Native short characteristics or opt-in ``conservative_rays`` transport.
         The latter changes spatial transport while retaining native chemistry.
@@ -310,11 +310,17 @@ def build_backend(
         Pixels per side of six angular cube faces for conservative rays.
     portable_logging : bool
         Apply the logging-only FORMAT fix to native transport as well.
-        The default native reference is unchanged.
+    pristine : bool
+        Preserve the native SED constant and clumping prescription. Requires
+        native transport, diagnostics disabled and no logging patch.
     """
     validate_configuration(dimension, helium_number_fraction, omega_m, omega_b, h)
     if transport not in ("native", "conservative_rays"):
         raise ValueError("Unknown transport discretization")
+    if pristine and (diagnostics or portable_logging or transport != "native"):
+        raise ValueError(
+            "A pristine C2-Ray control requires unpatched native transport"
+        )
     if type(angular_order) is not int or angular_order < 1:
         raise ValueError("angular_order must be a positive integer")
     upstream, output_dir = Path(upstream).resolve(), Path(output_dir).resolve()
@@ -328,9 +334,11 @@ def build_backend(
     native = output_dir / "upstream"
     shutil.copytree(upstream / "code", native / "code")
     shutil.copytree(upstream / "tables", output_dir / "tables")
-    runtime_physics = _runtime_physics_configuration(
-        native / "code", output_dir / "runtime_physics_configuration.patch"
-    )
+    runtime_physics = {"enabled": False}
+    if not pristine:
+        runtime_physics = _runtime_physics_configuration(
+            native / "code", output_dir / "runtime_physics_configuration.patch"
+        )
     instrumentation = {"enabled": False}
     if diagnostics:
         if __package__:
@@ -404,7 +412,17 @@ def build_backend(
     commands = []
     with (output_dir / "build.log").open("w") as log:
         for index, path in enumerate(_dependency_order(paths)):
-            command = [compiler, *flags, "-c", str(path), "-o", f"{index:03d}.o"]
+            # Only the external driver needs to read the native SED as a constant.
+            driver_flags = ["-DC2_PRISTINE"] if pristine and path == driver else []
+            command = [
+                compiler,
+                *flags,
+                *driver_flags,
+                "-c",
+                str(path),
+                "-o",
+                f"{index:03d}.o",
+            ]
             commands.append(command)
             subprocess.run(
                 command, cwd=objects, stdout=log, stderr=subprocess.STDOUT, check=True
@@ -427,6 +445,9 @@ def build_backend(
         f"code/{source}": sha256(native / "code" / source)
         for source in (*SOURCES, "mpi.F90" if mpi else "no_mpi.F90")
     }
+    pristine_hashes = {key: locked[key] for key in compiled_hashes}
+    if pristine and compiled_hashes != pristine_hashes:
+        raise RuntimeError("Pristine C2-Ray source differs from the upstream lock")
     for key, value in compiled_hashes.items():
         instrumented = instrumentation.get("files", {}).get(key)
         expected = instrumented["instrumented_sha256"] if instrumented else locked[key]
@@ -447,10 +468,11 @@ def build_backend(
         "h": h,
         "blackbody_temperature_K": 50000,
         "clumping_factor": 1.0,
-        "runtime_physics_input_supported": True,
+        "pristine": pristine,
+        "runtime_physics_input_supported": not pristine,
         "runtime_physics_defaults": {"blackbody_temperature_K": 50000.0, "clumping_factor": 1.0},
         "runtime_physics_configuration": runtime_physics,
-        "numerical_sources_unchanged": not diagnostics and transport == "native" and not portable_logging,
+        "numerical_sources_unchanged": compiled_hashes == pristine_hashes,
         "numerical_algorithm_unchanged": transport == "native",
         "transport": transport,
         "angular_order": angular_order if transport == "conservative_rays" else None,
@@ -458,7 +480,7 @@ def build_backend(
         "logging_format_patch": logging_patch,
         "diagnostics_enabled": diagnostics,
         "diagnostics": instrumentation,
-        "pristine_upstream_sha256": {key: locked[key] for key in compiled_hashes},
+        "pristine_upstream_sha256": pristine_hashes,
         "compiled_upstream_sha256": compiled_hashes,
         "configuration_sha256": {p.name: sha256(p) for p in configured},
         "driver_sha256": sha256(driver),
@@ -521,12 +543,17 @@ def main() -> None:
     parser.add_argument("--compiler")
     parser.add_argument("--no-diagnostics", action="store_true")
     parser.add_argument(
+        "--pristine",
+        action="store_true",
+        help="Use unpatched native sources without counters",
+    )
+    parser.add_argument(
         "--transport", choices=("native", "conservative_rays"), default="native"
     )
     parser.add_argument("--angular-order", type=int, default=16)
     args = vars(parser.parse_args())
     args["mpi"] = not args.pop("serial")
-    args["diagnostics"] = not args.pop("no_diagnostics")
+    args["diagnostics"] = not args.pop("no_diagnostics") and not args["pristine"]
     sys.stdout.write(f"{build_backend(**args)}\n")
 
 

@@ -55,6 +55,9 @@ out.mkdir()
 (out / 'args').write_text(json.dumps([os.environ['PC_C2RAY_REVISION'], *args]))
 """
     )
+    (code / "c2ray_original.py").write_text(
+        (code / "c2ray_matched.py").read_text() + "(out / 'original').touch()\n"
+    )
     upstream = tmp_path / "upstream"
     (upstream / "code").mkdir(parents=True)
     (upstream / "code/driver").write_text("pinned")
@@ -67,7 +70,7 @@ out.mkdir()
             (node / key).touch()
     for name, body in {
         "module": "exit 0",
-        "qsub": 'echo "$@" >> "$C2_RUN_ROOT/calls"\necho 10.gadi-pbs\nexit "${RC:-0}"',
+        "qsub": 'echo "$@" >> "${PC_C2RAY_RUN%/*}/calls"\necho 10.gadi-pbs\nexit "${RC:-0}"',
     }.items():
         path = tmp_path / name
         path.write_text("#!/bin/bash\n" + body + "\n")
@@ -76,6 +79,7 @@ out.mkdir()
         os.environ,
         PATH=str(tmp_path) + os.pathsep + os.environ["PATH"],
         C2_RUN_ROOT=str(tmp_path / "jobs"),
+        C2_ORIGINAL_ROOT=str(tmp_path / "controls"),
         C2_UPSTREAM_REPO=str(upstream),
         PC_ACCOUNTING_MATCHED=str(matched),
         USER="test",
@@ -145,3 +149,88 @@ def test_missing_offline_inputs(setup):
         trial = env | {key: env[key] + "_missing"}
         assert subprocess.run(cmd, env=trial, check=False).returncode == 2
     assert not Path(env["C2_RUN_ROOT"]).exists()
+
+
+def _complete(pilot):
+    pilot.mkdir(parents=True)
+    (pilot / "summary.json").write_text('{"complete": true}')
+    (pilot / "pair.json").touch()
+    (pilot / "build").mkdir()
+    (pilot / "build/build_manifest.json").touch()
+    for arm in ("falling", "rising"):
+        (pilot / "inputs" / arm).mkdir(parents=True)
+        for name in ("input.bin", "source.npz", "input_manifest.json"):
+            (pilot / "inputs" / arm / name).touch()
+        (pilot / arm).mkdir()
+        for name in ("summary.json", "native_output.bin", "xHI.npz"):
+            (pilot / arm / name).touch()
+
+
+@pytest.mark.parametrize("source", ["fresh", "prior", "current", "explicit"])
+def test_original_pins_inputs_and_submits_one_worker(setup, tmp_path, source):
+    code, env = setup
+    (code / PILOT).write_text((HERE / PILOT).read_text())
+    revision = _commit(code.parents[2])
+    root = Path(env["C2_RUN_ROOT"])
+    out = Path(env["C2_ORIGINAL_ROOT"])
+    cmd = ["bash", code / PILOT, "original"]
+    if source == "fresh":
+        option, path = "--matched", env["PC_ACCOUNTING_MATCHED"]
+    else:
+        prefix = revision[:10] if source == "current" else "fbe1124c57"
+        pilot = root / f"{prefix}_123456/results"
+        _complete(pilot)
+        option, path = "--pilot", str(pilot)
+        env["PC_ACCOUNTING_MATCHED"] = str(tmp_path / "unavailable")
+        if source == "explicit":
+            # An explicit relative path resolves before the checkout change.
+            (root / "fbe1124c57_abcdef").mkdir()
+            cmd.append(pilot.relative_to(tmp_path))
+    subprocess.run(cmd, env=env, check=True, cwd=tmp_path)
+    (call,) = (out / "calls").read_text().splitlines()
+    assert call.startswith("-m n -v PC_C2RAY_RUN -N c2orig16 -o ") and "-W" not in call
+    (run,) = out.glob(revision[:10] + "_*")
+    env.update(
+        PC_C2RAY_RUN=str(run),
+        PBS_JOBID="10.gadi-pbs",
+        PBS_NCPUS="32",
+        PBS_JOBFS=str(tmp_path),
+    )
+    (code / "c2ray_original.py").write_text("raise SystemExit(5)")
+    subprocess.run(["bash", run / "job.pbs"], env=env, check=True)
+    assert (run / "results/original").is_file()
+    assert json.loads((run / "results/args").read_text()) == [
+        revision,
+        option,
+        path,
+        "--upstream",
+        env["C2_UPSTREAM_REPO"],
+        "--output",
+        str(run / "results"),
+        "--workers",
+        "32",
+    ]
+
+
+def test_original_rejects_incomplete_or_ambiguous_pilot(setup):
+    code, env = setup
+    (code / PILOT).write_text((HERE / PILOT).read_text())
+    revision = _commit(code.parents[2])
+    cmd = ["bash", code / PILOT, "original"]
+    root = Path(env["C2_RUN_ROOT"])
+    pilot = root / "fbe1124c57_123456/results"
+    pilot.parent.mkdir(parents=True)
+    assert subprocess.run(cmd, env=env, check=False).returncode == 2
+    _complete(pilot)
+    (pilot / "summary.json").write_text('{"complete": false}')
+    assert subprocess.run(cmd, env=env, check=False).returncode == 2
+    (pilot / "summary.json").write_text('{"complete": true}')
+    (pilot / "inputs/rising/input.bin").unlink()
+    assert subprocess.run(cmd, env=env, check=False).returncode == 2
+    (pilot / "inputs/rising/input.bin").touch()
+    _complete(root / f"{revision[:10]}_abcdef/results")
+    assert subprocess.run(cmd, env=env, check=False).returncode == 2
+    assert (
+        subprocess.run([*cmd, root / "missing"], env=env, check=False).returncode == 2
+    )
+    assert not Path(env["C2_ORIGINAL_ROOT"]).exists()

@@ -1602,3 +1602,44 @@ No Gadi job was submitted. Native convergence, runtime, transport ledger,
 source and gas resolution, temperature, slope response, island accuracy
 and spectra remain unverified. The pilot uses 16³ in 256 cMpc with gas
 contrast frozen at z = 8. It cannot validate the 128³ morphology.
+
+### Original-kernel control for the fbe1124c paired teacher
+
+The new `original` mode replays each slope from its exact saved `input.bin`
+on garrelt/C2-Ray3Dm1D_Helium a363656f. The former diagnostics-off build
+still changed the nominal SED declaration. The pristine build skips that
+edit, the logging patch and counters, checks every compiled upstream
+source against the lock and verifies the native 50000 K and clumping 1
+settings. Both builds share the external driver and generated mesh,
+abundance and cosmology configuration. Compiler, configuration hashes,
+physical controls, MPI layout and measured SED integrals are checked.
+This isolates the combined effect of the adapter build changes on the
+native solver. It cannot test shared input mapping or isolate recombination.
+
+One 32-CPU job runs the original control if a single completed pilot is
+available, or both builds from scratch if there is no prior pilot. The
+paired input remains seed 107031, 256 cMpc, 128³ reduced to 16³, fixed
+z = 8 overdensity, 20.5 startup and 48 matched endpoints z = 20 to 3,
+one substep, both escape slopes, 4 MPI ranks and 8 threads per rank.
+A partial pilot or multiple candidates block implicit selection.
+The two source populations have distinct spatial rates and the same
+emission budget at each step. Each binary is verified before and after
+the original launch. The completed pilot stays read-only.
+
+See [control outputs](C2RAY_MATCHED.md#original-c²-ray-control-at-identical-settings)
+for the 13 per-epoch field tests, xHI > 0.9 masks, zero-overlap island
+counts, raw and normalized 5% primary spectra, native recombination
+statistics, signed slope responses and equal-xHI R(k). Missing primary
+counters leave the original ledger null. No emulator gates changed.
+
+The local C²-Ray and paired suites passed 202 tests, with 11 native
+tests skipped. Ruff and both Bash syntax checks passed. Real binary
+codecs with simulated transport covered the 48-epoch schedule on
+synthetic maps, both identical and perturbed outputs, digest mismatches
+and read-only reuse. An injected 0.2 xHII change at one rising grid
+gave one false island and a 20/4096 percentage-point response change.
+A halved synthetic B amplitude gave 75% raw and zero normalized error.
+Fake PBS tests verified one submission and refusal of incomplete runs.
+The local MPI wrapper lacks gfortran. Neither a Gadi submission nor a
+native numerical comparison was performed here. Upstream FORMAT
+compatibility, native convergence, costs and agreement remain open.

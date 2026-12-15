@@ -49,6 +49,65 @@ head "$D/response.csv"
 The rising log is created when the second arm starts. The pair summary
 appears last. An absent pair summary means the pair has not completed.
 
+## Original C²-Ray control at identical settings
+
+Run this command once from the same checkout.
+
+```bash
+bash research/pc_transfer_emulator/photon_accounting/run_c2ray_matched_gadi.sh original
+```
+
+The launcher looks in the pilot parent for a single run of fbe1124c57 or
+the current revision. If complete it reads the existing results in place
+and submits just the two original-kernel histories. With no such run it
+submits one job for both builds and puts the adapter under `results/adapted`.
+An unfinished run or multiple candidates stop automatic submission. For
+multiple pilots, supply the completed `.../results` directory after
+`original`. The new output parent defaults to
+`/g/data/qp00/$USER/21cmfast_runs/pc_c2ray_original` and can be set with
+`C2_ORIGINAL_ROOT`. The single four-hour allocation covers all histories.
+The launcher prints the output path and the worker log.
+
+For each slope both executables read the very same `input.bin`. The two
+slopes retain their distinct source distributions. The control verifies
+the hashes of the input, source archive, prior binary and xHI archive,
+the build settings and measured physical controls. Only the frozen pilot
+design above is accepted. Both runs use the same 21cmFAST input driver,
+grid, cosmology, abundances, thermal evolution and native H+He chemistry.
+The original kernel compiles all locked solver sources byte for byte.
+It uses the upstream SED constant and verifies native clumping at every
+step. It has no instrumentation, runtime SED edit or FORMAT repair.
+A compiler that rejects the upstream FORMAT stops the control. There
+is no fallback to a patched kernel.
+
+This tests numerical agreement between two builds. Common input mapping
+errors would affect both. Recombination is active in both. A switch in
+the sign of the slope response cannot be attributed to recombination
+from this comparison alone.
+
+Set `D` to the printed results directory. Inspect `cat "$D/overview.json"`
+after the job finishes. The final `summary.json` includes per-arm times,
+file hashes and per-field errors. Execution completion and field
+agreement are separate. At each epoch each of 13 fields uses its own
+original maximum absolute value as the scale, floored at 1e-100. The
+maximum absolute difference must be within 1e-8 times that scale,
+with 1e-9 additional absolute tolerance for fractions. The original has
+no independent primary counters, so its ledger status is null.
+
+* `comparison.csv` contains both histories, raw native recombination
+  statistics, mismatched fields, changed neutral grids, zero-overlap
+  missed and false islands, plus raw and mean-normalized primary-shell
+  power errors relative to the original. Undefined ratios remain empty.
+  Both spectra must be defined on every primary shell to pass 5%.
+* `response_comparison.csv` compares rising minus falling in percentage
+  points at each redshift. Signed differences are adapted minus original.
+* `matched_ratio_comparison.csv` compares rising/falling power ratios
+  at common volume xHI, with each crossing redshift, shell and status.
+  Missing or ambiguous crossings give empty ratios.
+* The original histories retain the same per-arm files as the adapter
+  except for `transport.json`. Their paired summaries are `response.csv`
+  and `matched_power.json`.
+
 ## Mapping and source clocks
 
 The adapter verifies the archived native template, per-field SHA256,

@@ -48,22 +48,27 @@ def _ledger(transport):
     return out
 
 
-def _summarize_arm(state, timing, manifest, history, dest):
+def _summarize_arm(state, timing, manifest, capacity, dest, *, pristine=False):
     for key in ("blackbody_temperature_K", "clumping_factor"):
         if timing["physical_controls"].get(key) != manifest[key]:
             raise ValueError(f"Native C²-Ray did not use the requested {key}")
     checks = runner.validate_output(state, manifest)
-    transport = state["transport_diagnostics"]
-    ledger = _ledger(transport)
-    if len(transport["steps"]) != len(manifest["steps"]):
-        raise ValueError("Missing final transport pass")
+    if pristine:
+        if "transport_diagnostics" in state:
+            raise ValueError("Unexpected instrumentation in pristine C²-Ray")
+        transport = ledger = None
+    else:
+        transport = state["transport_diagnostics"]
+        ledger = _ledger(transport)
+        if len(transport["steps"]) != len(manifest["steps"]):
+            raise ValueError("Missing final transport pass")
     rows, powers, labels, epochs = [], [], [], []
     for j, step in enumerate(manifest["steps"]):
         measured = state["fields"]["density_total_cm3"][j]
         proper_cell = step["proper_box_cm"] / manifest["dimension"]
         if not np.allclose(
             measured * proper_cell**3,
-            np.asarray(history.capacity, dtype=np.float64)
+            np.asarray(capacity, dtype=np.float64)
             * manifest["mean_native_cell_nuclei"],
             rtol=2e-12,
             atol=0,
@@ -87,9 +92,7 @@ def _summarize_arm(state, timing, manifest, history, dest):
                 "largest_island_grids": int(sizes.max(initial=0)),
             }
         )
-        powers.append(
-            (z, spectra.spectra(x, history.capacity, box=manifest["box_len_cMpc"]))
-        )
+        powers.append((z, spectra.spectra(x, capacity, box=manifest["box_len_cMpc"])))
         labels.append(x)
         epochs.append(z)
     # Raw binary retains all species, rates, densities and intermediate substeps.
@@ -97,16 +100,17 @@ def _summarize_arm(state, timing, manifest, history, dest):
         dest / "xHI.npz",
         redshifts=epochs,
         xHI=labels,
-        capacity=history.capacity,
+        capacity=capacity,
         input_sha256=manifest["input_sha256"],
     )
-    runner._write_json(dest / "transport.json", transport)
+    if transport is not None:
+        runner._write_json(dest / "transport.json", transport)
     runner._write_json(dest / "steps.json", checks["history"])
     runner._write_json(dest / "power.json", powers)
     summary = {
         "state_checks_passed": checks["state_checks_passed"],
         "ledger": ledger,
-        "transport_totals": transport["cumulative"],
+        "transport_totals": None if pristine else transport["cumulative"],
         "timing": timing,
         "endpoints": rows,
         "native_output_sha256": replay.digest(dest / "native_output.bin"),
@@ -154,9 +158,9 @@ def _paired(output, summaries, powers):
             {"target_xHI_volume": target, **pair, "rising_over_falling": ratio}
         )
     geometry = {k: powers[falling][0][1][k] for k in spectra.GEOMETRY}
-    runner._write_json(
-        output / "matched_power.json", {"geometry": geometry, "crossings": matched}
-    )
+    result = {"geometry": geometry, "crossings": matched}
+    runner._write_json(output / "matched_power.json", result)
+    return result
 
 
 def run(
@@ -263,7 +267,7 @@ def run(
             raise ValueError("Changed C²-Ray driver input")
         state, timing = runner._launch(executable, binary, dest, workers)
         summaries[arm], powers[arm] = _summarize_arm(
-            state, timing, manifests[arm], pair[arm], dest
+            state, timing, manifests[arm], pair[arm].capacity, dest
         )
         del state
     _paired(output, summaries, powers)

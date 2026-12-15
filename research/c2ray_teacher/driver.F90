@@ -57,7 +57,11 @@ program c2ray_teacher_driver
        call fail('Blackbody temperature outside supported range')
   if(physical_controls(2)<1.0_dp .or. physical_controls(2)>real(huge(clumping),dp)) &
        call fail('Clumping factor must be finite, representable and >=1')
+#ifdef C2_PRISTINE
+  if(physical_controls(1)/=T_eff_nominal) call fail('Requested temperature differs from native C2-Ray SED')
+#else
   T_eff_nominal=physical_controls(1)
+#endif
   if(header(1)/=mesh(1) .or. header(1)<16) call fail('Grid does not match compiled dimension >=16')
   if(header(2)<1 .or. header(3)<1) call fail('At least one step and source slot required')
   if(header(4)/=1) call fail('This unchanged upstream requires thermal evolution; isothermal table logging is invalid')
@@ -222,10 +226,14 @@ contains
       z(j)=(real(j,dp)-0.5_dp)*dr(3)
     enddo
     call set_clumping(zred)
+#ifdef C2_PRISTINE
+    if(physical_controls(2)/=real(clumping,dp)) call fail('Requested clumping differs from native C2-Ray value')
+#else
     ! Uniform subgrid multiplier; the native chemistry expressions are unchanged.
     clumping=real(physical_controls(2),kind(clumping))
     if(rank==0 .and. physical_controls(2)/=1.0_dp) &
          write(logf,*) 'External uniform clumping override: ',clumping
+#endif
   end subroutine set_environment
 
   subroutine fail(message)

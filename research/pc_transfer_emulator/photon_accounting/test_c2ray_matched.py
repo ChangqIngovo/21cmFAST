@@ -158,10 +158,10 @@ def test_archived_global_budgets_on_synthetic_maps(tmp_path, seed):
 
 
 @pytest.fixture
-def archives(tmp_path, monkeypatch):
+def archives(tmp_path, monkeypatch, request):
     """Small matched-replay fixtures, retaining the real read_match checks."""
     root = tmp_path / "matched"
-    epochs = (20.0, 19.5, 19.0)
+    epochs = getattr(request, "param", (20.0, 19.5, 19.0))
     monkeypatch.setattr(panel, "EPOCHS", epochs)
     monkeypatch.setitem(source.native.GEOMETRY, "dimension", 32)
     anchors = {}

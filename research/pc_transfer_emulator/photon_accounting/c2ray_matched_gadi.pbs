@@ -14,7 +14,7 @@ run=$PC_C2RAY_RUN
 mkdir "$run/started"
 exec > "$run/worker.log" 2>&1
 mapfile -t spec < "$run/inputs.txt"
-[[ ${#spec[@]} == 6 && ${spec[0]} =~ ^[0-9a-f]{40}$ && ${spec[4]} =~ ^[0-9a-f]{40}$ ]]
+[[ ${#spec[@]} == 7 && ${spec[0]} =~ ^[0-9a-f]{40}$ && ${spec[4]} =~ ^[0-9a-f]{40}$ ]]
 export PC_C2RAY_REVISION=${spec[0]}
 echo "Job $PBS_JOBID at $PC_C2RAY_REVISION"
 if ! type module >/dev/null 2>&1; then source /etc/profile.d/modules.sh; fi
@@ -37,7 +37,18 @@ fi
 # The build adapter verifies the pinned upstream files in either mode.
 cd "$src"
 export PYTHONPATH=$PWD
-python3 -m research.pc_transfer_emulator.photon_accounting.c2ray_matched \
-    --matched "${spec[2]}" --upstream "$upstream" --output "$run/results" \
-    --workers "$PBS_NCPUS" --seed 107031 --dimension 16 --mode matched
+common=(--upstream "$upstream" --output "$run/results" --workers "$PBS_NCPUS")
+case ${spec[6]} in
+    submit)
+        python3 -m research.pc_transfer_emulator.photon_accounting.c2ray_matched \
+            --matched "${spec[2]}" "${common[@]}" --seed 107031 --dimension 16 --mode matched
+        ;;
+    original|both)
+        input=--pilot
+        if [[ ${spec[6]} == both ]]; then input=--matched; fi
+        python3 -m research.pc_transfer_emulator.photon_accounting.c2ray_original \
+            "$input" "${spec[2]}" "${common[@]}"
+        ;;
+    *) echo 'Invalid C²-Ray worker mode' >&2; exit 2 ;;
+esac
 echo "Finished: $run/results"
