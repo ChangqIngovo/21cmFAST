@@ -71,3 +71,106 @@ run directory and submit the plotting stage alone. It writes a fresh directory.
 ```bash
 bash research/pc_transfer_emulator/photon_accounting/run_c2ray_equal_gadi.sh plot "$D"
 ```
+
+## Validation of the archived 24³ teacher
+
+From the repository root, the full validation command is
+
+```bash
+bash research/pc_transfer_emulator/photon_accounting/run_c2ray_equal_gadi.sh validate
+```
+
+This finds the unique complete 24³ run under
+`$C2_EQUAL_ROOT/7401fc6691_submit_*` (default root as above). Pass the
+original run directory as the next argument if ambiguous. The original
+ES and RT files are read-only. No new ES runs or changes to the native
+C²-Ray transport, chemistry or thresholds are involved.
+
+The launcher prints a new `D=...`. It submits eight independent normal jobs
+(32 CPUs, 128 GB, maximum 24 h each, no dependencies or retries). The 32³
+and four-substep cases use separate jobs per escape law. Other jobs run
+both laws sequentially. A failed submission stops the loop. Check
+`pbs/<task>/job_id.txt`, `pbs/<task>/worker.log` and `pbs/<task>/pbs.log`
+before any new submission. The first worker checks the reference, then
+each completed arm updates `overview.txt` and `summary.json` under a lock.
+A missing arm stays missing. No additional aggregation job is needed.
+
+For archive checks alone, use `audit` in place of `validate` (one 4-CPU
+job, no simulation). The full run already includes the archive checks.
+
+### What the six checks measure
+
+1. **Source history.** Independently decode the binary source positions,
+   luminosities, gas and clock. Check each box increment and its spatial
+   distribution against the calibrated L-INTEGRAL fields. Separately
+   integrate the instantaneous rate s H(z) / t_STAR using the trapezoidal
+   rule with the same redshift-dependent yields. The `rate` control keeps
+   the original z = 20.5 to 20 startup and drops the subsequent rescaling
+   to inventory differences. This tests the source-history assumption.
+   It does not independently calibrate the galaxy population. The
+   cumulative spatial total variation is half the L1 distance between the
+   normalized accumulated emission and endpoint inventory maps.
+2. **Photon conservation.** Read the initialization and final-pass
+   counter files, check them against the binary and reproduce the original
+   ledger. Numerator = primary absorptions + boundary outflow + LLS.
+   Keep the original maximum per-step 1e−9 tolerance for both driver and
+   active-band denominators. Secondary ionizations enter neither count.
+   Report the signed total and the sum of absolute step imbalances divided
+   by total active-band emission. The latter exposes cancellation.
+3. **Density update.** For HII, HeII and HeIII, split the change in ion
+   counts into (m_new − m_old) x_old and m_new (x_new − x_old), with m
+   computed from proper density times proper cell volume. Report the
+   replacement term and chemistry separately in percentage points of
+   initial elemental abundance. Compare the chemistry term to native
+   counters. The split measures effects of fixed-coordinate carry-over.
+   It cannot reconstruct the true advective flux without velocities.
+4. **Subgrid physics.** Change only the uniform clumping factor from 1 to
+   2. Report sensitivity of ionization, temperature, diagnostic native
+   recombinations, topology and spectra. The HII second-moment ratio
+   measures structure lost by grouping 2×2×2 cells. Neither measurement
+   calibrates unresolved absorbers below the native grid.
+5. **Spatial refinement.** Project the same 24³ intensive gas and source
+   fields by exact cell overlap to 16³ and 32³. This preserves integrated
+   counts while changing their spatial discretization and source centres.
+   Compare successive pairs at a fixed 16³ analysis scale, also 24 vs 32
+   on a 24³ target. This tests the RT grid with prescribed inputs. No
+   higher-resolution cosmological modes are added.
+6. **Temporal refinement.** Use 1, 2 and 4 equal proper-time substeps
+   per interval. Preserve interval luminosities and endpoint overdensity.
+   Re-evaluate cosmic dilution at each substep midpoint. Compare only at
+   the original 48 endpoints. The cadence of external maps remains fixed.
+
+### Reading the outputs
+
+- `base/<arm>/source_history.json` contains input and cumulative checks.
+  Each `<case>/<arm>/` holds `density.json`, `photons.csv`, endpoint fields
+  and `summary.json`. Native recombination statistics sum all substeps.
+- Each comparison CSV contains both arms at common redshifts. Differences
+  use other minus reference. The reference is the original run for
+  source and clumping controls, and the finer run for refinements. The
+  response difference uses rising minus falling. Island counts use
+  periodic face connectivity, strict xHI > 0.9 and zero overlap.
+  Project xHI for the volume mask and xHI × (1 + delta) for 21-cm power.
+  Retain the 5% raw and mean-normalized primary-shell checks, with
+  undefined spectra explicitly counted and excluded from passes.
+- `requested_runs_complete` concerns execution. `production_teacher`
+  remains blocked on a failed reference ledger. A decreasing difference
+  between two refinement pairs alone cannot certify convergence.
+
+### Independent source check using the earlier 128³ archive
+
+Run `python -m research.pc_transfer_emulator.photon_accounting.c2ray_source_audit`
+from the repository root. This uses only the SHA-verified global means
+in `budget_match/results_l256/budget_audit.csv`. Across seeds 107031,
+107097 and 107137 and both arms, excluding startup, the ratio of the flat
+inventory increment to the calibrated instantaneous rate integral is
+2.9166–2.9219 from z = 20 to 6.5 and 1.6193–1.6214 from z = 20 to 3.
+For 107031 falling at 6.5 the two values per mean nucleus are 0.95502
+and 0.32712. This is a difference between emission prescriptions before
+RT. The 24³ binary audit computes its own ratios independently.
+
+For a local end-to-end workflow test with synthetic fields, binary solver
+stand-ins and the full clock, set `C2_TEST_FULL_CLOCK=1` and run pytest on
+`test_c2ray_checks.py`. The test injects alternating 6.25% imbalances.
+The signed sum cancels while both the per-step gate and production
+decision retain the failure.

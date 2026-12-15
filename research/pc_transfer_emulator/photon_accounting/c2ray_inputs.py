@@ -226,6 +226,7 @@ def prepare(
     clumping=1.0,
     temperature=50000.0,
     evolving=False,
+    validation=None,
 ):
     """Write a new physical C²-Ray input and an independently checkable step ledger.
 
@@ -234,6 +235,10 @@ def prepare(
     In evolving mode use each endpoint's 21cmFAST contrast for its entire
     matched interval, including the startup step. Only the cosmological
     dilution is evaluated at the interval midpoint. No gas is renormalized.
+
+    Optional validation controls either split the chemistry clock while
+    holding the endpoint maps fixed, or keep the matched startup and use
+    the unscaled trapezoid of the two rate maps on subsequent intervals.
     """
     history = History(
         *(
@@ -253,12 +258,14 @@ def prepare(
         history.capacity,
         history.targets,
     )
+    if validation is not None and (not evolving or validation not in ("time", "rate")):
+        raise ValueError("Unknown evolving history control")
     if evolving and (
-        history.reference_z is not None or mode != "matched" or substeps != 1
+        history.reference_z is not None
+        or mode != "matched"
+        or (substeps not in (2, 4) if validation == "time" else substeps != 1)
     ):
-        raise ValueError(
-            "Evolving gas needs one matched step per epoch and no reference_z"
-        )
+        raise ValueError("Invalid evolving gas control or substep count")
     if z.ndim != 1 or not len(z) or s.ndim != 4:
         raise ValueError("Invalid native source history")
     n = s.shape[-1]
@@ -307,7 +314,8 @@ def prepare(
     steps, records = [], []
     elapsed, total = 0.0, 0.0
     for i, left, right, dt in intervals:
-        count = _emission(history, mode, i, dt, cosmo, t_star)
+        emission_mode = "sfr" if validation == "rate" and i else mode
+        count = _emission(history, emission_mode, i, dt, cosmo, t_star)
         luminosity = np.asarray(count[active], dtype=np.float64) * (atoms / dt)
         if not np.isfinite(luminosity).all() or np.any(luminosity < 0):
             raise ValueError("Invalid native luminosity")
@@ -347,7 +355,7 @@ def prepare(
                 )
             elapsed += duration
             total += emitted
-        if mode == "matched" and not math.isclose(
+        if emission_mode == "matched" and not math.isclose(
             total, targets[i] * atoms * n**3, rel_tol=2e-12
         ):
             raise ValueError("Cumulative emission differs from the flat budget")
@@ -357,7 +365,8 @@ def prepare(
         header=(n, len(steps), len(positions), 1),
         initial=initial,
         positions=positions,
-        density=c * nuclei,
+        density=(np.repeat(c, substeps, axis=0) if validation == "time" else c)
+        * nuclei,
         steps=steps,
         physical_controls=np.array([temperature, clumping]),
     )
@@ -396,6 +405,10 @@ def prepare(
         "substeps": substeps,
         "exposure_myr": exposure_myr,
     }
+    if validation:
+        manifest["validation"] = validation
+        if validation == "rate":
+            manifest["mode"] = "matched_startup_then_sfr"
     if evolving:
         manifest["evolving_density"] = True
         manifest["density_time_sampling"] = (

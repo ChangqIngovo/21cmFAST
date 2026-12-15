@@ -10,12 +10,18 @@
 set -euo pipefail
 : "${PBS_JOBID:?Launch through PBS}" "${PBS_JOBFS:?}" "${PC_C2_EQUAL_RUN:?}"
 run=$PC_C2_EQUAL_RUN
-mkdir "$run/started"
-exec > "$run/worker.log" 2>&1
 mapfile -t spec < "$run/inputs.txt"
 [[ ${#spec[@]} == 9 && ${spec[0]} =~ ^[0-9a-f]{40}$ && ${spec[6]} =~ ^[0-9a-f]{40}$ ]]
 export PC_C2RAY_REVISION=${spec[0]}
 mode=${spec[2]}
+job=$run
+if [[ $mode == validate || $mode == audit ]]; then
+    task=${PC_C2_TASK:?Missing validation task}
+    [[ $task =~ ^[a-z0-9-]+$ ]] && grep -Fxq -- "$task" "$run/tasks.txt" || exit 2
+    job=$run/pbs/$task
+fi
+mkdir "$job/started"
+exec > "$job/worker.log" 2>&1
 echo "Job $PBS_JOBID mode=$mode at $PC_C2RAY_REVISION"
 if ! type module >/dev/null 2>&1; then source /etc/profile.d/modules.sh; fi
 unset PYTHONHOME PYTHONPATH GOMP_CPU_AFFINITY OMP_PLACES OMP_THREAD_LIMIT
@@ -27,6 +33,13 @@ git -C "${spec[1]}" archive "$PC_C2RAY_REVISION" research src/py21cmfast/src/Con
 cd "$src"
 package=research.pc_transfer_emulator.photon_accounting
 data=${spec[8]}
+if [[ $mode == audit ]]; then
+    [[ ${PBS_NCPUS:?} == 4 && $task == audit ]]
+    module --force purge
+    module load python3/3.12.1
+    export PYTHONNOUSERSITE=1 PYTHONPATH="$src"
+    exec python3 -m "$package.c2ray_checks" --original "$data" --output "$run" --task "$task"
+fi
 if [[ $mode == submit ]]; then
     [[ ${PBS_NCPUS:?} == 32 && ${spec[3]} =~ ^(16|24|32)$ ]]
     data=$run
@@ -43,6 +56,9 @@ if [[ $mode == submit ]]; then
         export OMP_NUM_THREADS=1 OMP_THREAD_LIMIT=1 OMP_WAIT_POLICY=PASSIVE
         "$pc_python" -m "$package.c2ray_equal_es" --output "$run/es" --dimension "${spec[3]}" --workers 8
     )
+fi
+if [[ $mode == submit || $mode == validate ]]; then
+    [[ ${PBS_NCPUS:?} == 32 ]]
     (
         module --force purge
         module load python3/3.12.1 gcc/12.2.0 openmpi/4.1.4
@@ -55,8 +71,13 @@ if [[ $mode == submit ]]; then
         else
             [[ ${spec[5]} == tree ]]
         fi
-        python3 -m "$package.c2ray_equal" --upstream "$upstream" --es "$run/es" --rt "$run/rt"
+        if [[ $mode == validate ]]; then
+            python3 -m "$package.c2ray_checks" --original "$data" --output "$run" --task "$task" --upstream "$upstream"
+        else
+            python3 -m "$package.c2ray_equal" --upstream "$upstream" --es "$run/es" --rt "$run/rt"
+        fi
     )
+    if [[ $mode == validate ]]; then exit 0; fi
 else
     [[ $mode == plot && -f $data/rt/summary.json ]]
 fi

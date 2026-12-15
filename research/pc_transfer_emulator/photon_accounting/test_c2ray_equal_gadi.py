@@ -1,5 +1,6 @@
 """Mock qsub, modules and physical solvers, execute the real equal-grid worker."""
 
+import json
 import os
 import subprocess
 import sys
@@ -64,6 +65,23 @@ else:
     out=Path(args["--output"])
     out.mkdir()
     (out/"comparison.pdf").write_text(os.environ["PC_C2RAY_REVISION"])
+"""
+    )
+    (code / "c2ray_checks.py").write_text(
+        common
+        + """
+assert os.environ["PYTHONPATH"]==os.getcwd()
+assert "NATIVE_ONLY" not in os.environ
+assert Path(args["--original"],"es/manifest.json").exists()
+out = Path(args["--output"])
+task = args["--task"]
+assert task == os.environ["PC_C2_TASK"]
+if task == "audit":
+    assert "--upstream" not in args
+else:
+    assert os.environ["MPIFC"] == "mpifort"
+    assert Path(args["--upstream"],"tables").is_dir()
+(out/"pbs"/task/"ran").write_text(os.environ["PC_C2RAY_REVISION"])
 """
     )
     sha = _commit(repo)
@@ -137,6 +155,81 @@ def test_preflight_and_no_retry(setup):
     assert (
         subprocess.run(
             [*cmd, "submit"], env=env | {"QSUB_RC": "31"}, check=False
+        ).returncode
+        == 31
+    )
+    assert len((root / "calls").read_text().splitlines()) == 1
+
+
+def _archive(root, name="example", n=24):
+    folder = root / f"7401fc6691_submit_{name}"
+    for path in ("es/manifest.json", "rt/summary.json"):
+        target = folder / path
+        target.parent.mkdir(parents=True)
+        target.write_text(json.dumps({"complete": True, "geometry": {"dimension": n}}))
+    for arm in ("falling", "rising"):
+        for path in (
+            "native_output.bin",
+            "native.log",
+            "native_diagnostics/transport_diagnostics.jsonl",
+        ):
+            target = folder / "rt" / arm / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.touch()
+        inputs = folder / "rt/inputs" / arm
+        inputs.mkdir(parents=True)
+        for path in ("input.bin", "input_manifest.json"):
+            (inputs / path).touch()
+    return folder
+
+
+@pytest.mark.parametrize("mode", ["validate", "audit"])
+def test_reuse_control_and_independent_workers(setup, mode):
+    cmd, env, root, sha = setup
+    source = _archive(root)
+    _archive(root, "other", 16)
+    env["PC_LATE_PARENT"] = "/unused"
+    tasks = [
+        "mesh16",
+        "mesh32-falling",
+        "mesh32-rising",
+        "time2",
+        "time4-falling",
+        "time4-rising",
+        "clump2",
+        "rate",
+    ]
+    if mode == "audit":
+        env.update(C2_UPSTREAM_REPO="/unused", PBS_NCPUS="4")
+        tasks = ["audit"]
+    subprocess.run([*cmd, mode], env=env, check=True)
+    (run,) = root.glob(f"*_{mode}_*")
+    assert (run / "inputs.txt").read_text().splitlines()[-1] == str(source)
+    assert (run / "tasks.txt").read_text().splitlines() == tasks
+    calls = (root / "calls").read_text().splitlines()
+    worker = ["bash", run / "job.pbs"]
+    for task, call in zip(tasks, calls, strict=True):
+        job = run / "pbs" / task
+        assert "-m n -v PC_C2_EQUAL_RUN,PC_C2_TASK" in call and "depend" not in call
+        assert str(job / "pbs.log") in call
+        assert (job / "job_id.txt").read_text().strip() == "123.gadi-pbs"
+        assert ("ncpus=4" in call) == (mode == "audit")
+        job_env = env | {"PC_C2_EQUAL_RUN": str(run), "PC_C2_TASK": task}
+        subprocess.run(worker, env=job_env, check=True)
+        assert (job / "ran").read_text() == sha and (job / "worker.log").is_file()
+        assert subprocess.run(worker, env=job_env, check=False).returncode != 0
+    assert not (run / "es").exists() and not (run / "rt").exists()
+
+
+def test_validation_refuses_ambiguous_controls_and_stops_on_submit_error(setup):
+    cmd, env, root, _ = setup
+    source = _archive(root)
+    _archive(root, "other")
+    assert subprocess.run([*cmd, "validate"], env=env, check=False).returncode != 0
+    assert not (root / "calls").exists()
+    assert (
+        subprocess.run(
+            [*cmd, "validate", source], env=env | {"QSUB_RC": "31"}, check=False
         ).returncode
         == 31
     )

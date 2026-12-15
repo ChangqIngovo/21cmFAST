@@ -93,10 +93,18 @@ def _check_rt(state, manifest, history):
     volume = np.array([r["proper_box_cm"] for r in state["steps"]]) ** 3
     recovered = state["fields"]["density_total_cm3"] * volume[:, None, None, None]
     recovered /= manifest["dimension"] ** 3 * manifest["mean_native_cell_nuclei"]
+    count = manifest["substeps"]
+    expected = np.repeat(np.arange(len(history.redshifts)), count)
     if (
-        not np.allclose(recovered, history.capacity, rtol=2e-12, atol=0)
+        not np.array_equal([s["endpoint_index"] for s in manifest["steps"]], expected)
         or not np.array_equal(
-            [s["redshift_end"] for s in manifest["steps"]], history.redshifts
+            [s["endpoint"] for s in manifest["steps"]],
+            np.arange(1, len(expected) + 1) % count == 0,
+        )
+        or not np.allclose(recovered, history.capacity[expected], rtol=2e-12, atol=0)
+        or not np.array_equal(
+            [s["redshift_end"] for s in manifest["steps"] if s["endpoint"]],
+            history.redshifts,
         )
         or manifest["source_sha256"] != inputs.array_hash(history.sources)
         or manifest["capacity_sha256"] != inputs.array_hash(history.capacity)
