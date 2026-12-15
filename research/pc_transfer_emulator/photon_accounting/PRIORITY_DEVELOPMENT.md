@@ -1643,3 +1643,40 @@ Fake PBS tests verified one submission and refusal of incomplete runs.
 The local MPI wrapper lacks gfortran. Neither a Gadi submission nor a
 native numerical comparison was performed here. Upstream FORMAT
 compatibility, native convergence, costs and agreement remain open.
+
+### Independent input check following 8d613d7f
+
+The returned shared-binary run for seed 107031 reported zero differences
+in the 13 fields and 96/96 primary power comparisons. Both executables
+consumed the same adapter output. That control did not exercise an
+independent construction of the physical inputs.
+
+The [catalog control](C2RAY_MATCHED.md#independent-source-catalog-control)
+reuses only the completed adapted calculation as the comparison target.
+The new route starts from the raw matched s and c maps, the template and
+the frozen budget audit. It builds independent physical catalogs and
+advances the original H+He solver using the upstream source reader.
+The new main supplies the indexed gas and times because the shipped test
+main prescribes uniform density and a different schedule. The grid,
+seed, paired escape laws and clock design remain fixed. The prior
+adapter binary is decoded for a preflight audit after catalog generation
+and is never passed to this solver. The source readback records each
+position and the physical rate after the native normalization.
+
+Locally, test_dense_independent_inputs used RNG 20261215, synthetic 128³
+lognormal gas with log width 0.6 and emission maps of widths 0.7 and
+1.3 scaled to the archived means and cast to float32. These maps use
+their own post-cast means in mock receipts. Using the real-map receipt
+for a synthetic realization had correctly failed the identity check.
+The full file comparison covered 48 epochs, 4096 sites and both arms
+at 16³. Maximum relative differences were 6.44e-15 in luminosity,
+2.22e-15 in density and 4.44e-16 in timing. Simulated MPI tests rejected
+changed source coordinates, a 2% input flux change and a 3% source
+readback error. No tolerances were relaxed.
+
+215 local tests passed and 12 native tests were skipped. Ruff and both
+Bash syntax checks passed. The new Fortran main was preprocessed and
+parsed but the local environment lacks gfortran. The independent native
+comparison, real spatial maps and runtime remain unverified. The shared
+physical source prescription and the adapted ledger require separate
+scientific checks.

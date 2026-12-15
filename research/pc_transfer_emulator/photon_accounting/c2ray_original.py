@@ -142,7 +142,7 @@ def _read_pilot(root, workers):
     return cases, pair, report
 
 
-def _build_original(upstream, folder, manifest, other):
+def _build_original(upstream, folder, manifest, other, *, catalog=False):
     config = {k: manifest[k] for k in CONFIG}
     _require(
         other,
@@ -162,6 +162,7 @@ def _build_original(upstream, folder, manifest, other):
         diagnostics=False,
         portable_logging=False,
         pristine=True,
+        catalog=catalog,
     )
     native = _load(folder / "build_manifest.json")
     _require(
@@ -182,6 +183,12 @@ def _build_original(upstream, folder, manifest, other):
         _require(other[key], enabled=True)
     if not native["compiled_upstream_sha256"] or not native["configuration_sha256"]:
         raise ValueError("Missing provenance for the original kernel")
+    if catalog:
+        _require(
+            native,
+            input_driver="catalog_driver.F90",
+            driver_sha256=build.sha256(build.HERE / "catalog_driver.F90"),
+        )
 
     def flags(record):
         return {
@@ -377,12 +384,23 @@ def run(*, matched=None, pilot=None, output, upstream, workers=32):
         cases["falling"][1],
         _load(pilot / "build/build_manifest.json"),
     )
-    summaries, powers, arms, rows = {}, {}, {}, {}
-    for arm, (binary, manifest, gas, candidate) in cases.items():
-        dest = output / arm
+
+    def execute(arm, dest):
+        binary, manifest, _, _ = cases[arm]
         _verify(binary, manifest["input_sha256"])
         state, timing = runner._launch(executable, binary, dest, workers)
         _verify(binary, manifest["input_sha256"])
+        return state, timing, manifest["input_sha256"]
+
+    return _compare_runs(pilot, output, workers, cases, pair, report, execute)
+
+
+def _compare_runs(pilot, output, workers, cases, pair, report, execute, *, audit=None):
+    """Apply identical field checks to a binary replay or independent catalog."""
+    summaries, powers, arms, rows = {}, {}, {}, {}
+    for arm, (_, manifest, gas, candidate) in cases.items():
+        dest = output / arm
+        state, timing, digest = execute(arm, dest)
         _check_layout(timing, workers)
         old = report["arms"][arm]["timing"]
         for key in (
@@ -393,11 +411,12 @@ def run(*, matched=None, pilot=None, output, upstream, workers=32):
             if not math.isclose(timing[key], old[key], rel_tol=2e-12, abs_tol=1e-15):
                 raise ValueError(f"Different measured {key}")
         summaries[arm], powers[arm] = adapted._summarize_arm(
-            state, timing, manifest, gas, dest, pristine=True
+            state, timing, dict(manifest, input_sha256=digest), gas, dest, pristine=True
         )
         checks, rows[arm] = _compare(arm, state, candidate, gas, manifest)
         arms[arm] = {
-            "input_sha256": manifest["input_sha256"],
+            "input_sha256": digest,
+            "adapted_input_sha256": manifest["input_sha256"],
             "original_output_sha256": summaries[arm]["native_output_sha256"],
             "adapted_output_sha256": report["arms"][arm]["native_output_sha256"],
             "original_seconds": timing["seconds"],
@@ -415,6 +434,13 @@ def run(*, matched=None, pilot=None, output, upstream, workers=32):
     _csv(output / "response_comparison.csv", response)
     summary = {
         "complete": True,
+        "input_mode": "independent_catalog" if audit is not None else "shared_binary",
+        "inputs_agree": audit["passed"] if audit is not None else True,
+        "fields_exactly_equal": all(
+            v["max_abs"] == 0
+            for a in arms.values()
+            for v in a["comparison"]["fields"].values()
+        ),
         "training_certified": False,
         "adapted_directory": str(pilot),
         "adapted_revision": pair["revision"],
@@ -446,6 +472,9 @@ def run(*, matched=None, pilot=None, output, upstream, workers=32):
             for w in ("volume", "mass")
         },
     }
+    if audit is not None:
+        summary["max_input_relative_error"] = audit["max_input_relative_error"]
+        summary["max_reader_relative_error"] = audit["max_reader_relative_error"]
     runner._write_json(
         output / "overview.json", {k: v for k, v in summary.items() if k != "arms"}
     )

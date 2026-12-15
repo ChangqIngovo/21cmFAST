@@ -49,6 +49,11 @@ case ${spec[6]} in
         python3 -m research.pc_transfer_emulator.photon_accounting.c2ray_original \
             "$input" "${spec[2]}" "${common[@]}"
         ;;
+    catalog)
+        # The control resolves the raw archive path from the completed pilot.
+        python3 -m research.pc_transfer_emulator.photon_accounting.c2ray_catalog_control \
+            --pilot "${spec[2]}" "${common[@]}"
+        ;;
     *) echo 'Invalid C²-Ray worker mode' >&2; exit 2 ;;
 esac
 echo "Finished: $run/results"

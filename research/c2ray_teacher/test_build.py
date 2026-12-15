@@ -62,6 +62,7 @@ def mock_upstream(tmp_path, monkeypatch):
     lock = {name: build.sha256(source / name) for name in files}
     (tmp_path / "upstream_lock.json").write_text(json.dumps({"files": lock}))
     shutil.copyfile(build.HERE / "driver.F90", tmp_path / "driver.F90")
+    shutil.copyfile(build.HERE / "catalog_driver.F90", tmp_path / "catalog_driver.F90")
     monkeypatch.setattr(build, "HERE", tmp_path)
     monkeypatch.setattr(build, "SOURCES", ("sed_parameters.f90",))
 
@@ -98,6 +99,24 @@ def test_pristine_manifest_tracks_actual_source_bytes(mock_upstream, tmp_path):
         for command in data["commands"]:
             assert ("-DC2_PRISTINE" in command) == (pristine and driver in command)
     assert configs[0] == configs[1]
+
+
+def test_catalog_uses_its_own_main_and_pristine_modules(mock_upstream, tmp_path):
+    out = tmp_path / "catalog"
+    with pytest.raises(ValueError, match="pristine"):
+        build.build_backend(mock_upstream, out, catalog=True, **COSMOLOGY)
+    build.build_backend(
+        mock_upstream, out, compiler="mock", diagnostics=False, pristine=True,
+        catalog=True, **COSMOLOGY
+    )
+    record = json.loads((out / "build_manifest.json").read_text())
+    assert record["numerical_sources_unchanged"]
+    assert record["input_driver"] == "catalog_driver.F90"
+    assert not (out / "driver.F90").exists()
+    main = out / "catalog_driver.F90"
+    assert any(str(main) in args for args in record["commands"])
+    assert "call source_properties(" in main.read_text().lower()
+    assert "C2RTHHE" not in main.read_text()
 
 
 def test_pristine_rejects_build_copy_drift(mock_upstream, tmp_path, monkeypatch):

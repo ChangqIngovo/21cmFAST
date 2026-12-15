@@ -607,6 +607,11 @@ def _launch(
     shutil.copytree(build_dir / "runtime", runtime)
     if any((runtime / "results").iterdir()):
         raise ValueError("Native case needs an empty results directory")
+    # The upstream source reader has a fixed 180-character directory buffer.
+    # Keep the full path in a symlink, relative to this arm's private MPI cwd.
+    if binary.is_dir():
+        (runtime / "data").symlink_to(binary.resolve(), target_is_directory=True)
+        binary = Path("data")
     launcher = shutil.which(os.environ.get("C2_MPIRUN", "mpirun"))
     if not launcher:
         raise RuntimeError("MPI launcher not found; load OpenMPI or set C2_MPIRUN")

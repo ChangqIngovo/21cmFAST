@@ -58,6 +58,19 @@ out.mkdir()
     (code / "c2ray_original.py").write_text(
         (code / "c2ray_matched.py").read_text() + "(out / 'original').touch()\n"
     )
+    (code / "c2ray_catalog_control.py").write_text(
+        (code / "c2ray_matched.py").read_text()
+        + """pilot = Path(args[args.index('--pilot') + 1])
+archive = Path(json.loads((pilot / 'pair.json').read_text())['matched'])
+assert (archive / 'native/fid_rising/seed107031/z20/native.npz').is_file()
+assert Path('research/c2ray_teacher/catalog_driver.F90').is_file()
+(out / 'catalog').write_text(str(archive))
+"""
+    )
+    (code / "c2ray_catalog.py").touch()
+    driver = repo / "research/c2ray_teacher/catalog_driver.F90"
+    driver.parent.mkdir()
+    driver.touch()
     upstream = tmp_path / "upstream"
     (upstream / "code").mkdir(parents=True)
     (upstream / "code/driver").write_text("pinned")
@@ -80,6 +93,7 @@ out.mkdir()
         PATH=str(tmp_path) + os.pathsep + os.environ["PATH"],
         C2_RUN_ROOT=str(tmp_path / "jobs"),
         C2_ORIGINAL_ROOT=str(tmp_path / "controls"),
+        C2_CATALOG_ROOT=str(tmp_path / "catalogs"),
         C2_UPSTREAM_REPO=str(upstream),
         PC_ACCOUNTING_MATCHED=str(matched),
         USER="test",
@@ -234,3 +248,63 @@ def test_original_rejects_incomplete_or_ambiguous_pilot(setup):
         subprocess.run([*cmd, root / "missing"], env=env, check=False).returncode == 2
     )
     assert not Path(env["C2_ORIGINAL_ROOT"]).exists()
+
+
+def test_catalog_requires_explicit_completed_pilot(setup, tmp_path):
+    code, env = setup
+    (code / PILOT).write_text((HERE / PILOT).read_text())
+    _commit(code.parents[2])
+    cmd = ["bash", code / PILOT, "catalog"]
+    pilot = tmp_path / "completed/results"
+    _complete(pilot)
+    for invalid in ([], [tmp_path / "absent"], [pilot, pilot]):
+        assert subprocess.run([*cmd, *invalid], env=env, check=False).returncode == 2
+    (pilot / "summary.json").write_text('{"complete": false}')
+    assert subprocess.run([*cmd, pilot], env=env, check=False).returncode == 2
+    (pilot / "summary.json").write_text('{"complete": true}')
+    (pilot / "rising/native_output.bin").unlink()
+    assert subprocess.run([*cmd, pilot], env=env, check=False).returncode == 2
+    assert not Path(env["C2_CATALOG_ROOT"]).exists()
+
+
+def test_catalog_pinned_worker_uses_archived_path(setup, tmp_path):
+    code, env = setup
+    (code / PILOT).write_text((HERE / PILOT).read_text())
+    revision = _commit(code.parents[2])
+    pilot = tmp_path / "explicit pilot/results"
+    _complete(pilot)
+    matched = env["PC_ACCOUNTING_MATCHED"]
+    (pilot / "pair.json").write_text(json.dumps({"matched": matched}))
+    env["PC_ACCOUNTING_MATCHED"] = str(tmp_path / "wrong")
+    subprocess.run(
+        ["bash", code / PILOT, "catalog", pilot.relative_to(tmp_path)],
+        env=env,
+        cwd=tmp_path,
+        check=True,
+    )
+    out = Path(env["C2_CATALOG_ROOT"])
+    (call,) = (out / "calls").read_text().splitlines()
+    assert call.startswith("-m n -v PC_C2RAY_RUN -N c2cat16 -o ") and "-W" not in call
+    (run,) = out.glob(revision[:10] + "_*")
+    assert not Path(env["C2_RUN_ROOT"]).exists()
+    assert not Path(env["C2_ORIGINAL_ROOT"]).exists()
+    env.update(
+        PC_C2RAY_RUN=str(run),
+        PBS_JOBID="10.gadi-pbs",
+        PBS_NCPUS="32",
+        PBS_JOBFS=str(tmp_path),
+    )
+    (code / "c2ray_catalog_control.py").write_text("raise SystemExit(5)")
+    subprocess.run(["bash", run / "job.pbs"], env=env, check=True)
+    assert (run / "results/catalog").read_text() == matched
+    assert json.loads((run / "results/args").read_text()) == [
+        revision,
+        "--pilot",
+        str(pilot),
+        "--upstream",
+        env["C2_UPSTREAM_REPO"],
+        "--output",
+        str(run / "results"),
+        "--workers",
+        "32",
+    ]

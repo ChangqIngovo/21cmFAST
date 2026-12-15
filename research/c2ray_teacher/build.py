@@ -284,6 +284,7 @@ def build_backend(
     angular_order: int = 16,
     portable_logging: bool = False,
     pristine: bool = False,
+    catalog: bool = False,
 ) -> Path:
     """Compile the pinned kernel and return its external-driver executable.
 
@@ -313,10 +314,15 @@ def build_backend(
     pristine : bool
         Preserve the native SED constant and clumping prescription. Requires
         native transport, diagnostics disabled and no logging patch.
+    catalog : bool
+        Use the independent file driver and upstream source reader. Requires
+        a pristine build.
     """
     validate_configuration(dimension, helium_number_fraction, omega_m, omega_b, h)
     if transport not in ("native", "conservative_rays"):
         raise ValueError("Unknown transport discretization")
+    if catalog and not pristine:
+        raise ValueError("Catalog input requires the pristine C2-Ray build")
     if pristine and (diagnostics or portable_logging or transport != "native"):
         raise ValueError(
             "A pristine C2-Ray control requires unpatched native transport"
@@ -389,8 +395,8 @@ def build_backend(
         shutil.copyfile(HERE / "stable_time_average.f90", stable_module)
         paths.append(stable_module)
         numerical_patch["time_average_module_sha256"] = sha256(stable_module)
-    driver = output_dir / "driver.F90"
-    shutil.copyfile(HERE / "driver.F90", driver)
+    driver = output_dir / ("catalog_driver.F90" if catalog else "driver.F90")
+    shutil.copyfile(HERE / driver.name, driver)
     paths.append(driver)
     flags = [
         "-O2",
@@ -469,6 +475,7 @@ def build_backend(
         "blackbody_temperature_K": 50000,
         "clumping_factor": 1.0,
         "pristine": pristine,
+        "input_driver": driver.name,
         "runtime_physics_input_supported": not pristine,
         "runtime_physics_defaults": {"blackbody_temperature_K": 50000.0, "clumping_factor": 1.0},
         "runtime_physics_configuration": runtime_physics,

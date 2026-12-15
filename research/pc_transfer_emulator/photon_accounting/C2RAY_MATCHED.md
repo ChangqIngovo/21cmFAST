@@ -108,6 +108,53 @@ no independent primary counters, so its ledger status is null.
   except for `transport.json`. Their paired summaries are `response.csv`
   and `matched_power.json`.
 
+## Independent source catalog control
+
+Use this experiment to check the conversion from 21cmFAST coevals all the
+way to the fields. Set `PILOT` to the completed matched adapter results
+directory, then run
+
+```bash
+bash research/pc_transfer_emulator/photon_accounting/run_c2ray_matched_gadi.sh catalog "$PILOT"
+```
+
+This submits one job with the pilot resources. It reads the previous
+adapter results without modifying them. New outputs go into a unique run
+under `pc_c2ray_catalog` or `C2_CATALOG_ROOT`.
+
+1. The only value used from the pilot during input generation is the
+   path to the archived 128³ coevals. The independent implementation
+   verifies the original file hashes, reads the escaped inventories and
+   z = 8 gas, sums 8³ blocks, computes the age intervals analytically and
+   partitions each flat-budget increment using the relative endpoint
+   emissivities. Both paths assume the same source prescription. This
+   checks its implementation, leaving its physical validity open.
+2. The catalogs are sealed before opening the adapter's `input.bin` for
+   comparison. The job checks every coordinate and every luminosity,
+   the physical gas density, clock, initial state, SED and cosmology.
+   Support and indices must agree exactly. A relative discrepancy above
+   2e-12 in any physical table entry stops the run before transport.
+3. A separate Fortran main reads explicit indexed gas and a schedule.
+   The pinned [native source reader](https://github.com/garrelt/C2-Ray3Dm1D_Helium/blob/a363656ff1c3b4b4c7334f398578d8c469154515/code/files_for_3D/sourceprops_test.F90#L111-L153)
+   reads one `test_sources.dat` per step and converts photons per second
+   to native luminosity units. The control preserves the source order
+   and resets the reserved loss slot. The pristine C²-Ray H+He modules
+   perform the transport and chemistry. The upstream test main would
+   impose [its own clock](https://github.com/garrelt/C2-Ray3Dm1D_Helium/blob/a363656ff1c3b4b4c7334f398578d8c469154515/code/test.F90#L89-L108)
+   and [uniform gas](https://github.com/garrelt/C2-Ray3Dm1D_Helium/blob/a363656ff1c3b4b4c7334f398578d8c469154515/code/files_for_3D/mat_ini_test.F90#L238-L254).
+4. The control records the positions and rates actually loaded by the
+   native reader, verifies them and the exported density against the
+   catalogs and applies the same output comparison as the shared binary
+   replay. The original ledger remains unavailable.
+
+Inspect `input_audit.json` for the per-step discrepancies and
+`overview.json` for the verdict. `inputs_agree` includes readback.
+`fields_agree` uses the per-epoch numerical tolerances defined above.
+`fields_exactly_equal` requires zero maximum absolute differences across
+all 13 fields. Small differences can arise from the independent sums
+and clock. The CSV files use original for the catalog-driven result
+and adapted for the previously completed run.
+
 ## Mapping and source clocks
 
 The adapter verifies the archived native template, per-field SHA256,

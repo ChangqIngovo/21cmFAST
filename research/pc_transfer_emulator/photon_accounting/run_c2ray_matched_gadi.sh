@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # One offline pilot. No renewals, dependencies, numerical work or network access.
 set -euo pipefail
-if ! [[ ( $# == 1 && ${1:-} == submit ) || ( ${1:-} == original && $# -le 2 ) ]]; then
-    echo 'Usage: bash run_c2ray_matched_gadi.sh submit | original [PILOT_RESULTS]' >&2
+if ! [[ ( $# == 1 && ${1:-} == submit ) || ( ${1:-} == original && $# -le 2 ) ||
+        ( $# == 2 && ${1:-} == catalog ) ]]; then
+    echo 'Usage: bash run_c2ray_matched_gadi.sh submit | original [PILOT_RESULTS] | catalog PILOT_RESULTS' >&2
     exit 2
 fi
 mode=$1
@@ -49,22 +50,27 @@ if [[ $mode == original ]]; then
     if [[ -z $pilot ]]; then
         mode=both
         echo 'No prior pilot found. Running both builds in one job.'
-    else
-        # The aggregate summary is published atomically after both arms finish.
-        if [[ ! -r $pilot/summary.json ]] || ! python3 -I -S -c \
-            'import json, sys; sys.exit(json.load(open(sys.argv[1])).get("complete") is not True)' "$pilot/summary.json"; then
-            echo "Pilot incomplete: $pilot. No job submitted." >&2
-            exit 2
-        fi
-        for path in "$pilot"/{pair.json,build/build_manifest.json} \
-                    "$pilot"/inputs/{falling,rising}/{input.bin,source.npz,input_manifest.json} \
-                    "$pilot"/{falling,rising}/{summary.json,native_output.bin,xHI.npz}; do
-            [[ -r $path ]] || { echo "Missing pilot file: $path" >&2; exit 2; }
-        done
-        echo "Reusing completed pilot: $pilot"
     fi
+elif [[ $mode == catalog ]]; then
+    git cat-file -e "$revision:$module_path/c2ray_catalog_control.py"
+    git cat-file -e "$revision:$module_path/c2ray_catalog.py"
+    git cat-file -e "$revision:research/c2ray_teacher/catalog_driver.F90"
+    root=${C2_CATALOG_ROOT:-$runs/pc_c2ray_catalog}
+    name_args=(-N c2cat16)
 fi
-if [[ $mode == original ]]; then
+if [[ $mode == original || $mode == catalog ]]; then
+    # The aggregate summary is published atomically after both arms finish.
+    if [[ ! -r $pilot/summary.json ]] || ! python3 -I -S -c \
+        'import json, sys; sys.exit(json.load(open(sys.argv[1])).get("complete") is not True)' "$pilot/summary.json"; then
+        echo "Pilot incomplete: $pilot. No job submitted." >&2
+        exit 2
+    fi
+    for path in "$pilot"/{pair.json,build/build_manifest.json} \
+                "$pilot"/inputs/{falling,rising}/{input.bin,source.npz,input_manifest.json} \
+                "$pilot"/{falling,rising}/{summary.json,native_output.bin,xHI.npz}; do
+        [[ -r $path ]] || { echo "Missing pilot file: $path" >&2; exit 2; }
+    done
+    echo "Reusing completed pilot: $pilot"
     input=$pilot
 else
     input=${PC_ACCOUNTING_MATCHED:-$runs/pc_budget_match_L256_v1/b70792acd5ead0abdaa6f5755f3a38a511cac677}
