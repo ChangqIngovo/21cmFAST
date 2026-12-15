@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+#PBS -N c2es107031
+#PBS -P qp00
+#PBS -q normal
+#PBS -l ncpus=32,mem=128GB,jobfs=8GB,walltime=08:00:00
+#PBS -l storage=gdata/qp00+scratch/qp00
+#PBS -j oe
+#PBS -m n
+#PBS -r n
+set -euo pipefail
+: "${PBS_JOBID:?Launch through PBS}" "${PBS_JOBFS:?}" "${PC_C2_ES_RUN:?}"
+run=$PC_C2_ES_RUN
+mkdir "$run/started"
+exec > "$run/worker.log" 2>&1
+mapfile -t spec < "$run/inputs.txt"
+[[ ${#spec[@]} == 7 && ${spec[0]} =~ ^[0-9a-f]{40}$ ]]
+export PC_C2RAY_REVISION=${spec[0]}
+mode=${spec[2]}
+pilot=${spec[3]}
+es=${spec[4]}
+echo "Job $PBS_JOBID, mode $mode at $PC_C2RAY_REVISION"
+if ! type module >/dev/null 2>&1; then source /etc/profile.d/modules.sh; fi
+unset PYTHONHOME PYTHONPATH GOMP_CPU_AFFINITY OMP_PLACES
+export TMPDIR=$PBS_JOBFS PYTHONUNBUFFERED=1
+export OMP_NUM_THREADS=1 OMP_THREAD_LIMIT=1 OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 BLIS_NUM_THREADS=1
+src=$(mktemp -d "$TMPDIR/c2es.XXXXXXXX")
+git -C "${spec[1]}" archive "$PC_C2RAY_REVISION" research src/py21cmfast/src/Constants.c | tar -x -C "$src"
+cd "$src"
+package=research.pc_transfer_emulator.photon_accounting
+if [[ $mode == submit ]]; then
+    [[ ${PBS_NCPUS:?} -ge 12 && $es == "$run/es" ]]
+    # Isolate the archived native extension and its Python from the plotting stack.
+    (
+        parent=${spec[6]}
+        PC_MODULES=()
+        source "$parent/runtime.env"
+        module --force purge
+        module load "${PC_MODULES[@]}"
+        pc_python=$(<"$parent/python_path.txt")
+        export CXX
+        CXX=$(<"$parent/compiler_path.txt")
+        export PYTHONPATH="$src:$(<"$parent/native_source_path.txt")"
+        export OMP_NUM_THREADS=1 OMP_THREAD_LIMIT=1
+        "$pc_python" -m "$package.c2ray_es_replay" --matched "${spec[5]}" --output "$es" --workers 12
+    )
+else
+    [[ $mode == plot ]]
+fi
+module --force purge
+module load python3/3.12.1
+export PYTHONNOUSERSITE=1 PYTHONPATH="$src" MPLBACKEND=Agg
+export MPLCONFIGDIR="$src/mplconfig"
+mkdir -p "$MPLCONFIGDIR"
+python3 -m "$package.c2ray_es_compare" --pilot "$pilot" --es "$es" --output "$run/results"
+echo "Finished: $run/results/comparison.pdf"
