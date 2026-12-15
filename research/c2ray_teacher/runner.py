@@ -593,6 +593,7 @@ def _build(upstream: Path, destination: Path, manifest: dict) -> Path:
         compiler=os.environ.get("MPIFC"),
         transport=manifest.get("transport", "native"),
         angular_order=manifest.get("angular_order", 16),
+        portable_logging=manifest.get("portable_logging", False),
     )
 
 

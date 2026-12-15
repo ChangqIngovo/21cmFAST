@@ -1561,3 +1561,44 @@ reply. No scientific settings, outputs or thresholds changed.
 All 63 local validation tests passed, including 18 controller tests
 with simulated PBS responses. Live Gadi submission and the original
 server response have not been verified here.
+
+### Native C²-Ray H+He adaptation on 51e9b9e0
+
+Added [a separate paired teacher](C2RAY_MATCHED.md) using the pinned
+garrelt C²-Ray3Dm1D_Helium a363656f short-characteristics solver and
+the verified 21cmFAST L256 matched sources. No 8L labels, ES ionization
+fields or NN outputs are passed to the solver. The existing teacher,
+validation campaign and emulator remain unchanged. A logging-only FORMAT
+fix is now selectable for native builds. The guarded edit matched the
+pinned radiation_sed_parameters.f90 SHA256 and changed one log descriptor.
+
+The default experiment uses both physical escape slopes with the common
+flat cumulative budget at every endpoint. Interval source weights come
+from trapezoidal endpoint rates. Only global budget increments are used,
+including one declared startup interval from 20.5 to 20. The additional
+SFR-rate and fixed-exposure coeval controls use different clocks. The SFR
+integral from z = 20 to 6.5 on the matched falling inputs is 0.32711943,
+0.33082067 and 0.33011178 per mean nucleus for seeds 107031, 107097 and
+107137, respectively. The corresponding flat cumulative targets are
+0.95515349, 0.96499281 and 0.96470181. Comparing these histories at the
+same redshift without controlling emission would confound the interpretation
+of a change in recombination.
+
+Local `test_dense_transport_input_readback` used synthetic lognormal
+16³ spatial maps with the archived means of all 288 fields, a synthetic
+128³ gas grid reduced to 16³ for each seed, RNG 20261215 and 1 or 2
+substeps. Across 576 endpoint checks, the largest relative error in the
+cumulative photons read from the binary input was 4.44e-16. Maximum
+relative per-grid nucleus-count error was 8.88e-16. These measurements
+precede transport. The end-to-end IO fixture uses a simulated solver
+return and correctly rejects a 2% photon deficit despite a completed pair.
+
+The existing C²-Ray suite and new tests passed 172 tests locally. Ten
+native tests were skipped because compiled backends or the upstream build
+environment were unavailable. The local MPI wrapper lacks gfortran. The
+four new Python files passed Ruff and both launch scripts passed bash -n.
+Mock submissions verified the pinned script and single-job behavior.
+No Gadi job was submitted. Native convergence, runtime, transport ledger,
+source and gas resolution, temperature, slope response, island accuracy
+and spectra remain unverified. The pilot uses 16³ in 256 cMpc with gas
+contrast frozen at z = 8. It cannot validate the 128³ morphology.

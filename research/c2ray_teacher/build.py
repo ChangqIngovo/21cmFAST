@@ -124,11 +124,11 @@ def verify_upstream(upstream: Path) -> dict[str, str]:
 
 
 def _patch_log_format(code: Path, destination: Path) -> dict:
-    """Fix one malformed upstream FORMAT in corrected build copies only.
+    """Fix one malformed upstream FORMAT in explicitly selected build copies.
 
     Recent libgfortran rejects the missing comma before ``(ES12.5)``.  This
     changes a log descriptor, not source luminosities or numerical equations.
-    The native reference mode deliberately retains its original source bytes.
+    The default native reference retains its original log descriptor.
     """
     relative = "code/radiation_sed_parameters.f90"
     path = code / "radiation_sed_parameters.f90"
@@ -282,6 +282,7 @@ def build_backend(
     diagnostics: bool = True,
     transport: str = "native",
     angular_order: int = 16,
+    portable_logging: bool = False,
 ) -> Path:
     """Compile the pinned kernel and return its external-driver executable.
 
@@ -307,6 +308,9 @@ def build_backend(
         The latter changes spatial transport while retaining native chemistry.
     angular_order : int
         Pixels per side of six angular cube faces for conservative rays.
+    portable_logging : bool
+        Apply the logging-only FORMAT fix to native transport as well.
+        The default native reference is unchanged.
     """
     validate_configuration(dimension, helium_number_fraction, omega_m, omega_b, h)
     if transport not in ("native", "conservative_rays"):
@@ -347,6 +351,7 @@ def build_backend(
         numerical_patch = patch_transport(
             native / "code", output_dir / "transport.patch"
         )
+    if transport == "conservative_rays" or portable_logging:
         logging_patch = _patch_log_format(
             native / "code", output_dir / "logging_format.patch"
         )
@@ -445,7 +450,7 @@ def build_backend(
         "runtime_physics_input_supported": True,
         "runtime_physics_defaults": {"blackbody_temperature_K": 50000.0, "clumping_factor": 1.0},
         "runtime_physics_configuration": runtime_physics,
-        "numerical_sources_unchanged": not diagnostics and transport == "native",
+        "numerical_sources_unchanged": not diagnostics and transport == "native" and not portable_logging,
         "numerical_algorithm_unchanged": transport == "native",
         "transport": transport,
         "angular_order": angular_order if transport == "conservative_rays" else None,
