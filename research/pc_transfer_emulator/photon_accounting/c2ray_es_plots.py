@@ -81,7 +81,7 @@ def _panel(rows, key, title, ylabel, *, delta=False, scale=1, ax, solvers=SOLVER
         ax.set_xticks([20, 17, 14, 11, 8, 5, 3])
 
 
-def histories(rows, seed, *, archive=False):
+def histories(rows, seed, *, archive=False, native_n=None):
     fig, axs = plt.subplots(2, 2, figsize=(12.2, 8.1))
     fig.subplots_adjust(
         left=0.083, right=0.967, top=0.811, bottom=0.119, hspace=0.55, wspace=0.225
@@ -91,11 +91,15 @@ def histories(rows, seed, *, archive=False):
         if archive
         else "Fresh ES coevals and RT pilot"
     )
+    note = "Real space, saturated spin temperature. ES uses evolving density and no recombination. C²-Ray uses fixed z = 8 overdensity and H + He chemistry."
+    if native_n is not None:
+        provenance = f"Both solvers on {native_n}³ grids"
+        note = "Real space, saturated spin temperature. Both use evolving density. ES recombination disabled. C²-Ray includes H + He chemistry."
     _header(
         fig,
         "Reionization history and 21-cm signal",
         f"{provenance}    /    seed {seed}    /    256 cMpc    /    matched escaped-photon budget",
-        "Real space, saturated spin temperature. ES uses evolving density and no recombination. C²-Ray uses fixed z = 8 overdensity and H + He chemistry.",
+        note,
     )
     _legend(fig)
     _panel(
@@ -135,7 +139,7 @@ def histories(rows, seed, *, archive=False):
     return fig
 
 
-def _sinks(rows):
+def _sinks(rows, n=N):
     fig, axs = plt.subplots(2, 2, figsize=(12.2, 8.3))
     fig.subplots_adjust(
         left=0.083, right=0.967, top=0.811, bottom=0.13, hspace=0.55, wspace=0.24
@@ -143,7 +147,7 @@ def _sinks(rows):
     _header(
         fig,
         "Clumping and recombination",
-        "Resolved moments on the 16³ grid    /    C²-Ray subgrid multiplier = 1    /    ES recombination disabled",
+        f"Resolved moments on the {n}³ grid    /    C²-Ray subgrid multiplier = 1    /    ES recombination disabled",
         "Case B uses nₑ = n(H II) at 10⁴ K for both models. Native totrec includes H II and 0.04 of the He II term.",
     )
     _legend(fig)
@@ -162,7 +166,18 @@ def _sinks(rows):
         r"$\langle n_{\rm HII}^2\rangle/\langle n_{\rm HII}\rangle^2$",
         ax=axs[0, 1],
     )
-    axs[0, 1].set_yscale("log")
+    if any((row["C_HII"] or 0) > 0 for row in rows):
+        axs[0, 1].set_yscale("log")
+    else:
+        axs[0, 1].text(
+            0.5,
+            0.5,
+            "No ionized hydrogen",
+            transform=axs[0, 1].transAxes,
+            ha="center",
+            va="center",
+            color="#455e74",
+        )
     _panel(
         rows,
         "H_caseB_proxy_per_H_Gyr",
@@ -181,7 +196,7 @@ def _sinks(rows):
     return fig
 
 
-def _slices(maps, summary, arm, signal):
+def _slices(maps, summary, arm, signal, n=N):
     fig, axs = plt.subplots(3, 3, figsize=(10.6, 10.6))
     fig.subplots_adjust(
         left=0.084, right=0.873, top=0.838, bottom=0.087, wspace=0.28, hspace=0.27
@@ -191,18 +206,17 @@ def _slices(maps, summary, arm, signal):
     _header(
         fig,
         f"{label} slices   /   {arm}",
-        f"Interpolated at fixed volume mean xHI    /    slice {N // 2} along axis 2    /    16 cMpc grids",
+        f"Interpolated at fixed volume mean xHI    /    slice {n // 2} along axis 2    /    {BOX / n:.4g} cMpc grids",
         "All axes in cMpc. Identical transverse positions. The difference compares matched stages at generally different redshifts.",
     )
     table = {(r["solver"], r["target"]): r["z"] for r in summary if r["arm"] == arm}
-    grids = np.array(
-        [
-            [maps[arm, s, t][int(signal)][:, :, N // 2].T for s in SOLVERS]
-            for t in TARGETS
-        ]
-    )
-    vmax = max(grids.max(), 1e-8) if signal else 1
-    diff = max(np.abs(grids[:, 1] - grids[:, 0]).max(), 1e-8)
+    grids = np.full((len(TARGETS), len(SOLVERS), n, n), np.nan)
+    for i, t in enumerate(TARGETS):
+        for j, s in enumerate(SOLVERS):
+            if (arm, s, t) in maps:
+                grids[i, j] = maps[arm, s, t][int(signal)][:, :, n // 2].T
+    vmax = max(np.nan_to_num(grids).max(), 1e-8) if signal else 1
+    diff = max(np.abs(np.nan_to_num(grids[:, 1] - grids[:, 0])).max(), 1e-8)
     for i, t in enumerate(TARGETS):
         for j, arr in enumerate((*grids[i], grids[i, 1] - grids[i, 0])):
             ax = axs[i, j]
@@ -217,7 +231,8 @@ def _slices(maps, summary, arm, signal):
                     origin="lower",
                     extent=(0, BOX, 0, BOX),
                 )
-                ax.set_title(f"{LABELS[s]}    z = {table[s, t]:.3f}", fontsize=10.5)
+                stage = f"    z = {table[s, t]:.3f}" if (s, t) in table else ""
+                ax.set_title(LABELS[s] + stage, fontsize=10.5)
             else:
                 residual = ax.imshow(
                     arr,
@@ -229,6 +244,16 @@ def _slices(maps, summary, arm, signal):
                     extent=(0, BOX, 0, BOX),
                 )
                 ax.set_title("C²-Ray − 21cmFAST", fontsize=10.5)
+            if np.isnan(arr).all():
+                ax.text(
+                    0.5,
+                    0.5,
+                    "No unique stage" if j < 2 else "No matched pair",
+                    transform=ax.transAxes,
+                    ha="center",
+                    va="center",
+                    color="#455e74",
+                )
             ax.set(xticks=[0, 128, 256], yticks=[0, 128, 256])
             ax.tick_params(labelbottom=i == 2, labelleft=j == 0, labelsize=8)
             if j == 0:
@@ -246,7 +271,7 @@ def _slices(maps, summary, arm, signal):
     return fig
 
 
-def _morphology(paths, pdf):
+def _morphology(paths, pdf, n=N):
     fig, axs = plt.subplots(2, 3, figsize=(13.3, 7.9), sharex=True, sharey="row")
     fig.subplots_adjust(
         left=0.08, right=0.969, top=0.81, bottom=0.144, hspace=0.36, wspace=0.13
@@ -255,13 +280,13 @@ def _morphology(paths, pdf):
         fig,
         "Bubble and island free paths",
         "One-sided geometric distances    /    shaded below one grid    /    capped at 256 cMpc",
-        "Phase boundary at xHI = 0.5 on the matched maps. An empty phase has no curve. Right-censored rays are retained in the survival function.",
+        "Phase boundary at xHI = 0.5. Curves require a unique stage and a nonempty phase. Survival includes right-censored rays.",
     )
     _legend(fig)
     for i, phase in enumerate(("HII", "HI")):
         for j, t in enumerate(TARGETS):
             ax = axs[i, j]
-            ax.axvspan(0.25, BOX / N, color="#eef2f6")
+            ax.axvspan(0.25, BOX / n, color="#eef2f6")
             ax.set_title(
                 ("H II" if i == 0 else "H I") + f"    /    mean xHI = {t}", fontsize=11
             )
@@ -279,15 +304,17 @@ def _morphology(paths, pdf):
                     else ("radius_cMpc", "survival")
                 )
                 ax.plot(row[radius], row[y], ls=STYLES[a], color=COLORS[s], lw=1.7)
-            ax.set(xscale="log", xlim=(0.25, 256), ylim=(0, None if pdf else 1.025))
+            ax.set(xscale="log", xlim=(0.25, BOX))
             if j == 0:
                 ax.set_ylabel(r"$dP/d\ln R$" if pdf else r"$P(\ell \geq R)$")
             if i == 1:
                 ax.set_xlabel("Path length R [cMpc]")
+        # Set shared limits only after collecting every peak in this row.
+        axs[i, 0].set_ylim(0, None if pdf else 1.025)
     return fig
 
 
-def _power(rows):
+def _power(rows, n=N):
     fig, axs = plt.subplots(
         2, 3, figsize=(13.3, 8), sharex=True, gridspec_kw={"height_ratios": [1.35, 1]}
     )
@@ -297,8 +324,8 @@ def _power(rows):
     _header(
         fig,
         "21-cm power at matched stages",
-        "Shell power interpolated in volume mean xHI    /    same 16³ grid    /    real space, saturated spin temperature",
-        "Shading marks k above half the axial Nyquist frequency. Individual shells and mode counts are in power_matched.csv.",
+        f"Shell power interpolated in volume mean xHI    /    same {n}³ grid    /    real space, saturated spin temperature",
+        "Shading marks k above half the axial Nyquist frequency. Ratios require both slopes. Individual shells and mode counts are in power_matched.csv.",
     )
     _legend(fig)
     for j, t in enumerate(TARGETS):
@@ -309,10 +336,14 @@ def _power(rows):
                 sub = [
                     r for r in rows if (r["target"], r["solver"], r["arm"]) == (t, s, a)
                 ]
+                if not sub:
+                    continue
                 k = np.array([r["k_cMpc_inv"] for r in sub])
                 d = np.array([r["delta2_mK2"] for r in sub])
                 series[a] = d
                 axs[0, j].plot(k, d, color=COLORS[s], ls=STYLES[a], marker=".", ms=6)
+            if len(series) != len(ARMS):
+                continue
             low = series["falling"]
             ratio = np.divide(
                 series["rising"],
@@ -322,10 +353,25 @@ def _power(rows):
             )
             axs[1, j].plot(k, ratio, color=COLORS[s], marker=".", ms=6)
         for ax in axs[:, j]:
-            kn = np.pi * N / BOX
+            kn = np.pi * n / BOX
+            if not ax.lines:
+                ax.text(
+                    0.5,
+                    0.5,
+                    "No matched curves",
+                    transform=ax.transAxes,
+                    ha="center",
+                    va="center",
+                    color="#455e74",
+                )
             ax.axvspan(kn / 2, kn, color="#eef2f6", zorder=-1)
             ax.grid(axis="y", color="#dee6eb", lw=0.65)
-            ax.set(xlim=(0.025, kn), xticks=[0.03, 0.06, 0.10, 0.15, 0.19])
+            ticks = (
+                [0.03, 0.06, 0.10, 0.15, 0.19]
+                if n == N
+                else np.linspace(0.03, kn - 0.01, 5).round(2)
+            )
+            ax.set(xticks=ticks, xlim=(0.025, kn))
         axs[1, j].axhline(1, color="#8193a6", lw=0.9)
         axs[1, j].set_xlabel(r"$k$  [cMpc$^{-1}$]")
     axs[0, 0].set_ylabel(r"$\Delta^2_{21}(k)$  [mK$^2$]")
@@ -379,7 +425,10 @@ def _resolution(maps, fine, arm):
     return fig
 
 
-def plot_all(dest, history, summary, power, maps, paths, fine, *, seed):
+def plot_all(
+    dest, history, summary, power, maps, paths, fine, *, seed, equal_grid=False
+):
+    n = history[0]["grid_dimension"] if equal_grid else N
     with plt.rc_context(THEME), PdfPages(dest / "comparison.pdf") as doc:
 
         def save(fig, name):
@@ -387,13 +436,14 @@ def plot_all(dest, history, summary, power, maps, paths, fine, *, seed):
             doc.savefig(fig)
             plt.close(fig)
 
-        save(histories(history, seed), "history")
+        save(histories(history, seed, native_n=n if equal_grid else None), "history")
         for arm in ARMS:
-            save(_slices(maps, summary, arm, False), "xHI_" + arm)
-            save(_slices(maps, summary, arm, True), "Tb_" + arm)
-        save(_morphology(paths, False), "mfp_survival")
-        save(_morphology(paths, True), "mfp_distribution")
-        save(_power(power), "power_21cm")
-        save(_sinks(history), "clumping_recombination")
-        for arm in ARMS:
-            save(_resolution(maps, fine, arm), "resolution_" + arm)
+            save(_slices(maps, summary, arm, False, n), "xHI_" + arm)
+            save(_slices(maps, summary, arm, True, n), "Tb_" + arm)
+        save(_morphology(paths, False, n), "mfp_survival")
+        save(_morphology(paths, True, n), "mfp_distribution")
+        save(_power(power, n), "power_21cm")
+        save(_sinks(history, n), "clumping_recombination")
+        if not equal_grid:
+            for arm in ARMS:
+                save(_resolution(maps, fine, arm), "resolution_" + arm)

@@ -5,10 +5,9 @@ of hydrogen and helium nuclei, not the baryonic mass divided by proton mass.
 The input rates already include escape fraction, photon yield, and Eulerian
 deposition. Neither density nor escape fraction is applied a second time.
 
-Only the existing prescribed-source, frozen-overdensity histories are accepted.
-Their physical gas density dilutes as ``(1 + z)**3`` while the proper cell
-volume grows, preserving the number of atoms. This is not an evolving-density
-or hydrodynamically coupled calculation.
+``prepare_history`` uses frozen overdensities with physical dilution as
+``(1 + z)**3``. The shared binary writer also accepts a prescribed comoving
+density for each step of the paired 21cmFAST comparison.
 """
 
 from __future__ import annotations
@@ -219,6 +218,16 @@ def _write_binary(
     steps: list[tuple[np.ndarray, np.ndarray]],
     physical_controls: np.ndarray | None = None,
 ) -> None:
+    """Write one comoving density grid or one per step, in proper units.
+
+    For prescribed sequences the first grid also initializes the gas.
+    The driver expects xyz Fortran order and midpoint dilution at every step.
+    """
+    shape = (header[0],) * 3
+    if density.shape == shape:
+        density = np.broadcast_to(density, (len(steps), *shape))
+    if not steps or len(steps) != header[1] or density.shape != (len(steps), *shape):
+        raise ValueError("Density grids do not match the transport schedule")
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
         raise FileExistsError(path)
@@ -233,14 +242,14 @@ def _write_binary(
                 stream.write(np.asarray(physical_controls, dtype="<f8").tobytes())
             stream.write(np.asarray(positions, dtype="<i4").tobytes(order="C"))
             stream.write(
-                np.asarray(density * (1 + initial[0]) ** 3, dtype="<f8").tobytes(
+                np.asarray(density[0] * (1 + initial[0]) ** 3, dtype="<f8").tobytes(
                     order="F"
                 )
             )
-            for values, luminosity in steps:
+            for gas, (values, luminosity) in zip(density, steps, strict=True):
                 stream.write(np.asarray(values, dtype="<f8").tobytes())
                 stream.write(
-                    np.asarray(density * (1 + values[1]) ** 3, dtype="<f8").tobytes(
+                    np.asarray(gas * (1 + values[1]) ** 3, dtype="<f8").tobytes(
                         order="F"
                     )
                 )

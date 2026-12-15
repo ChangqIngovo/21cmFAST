@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+#PBS -N c2eq24
+#PBS -P qp00
+#PBS -q normal
+#PBS -l ncpus=32,mem=128GB,jobfs=8GB,walltime=24:00:00
+#PBS -l storage=gdata/qp00+scratch/qp00
+#PBS -j oe
+#PBS -m n
+#PBS -r n
+set -euo pipefail
+: "${PBS_JOBID:?Launch through PBS}" "${PBS_JOBFS:?}" "${PC_C2_EQUAL_RUN:?}"
+run=$PC_C2_EQUAL_RUN
+mkdir "$run/started"
+exec > "$run/worker.log" 2>&1
+mapfile -t spec < "$run/inputs.txt"
+[[ ${#spec[@]} == 9 && ${spec[0]} =~ ^[0-9a-f]{40}$ && ${spec[6]} =~ ^[0-9a-f]{40}$ ]]
+export PC_C2RAY_REVISION=${spec[0]}
+mode=${spec[2]}
+echo "Job $PBS_JOBID mode=$mode at $PC_C2RAY_REVISION"
+if ! type module >/dev/null 2>&1; then source /etc/profile.d/modules.sh; fi
+unset PYTHONHOME PYTHONPATH GOMP_CPU_AFFINITY OMP_PLACES OMP_THREAD_LIMIT
+export TMPDIR=$PBS_JOBFS PYTHONUNBUFFERED=1
+export OMP_NUM_THREADS=1 OMP_DYNAMIC=FALSE
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 BLIS_NUM_THREADS=1
+src=$(mktemp -d "$TMPDIR/c2eq.XXXXXXXX")
+git -C "${spec[1]}" archive "$PC_C2RAY_REVISION" research src/py21cmfast/src/Constants.c | tar -x -C "$src"
+cd "$src"
+package=research.pc_transfer_emulator.photon_accounting
+data=${spec[8]}
+if [[ $mode == submit ]]; then
+    [[ ${PBS_NCPUS:?} == 32 && ${spec[3]} =~ ^(16|24|32)$ ]]
+    data=$run
+    (
+        parent=${spec[4]}
+        PC_MODULES=()
+        source "$parent/runtime.env"
+        module --force purge
+        module load "${PC_MODULES[@]}"
+        pc_python=$(<"$parent/python_path.txt")
+        export CXX
+        CXX=$(<"$parent/compiler_path.txt")
+        export PYTHONPATH="$src:$(<"$parent/native_source_path.txt")"
+        export OMP_NUM_THREADS=1 OMP_THREAD_LIMIT=1 OMP_WAIT_POLICY=PASSIVE
+        "$pc_python" -m "$package.c2ray_equal_es" --output "$run/es" --dimension "${spec[3]}" --workers 8
+    )
+    (
+        module --force purge
+        module load python3/3.12.1 gcc/12.2.0 openmpi/4.1.4
+        export PYTHONNOUSERSITE=1 PYTHONPATH="$src" MPIFC=mpifort FC=gfortran
+        export OMP_PROC_BIND=spread OMP_PLACES=cores
+        upstream=${spec[7]}
+        if [[ ${spec[5]} == git ]]; then
+            upstream=$(mktemp -d "$TMPDIR/c2up.XXXXXXXX")
+            git -C "${spec[7]}" archive "${spec[6]}" | tar -x -C "$upstream"
+        else
+            [[ ${spec[5]} == tree ]]
+        fi
+        python3 -m "$package.c2ray_equal" --upstream "$upstream" --es "$run/es" --rt "$run/rt"
+    )
+else
+    [[ $mode == plot && -f $data/rt/summary.json ]]
+fi
+module --force purge
+module load python3/3.12.1
+export PYTHONNOUSERSITE=1 PYTHONPATH="$src" MPLBACKEND=Agg MPLCONFIGDIR="$src/mplconfig"
+mkdir -p "$MPLCONFIGDIR"
+python3 -m "$package.c2ray_equal" --es "$data/es" --rt "$data/rt" --output "$run/results"
+echo "Finished: $run/results/comparison.pdf"

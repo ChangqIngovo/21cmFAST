@@ -195,7 +195,11 @@ def _state_diagnostic(fields: dict, index: int, meta: dict, manifest: dict) -> d
     cell_volume = (meta["proper_box_cm"] / manifest["dimension"]) ** 3
     density_sum = float(density.sum(dtype=np.float64))
     nuclei = density_sum * cell_volume
-    if not np.isclose(nuclei, manifest["initial_total_nuclei"], rtol=2e-12, atol=0):
+    if manifest.get("evolving_density"):
+        expected_nuclei = manifest["steps"][index]["total_nuclei"]
+        if not np.isclose(nuclei, expected_nuclei, rtol=2e-12, atol=0):
+            raise ValueError("Native total nuclei differ from this step's gas input")
+    elif not np.isclose(nuclei, manifest["initial_total_nuclei"], rtol=2e-12, atol=0):
         raise ValueError("Native total nuclei changed under cosmological dilution")
     he = manifest["helium_number_fraction"]
     ionization_rate = (
@@ -269,8 +273,17 @@ def validate_output(output: dict, manifest: dict) -> dict:
             "Upstream thermal photonstatistics use global coefficient diagnostics; raw counts do not certify photon closure.",
             "The original 50000 K spectral tables have an approximately 1.5 percent source-normalization mismatch.",
             "Quasistatic transport: finite light-travel time and a carried escaped-photon background are absent.",
-            "Gas overdensity is frozen at the reference redshift, with physical cosmological density dilution.",
-            "Native ES coevals are contextual controls and do not share this integrated emission history.",
+            *(
+                [
+                    "Prescribed gas maps change each interval. Ion fractions and temperature carry over at fixed grid positions without advection.",
+                    "Paired ES coevals use cumulative source inventories and RT uses interval luminosities.",
+                ]
+                if manifest.get("evolving_density")
+                else [
+                    "Gas overdensity is frozen at the reference redshift, with physical cosmological density dilution.",
+                    "Native ES coevals are contextual controls and do not share this integrated emission history.",
+                ]
+            ),
         ],
     }
 

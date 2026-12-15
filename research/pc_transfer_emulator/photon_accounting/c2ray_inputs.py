@@ -36,13 +36,13 @@ STARTUP_Z = 20.5
 
 @dataclass(frozen=True)
 class History:
-    """A single slope on a fixed comoving gas grid, in native count units."""
+    """A single slope with one frozen gas grid or a grid per redshift."""
 
     redshifts: np.ndarray
     sources: np.ndarray
     capacity: np.ndarray
     targets: np.ndarray
-    reference_z: float
+    reference_z: float | None
 
 
 def template():
@@ -225,11 +225,15 @@ def prepare(
     exposure_myr=None,
     clumping=1.0,
     temperature=50000.0,
+    evolving=False,
 ):
     """Write a new physical C²-Ray input and an independently checkable step ledger.
 
     The RT rate is constant within each interval. Subdivision changes the
     chemistry clock and the midpoint gas density, never the interval budget.
+    In evolving mode use each endpoint's 21cmFAST contrast for its entire
+    matched interval, including the startup step. Only the cosmological
+    dilution is evaluated at the interval midpoint. No gas is renormalized.
     """
     history = History(
         *(
@@ -249,13 +253,19 @@ def prepare(
         history.capacity,
         history.targets,
     )
-    n = len(c)
+    if evolving and (
+        history.reference_z is not None or mode != "matched" or substeps != 1
+    ):
+        raise ValueError(
+            "Evolving gas needs one matched step per epoch and no reference_z"
+        )
+    if z.ndim != 1 or not len(z) or s.ndim != 4:
+        raise ValueError("Invalid native source history")
+    n = s.shape[-1]
     if (
         n < 16
-        or c.shape != (n,) * 3
-        or z.ndim != 1
-        or not len(z)
-        or s.shape != (len(z), *c.shape)
+        or s.shape != (len(z), n, n, n)
+        or c.shape != (s.shape if evolving else s.shape[1:])
         or targets.shape != z.shape
         or not all(np.isfinite(x).all() for x in (s, c, z, targets))
         or np.any(c <= 0)
@@ -263,7 +273,7 @@ def prepare(
         or np.any(z < 0)
         or np.any(targets < 0)
         or not np.all(np.diff(z) < 0)
-        or history.reference_z not in z
+        or (not evolving and history.reference_z not in z)
         or not math.isfinite(box_len)
         or box_len <= 0
         or type(substeps) is not int
@@ -331,10 +341,14 @@ def prepare(
                     "source_rates_sha256": array_hash(luminosity),
                 }
             )
+            if evolving:
+                records[-1]["total_nuclei"] = float(
+                    c[i].sum(dtype=np.longdouble) * atoms
+                )
             elapsed += duration
             total += emitted
         if mode == "matched" and not math.isclose(
-            total, targets[i] * atoms * c.size, rel_tol=2e-12
+            total, targets[i] * atoms * n**3, rel_tol=2e-12
         ):
             raise ValueError("Cumulative emission differs from the flat budget")
     path = Path(path)
@@ -347,7 +361,8 @@ def prepare(
         steps=steps,
         physical_controls=np.array([temperature, clumping]),
     )
-    return {
+    initial_gas = c[0] if evolving else c
+    manifest = {
         "schema_version": 1,
         "mode": mode,
         "transport": "native",
@@ -364,7 +379,7 @@ def prepare(
         "source_sha256": array_hash(s),
         "capacity_sha256": array_hash(c),
         "mean_native_cell_nuclei": atoms,
-        "initial_total_nuclei": float(c.sum(dtype=np.longdouble) * atoms),
+        "initial_total_nuclei": float(initial_gas.sum(dtype=np.longdouble) * atoms),
         "total_emitted_photons": total,
         "reference_z": history.reference_z,
         "initial": initial.tolist(),
@@ -381,3 +396,9 @@ def prepare(
         "substeps": substeps,
         "exposure_myr": exposure_myr,
     }
+    if evolving:
+        manifest["evolving_density"] = True
+        manifest["density_time_sampling"] = (
+            "Endpoint overdensity held over each interval with midpoint dilution"
+        )
+    return manifest

@@ -28,9 +28,11 @@ ALPHA_B = 2.59e-13  # cm^3/s, hydrogen only, 10^4 K
 GYR = 31557600e9
 
 
-def _write(path, rows):
+def _write(path, rows, *, empty_header=()):
     with path.open("x", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        writer = csv.DictWriter(
+            stream, fieldnames=list(rows[0]) if rows else empty_header
+        )
         writer.writeheader()
         writer.writerows(rows)
 
@@ -148,6 +150,10 @@ def _load_es(root, pilot, rt):
     return result
 
 
+class UnmatchedStage(ValueError):
+    """The history does not uniquely locate this stage."""
+
+
 def crossing(z, xvol, target):
     """Reject missing and ambiguous targets, including plateaux."""
     z, x = np.asarray(z, float), np.asarray(xvol, float)
@@ -167,7 +173,7 @@ def crossing(z, xvol, target):
         (i, i + 1) for i in np.flatnonzero((x[:-1] - target) * (x[1:] - target) < 0)
     )
     if len(hits) != 1:
-        raise ValueError(f"{len(hits)} crossings for volume xHI={target}")
+        raise UnmatchedStage(f"{len(hits)} crossings for volume xHI={target}")
     a, b = hits[0]
     w = 0.0 if a == b else float((target - x[a]) / (x[b] - x[a]))
     return {
@@ -252,16 +258,38 @@ def _spectral_rows(key, spec, p, delta):
         )
 
 
-def measure(groups, dest, rays, seed):
+def measure(groups, dest, rays, seed, *, equal_grid=False):
     """Write per-epoch and matched statistics, retaining both bracketing coevals."""
     cosmo, _ = inputs.template()
     history, power, matched, paths, summary, maps = [], [], [], [], [], {}
     fine = {}
+    unmatched = []
+    if equal_grid:
+        if set(groups) != {(arm, s) for arm in panel.ARMS for s in SOLVERS}:
+            raise ValueError("Expected paired ES and RT fields for both slopes")
+        ref = groups["falling", "ES"]
+        n = ref["xHI"].shape[-1]
+        shape = (len(ref["z"]), n, n, n)
+        for (_, solver), fields in groups.items():
+            keys = (
+                ("xHI", "capacity", "neutral")
+                if solver == "ES"
+                else ("xHI", "capacity")
+            )
+            if not np.array_equal(fields["z"], ref["z"]) or any(
+                fields[k].shape != shape for k in keys
+            ):
+                raise ValueError("Expected identical native meshes and redshift nodes")
     for (arm, solver), fields in groups.items():
+        if equal_grid:
+            # Even single-precision ES maps need double-precision stage averages.
+            fields = dict(fields, xHI=np.asarray(fields["xHI"], dtype=float))
         z, x = fields["z"], fields["xHI"]
         rows, signal, specs = _histories(fields, solver, arm, cosmo)
         history.extend(rows)
         for row, spec in zip(rows, specs, strict=True):
+            if equal_grid:
+                row["grid_dimension"] = n
             power.extend(
                 _spectral_rows(
                     {"arm": arm, "solver": solver, "z": row["z"]},
@@ -271,13 +299,19 @@ def measure(groups, dest, rays, seed):
                 )
             )
         for target in TARGETS:
-            hit = crossing(z, [r["xHI_volume"] for r in rows], target)
             key = {"arm": arm, "solver": solver, "target": target}
+            try:
+                hit = crossing(z, [r["xHI_volume"] for r in rows], target)
+            except UnmatchedStage as exc:
+                if not equal_grid:
+                    raise
+                unmatched.append(dict(**key, reason=str(exc)))
+                continue
             xmap, tmap = _blend(x, hit), _blend(signal, hit)
             if not np.isclose(xmap.mean(), target, rtol=0, atol=1e-10):
                 raise ValueError("Slice interpolation missed target")
             maps[arm, solver, target] = (xmap, tmap)
-            if solver == "ES":
+            if solver == "ES" and not equal_grid:
                 fine[arm, target] = _blend(fields["slices"], hit)
                 slab = fine[arm, target][1]
                 f = len(slab) // N
@@ -327,12 +361,54 @@ def measure(groups, dest, rays, seed):
                     )
     _write(dest / "history.csv", history)
     _write(dest / "power_history.csv", power)
-    _write(dest / "matches.csv", summary)
-    _write(dest / "power_matched.csv", matched)
+    if equal_grid:
+        _save(dest / "unmatched.json", unmatched)
+    key_columns = ["arm", "solver", "target"]
+    _write(
+        dest / "matches.csv",
+        summary,
+        empty_header=key_columns
+        + [
+            "i",
+            "j",
+            "weight",
+            "z",
+            "z_early",
+            "z_late",
+            "xHI_early",
+            "xHI_late",
+            "mean_mK",
+            "strong_neutral_grids",
+        ],
+    )
+    _write(
+        dest / "power_matched.csv",
+        matched,
+        empty_header=key_columns
+        + [
+            "k_cMpc_inv",
+            "modes",
+            "primary",
+            "P_mK2_cMpc3",
+            "delta2_mK2",
+            "delta2_of_blended_map_mK2",
+        ],
+    )
     _save(dest / "mfp.json", paths)
     _write(
         dest / "mfp_summary.csv",
         [{k: v for k, v in row.items() if not isinstance(v, list)} for row in paths],
+        empty_header=key_columns
+        + [
+            "sample",
+            "phase",
+            "xHI_volume",
+            "phase_fraction",
+            "rays",
+            "censored_fraction",
+            "restricted_mean_cMpc",
+            "underflow_fraction",
+        ],
     )
     np.savez_compressed(
         dest / "matched_fields.npz",
@@ -342,10 +418,11 @@ def measure(groups, dest, rays, seed):
             for i, name in enumerate(("xHI", "Tb_mK"))
         },
     )
-    np.savez_compressed(
-        dest / "native_es_slices.npz",
-        **{f"{a}_{round(100 * t):02d}": stack for (a, t), stack in fine.items()},
-    )
+    if not equal_grid:
+        np.savez_compressed(
+            dest / "native_es_slices.npz",
+            **{f"{a}_{round(100 * t):02d}": stack for (a, t), stack in fine.items()},
+        )
     return history, summary, matched, maps, paths, fine
 
 
